@@ -29,13 +29,28 @@ public class VoteTemplate {
     private final List<TemplateOption> options;
 
     public VoteTemplate(final String id) {
-        this.id = id.toLowerCase(Locale.ROOT);
-        this.display = id;
+        this.id = normalizeId(id);
+        this.display = id == null ? "" : id.trim();
         this.description = "";
         this.durationSeconds = 3600;
         this.silent = true;
         this.playerAllowed = true;
         this.options = new ArrayList<>();
+    }
+
+    public static String normalizeId(final String raw) {
+        return raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public VoteTemplate copy() {
+        final VoteTemplate copy = new VoteTemplate(this.id);
+        copy.display = this.display;
+        copy.description = this.description;
+        copy.durationSeconds = this.durationSeconds;
+        copy.silent = this.silent;
+        copy.playerAllowed = this.playerAllowed;
+        copy.options.addAll(this.options);
+        return copy;
     }
 
     public static VoteTemplate read(final FileConfig config, final String path, final String id) {
@@ -162,5 +177,86 @@ public class VoteTemplate {
 
     public List<TemplateOption> getOptions() {
         return List.copyOf(this.options);
+    }
+
+    public void setDisplay(final String display) {
+        this.display = display == null ? "" : display.trim();
+    }
+
+    public void setDescription(final String description) {
+        this.description = description == null ? "" : description.trim();
+    }
+
+    public void setDurationSeconds(final int durationSeconds) {
+        this.durationSeconds = Math.max(1, durationSeconds);
+    }
+
+    public void setSilent(final boolean silent) {
+        this.silent = silent;
+    }
+
+    public void setPlayerAllowed(final boolean playerAllowed) {
+        this.playerAllowed = playerAllowed;
+    }
+
+    public void clearOptions() {
+        this.options.clear();
+    }
+
+    public void setOptions(final List<TemplateOption> options) {
+        this.options.clear();
+        if (options != null) {
+            this.options.addAll(options);
+        }
+    }
+
+    public boolean addOption(final TemplateOption option) {
+        if (option == null || option.key() == null || option.key().isBlank()) {
+            return false;
+        }
+        final String key = option.key().trim().toLowerCase(Locale.ROOT);
+        for (final TemplateOption existing : this.options) {
+            if (existing.key().equalsIgnoreCase(key)) {
+                return false;
+            }
+        }
+        final String display = option.display() == null || option.display().isBlank() ? key : option.display().trim();
+        final String icon = option.icon() == null || option.icon().isBlank() ? "PAPER" : option.icon().trim().toUpperCase(Locale.ROOT);
+        this.options.add(new TemplateOption(key, display, icon));
+        return true;
+    }
+
+    public boolean removeOption(final String key) {
+        if (key == null) {
+            return false;
+        }
+        final String normalized = key.trim().toLowerCase(Locale.ROOT);
+        return this.options.removeIf(option -> option.key().equalsIgnoreCase(normalized));
+    }
+
+    public boolean replaceOption(final String originalKey, final TemplateOption replacement) {
+        if (replacement == null) {
+            return false;
+        }
+        final String original = originalKey == null ? "" : originalKey.trim().toLowerCase(Locale.ROOT);
+        final String newKey = replacement.key() == null ? "" : replacement.key().trim().toLowerCase(Locale.ROOT);
+        if (newKey.isBlank()) {
+            return false;
+        }
+        for (int index = 0; index < this.options.size(); index++) {
+            final TemplateOption current = this.options.get(index);
+            if (current.key().equalsIgnoreCase(original)) {
+                for (int i = 0; i < this.options.size(); i++) {
+                    if (i != index && this.options.get(i).key().equalsIgnoreCase(newKey)) {
+                        return false;
+                    }
+                }
+                final String display = replacement.display() == null || replacement.display().isBlank() ? newKey : replacement.display().trim();
+                final String icon = replacement.icon() == null || replacement.icon().isBlank() ? "PAPER" : replacement.icon().trim().toUpperCase(Locale.ROOT);
+                this.options.set(index, new TemplateOption(newKey, display, icon));
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -36,10 +36,17 @@ import su.nightexpress.sunlight.module.ModuleDefinition;
 import su.nightexpress.sunlight.moduleImpl.settings.SettingsAccess;
 import su.nightexpress.sunlight.moduleImpl.settings.SettingsProperties;
 import su.nightexpress.sunlight.moduleImpl.voting.command.VotingCastCommandProvider;
+import su.nightexpress.sunlight.moduleImpl.voting.command.VotingPresetCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.voting.command.VotingStaffCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.voting.command.VotingTemplateCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.voting.command.VotingWizardCommandProvider;
+import su.nightexpress.sunlight.moduleImpl.voting.dialog.TemplateDialogKeys;
 import su.nightexpress.sunlight.moduleImpl.voting.dialog.VoteWizardDialogKeys;
+import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.TemplateCreateDialog;
+import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.TemplateDescriptionDialog;
+import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.TemplateDisplayDialog;
+import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.TemplateDurationDialog;
+import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.TemplateOptionDialog;
 import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.VoteWizardDescriptionDialog;
 import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.VoteWizardDurationDialog;
 import su.nightexpress.sunlight.moduleImpl.voting.dialog.impl.VoteWizardKeyDialog;
@@ -51,6 +58,8 @@ import su.nightexpress.sunlight.moduleImpl.voting.config.VotingPerms;
 import su.nightexpress.sunlight.moduleImpl.voting.data.BallotRepository;
 import su.nightexpress.sunlight.moduleImpl.voting.data.VoteRepository;
 import su.nightexpress.sunlight.moduleImpl.voting.data.VotingDataManager;
+import su.nightexpress.sunlight.moduleImpl.voting.menu.TemplateEditorMenu;
+import su.nightexpress.sunlight.moduleImpl.voting.menu.TemplatesMenu;
 import su.nightexpress.sunlight.moduleImpl.voting.menu.VoteViewMenu;
 import su.nightexpress.sunlight.moduleImpl.voting.menu.VoteWizardMenu;
 import su.nightexpress.sunlight.moduleImpl.voting.menu.VotesMenu;
@@ -64,6 +73,7 @@ import su.nightexpress.sunlight.moduleImpl.voting.model.VoteOption;
 import su.nightexpress.sunlight.moduleImpl.voting.model.VoteRules;
 import su.nightexpress.sunlight.moduleImpl.voting.model.VoteStatus;
 import su.nightexpress.sunlight.moduleImpl.voting.model.VoteTally;
+import su.nightexpress.sunlight.moduleImpl.voting.model.TemplateDraft;
 import su.nightexpress.sunlight.moduleImpl.voting.model.VoteTemplate;
 import su.nightexpress.sunlight.moduleImpl.voting.model.WeightCombine;
 import su.nightexpress.sunlight.utils.EconomyUtils;
@@ -77,10 +87,13 @@ public class VotingModule extends Module {
     private final BallotRepository ballotRepository;
     private final Map<UUID, Boolean> notifyPrefs;
     private final Map<UUID, VoteDraft> wizardDrafts;
+    private final Map<UUID, TemplateDraft> templateDrafts;
 
     private VotesMenu menu;
     private VoteViewMenu viewMenu;
     private VoteWizardMenu wizardMenu;
+    private TemplatesMenu templatesMenu;
+    private TemplateEditorMenu templateEditorMenu;
 
     private volatile boolean dataLoaded;
     private final java.util.concurrent.atomic.AtomicInteger loadGeneration = new java.util.concurrent.atomic.AtomicInteger();
@@ -95,6 +108,7 @@ public class VotingModule extends Module {
         this.ballotRepository = new BallotRepository();
         this.notifyPrefs = new ConcurrentHashMap<>();
         this.wizardDrafts = new ConcurrentHashMap<>();
+        this.templateDrafts = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -115,6 +129,7 @@ public class VotingModule extends Module {
         this.commandRegistry.addProvider(new VotingStaffCommandProvider(this));
         this.commandRegistry.addProvider(new VotingTemplateCommandProvider(this));
         this.commandRegistry.addProvider(new VotingWizardCommandProvider(this));
+        this.commandRegistry.addProvider(new VotingPresetCommandProvider(this));
     }
 
     @Override
@@ -124,12 +139,15 @@ public class VotingModule extends Module {
         this.ballotRepository.clear();
         this.notifyPrefs.clear();
         this.wizardDrafts.clear();
+        this.templateDrafts.clear();
         this.tallyCache.clear();
         this.voteLocks.clear();
         this.dataLoaded = false;
         this.menu = null;
         this.viewMenu = null;
         this.wizardMenu = null;
+        this.templatesMenu = null;
+        this.templateEditorMenu = null;
     }
 
     // -- Loading
@@ -144,6 +162,12 @@ public class VotingModule extends Module {
 
         this.wizardMenu = new VoteWizardMenu(this);
         this.wizardMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), "vote-wizard.yml"));
+
+        this.templatesMenu = new TemplatesMenu(this);
+        this.templatesMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), "templates.yml"));
+
+        this.templateEditorMenu = new TemplateEditorMenu(this);
+        this.templateEditorMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), "template-editor.yml"));
     }
 
     private void loadDialogs() {
@@ -152,6 +176,13 @@ public class VotingModule extends Module {
         this.dialogRegistry.register(VoteWizardDialogKeys.WIZARD_DESCRIPTION, VoteWizardDescriptionDialog::new);
         this.dialogRegistry.register(VoteWizardDialogKeys.WIZARD_DURATION, () -> new VoteWizardDurationDialog(this));
         this.dialogRegistry.register(VoteWizardDialogKeys.WIZARD_OPTION, VoteWizardOptionDialog::new);
+
+        this.dialogRegistry.register(TemplateDialogKeys.TEMPLATE_CREATE, TemplateCreateDialog::new);
+        this.dialogRegistry.register(TemplateDialogKeys.TEMPLATE_ID, TemplateCreateDialog::new);
+        this.dialogRegistry.register(TemplateDialogKeys.TEMPLATE_DISPLAY, TemplateDisplayDialog::new);
+        this.dialogRegistry.register(TemplateDialogKeys.TEMPLATE_DESCRIPTION, TemplateDescriptionDialog::new);
+        this.dialogRegistry.register(TemplateDialogKeys.TEMPLATE_DURATION, TemplateDurationDialog::new);
+        this.dialogRegistry.register(TemplateDialogKeys.TEMPLATE_OPTION, TemplateOptionDialog::new);
     }
 
     /**
@@ -1198,6 +1229,45 @@ public class VotingModule extends Module {
         return this.settings.getTemplates().get(id.trim().toLowerCase(Locale.ROOT));
     }
 
+    public synchronized void saveTemplate(final VoteTemplate template) {
+        if (template == null) {
+            return;
+        }
+        final String id = VoteTemplate.normalizeId(template.getId());
+        if (id.isEmpty()) {
+            return;
+        }
+
+        final FileConfig config = this.getConfig();
+        template.write(config, "Voting.Templates.List." + id);
+        config.saveChanges();
+
+        final java.util.Map<String, VoteTemplate> updated = new java.util.LinkedHashMap<>(this.settings.getTemplates());
+        updated.put(id, template.copy());
+        this.settings.setTemplates(updated);
+    }
+
+    public synchronized boolean deleteTemplate(final String idRaw) {
+        final String id = VoteTemplate.normalizeId(idRaw);
+        if (id.isEmpty() || !this.settings.getTemplates().containsKey(id)) {
+            return false;
+        }
+
+        final FileConfig config = this.getConfig();
+        config.remove("Voting.Templates.List." + id);
+        config.saveChanges();
+
+        final java.util.Map<String, VoteTemplate> updated = new java.util.LinkedHashMap<>(this.settings.getTemplates());
+        updated.remove(id);
+        this.settings.setTemplates(updated);
+        return true;
+    }
+
+    public synchronized void reloadTemplates() {
+        final FileConfig config = this.getConfig();
+        this.settings.setTemplates(VoteTemplate.readAll(config, "Voting.Templates.List"));
+    }
+
     /**
      * Opens a poll from an admin-defined template.
      * <p>
@@ -1394,6 +1464,98 @@ public class VotingModule extends Module {
     public void cancelWizard(final Player player) {
         this.wizardDrafts.remove(player.getUniqueId());
         player.closeInventory();
+    }
+
+    // -- Template editor --------------------------------------------------------------------------
+
+    public void setTemplateDraft(final Player player, final TemplateDraft draft) {
+        if (player == null || draft == null) {
+            return;
+        }
+        this.templateDrafts.put(player.getUniqueId(), draft);
+    }
+
+    public void clearTemplateDraft(final Player player) {
+        if (player != null) {
+            this.templateDrafts.remove(player.getUniqueId());
+        }
+    }
+
+    public boolean openTemplatesMenu(final Player player) {
+        return this.templatesMenu != null && this.templatesMenu.open(player);
+    }
+
+    public boolean openTemplateEditor(final Player player, final VoteTemplate template) {
+        if (template == null) {
+            return false;
+        }
+        return this.openTemplateEditor(player, TemplateDraft.fromTemplate(template));
+    }
+
+    public boolean openTemplateEditor(final Player player, final TemplateDraft draft) {
+        if (this.templateEditorMenu == null || draft == null) {
+            return false;
+        }
+        this.setTemplateDraft(player, draft);
+        return this.templateEditorMenu.open(player, draft);
+    }
+
+    public boolean saveTemplateDraft(final Player player, final TemplateDraft draft) {
+        if (draft == null || !draft.isValid()) {
+            if (player != null && draft != null) {
+                player.sendMessage(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.RED.wrap(draft.validationError()));
+            }
+            return false;
+        }
+
+        final String newId = VoteTemplate.normalizeId(draft.getId());
+        if (newId.isEmpty()) {
+            if (player != null) {
+                player.sendMessage(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.RED.wrap("Template id cannot be empty."));
+            }
+            return false;
+        }
+
+        // Prevent accidental overwrite of a different existing template.
+        if (!newId.equals(draft.getOriginalId()) && this.getTemplate(newId) != null) {
+            if (player != null) {
+                this.sendPrefixed(VotingLang.ERROR_DUPLICATE_KEY, player,
+                        b -> b.with(su.nightexpress.sunlight.SLPlaceholders.GENERIC_TARGET, () -> newId));
+            }
+            return false;
+        }
+
+        if (draft.isExisting() && !newId.equals(draft.getOriginalId())) {
+            this.deleteTemplate(draft.getOriginalId());
+        }
+
+        final VoteTemplate template = draft.toTemplate();
+        this.saveTemplate(template);
+
+        if (player != null) {
+            player.sendMessage(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GREEN.wrap("Saved template " + template.getId() + "."));
+            this.clearTemplateDraft(player);
+            this.openTemplatesMenu(player);
+        }
+        return true;
+    }
+
+    public boolean deleteTemplateDraft(final Player player, final TemplateDraft draft) {
+        if (draft == null) {
+            return false;
+        }
+        final String id = draft.isExisting() ? draft.getOriginalId() : draft.getId();
+        boolean deleted = this.deleteTemplate(id);
+        if (player != null) {
+            if (deleted) {
+                player.sendMessage(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GREEN.wrap("Deleted template " + id + "."));
+            } else {
+                player.sendMessage(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.RED.wrap("Template not found: " + id));
+            }
+            this.clearTemplateDraft(player);
+            this.openTemplatesMenu(player);
+        }
+        return deleted;
     }
 
     private boolean requireOpen(final CommandSender sender, final Vote vote) {
@@ -1607,6 +1769,9 @@ public class VotingModule extends Module {
     }
 
     private void dispatchRunoffCommands(final Vote runoff) {
+        if (!this.settings.outcomeCommandsEnabled.get()) {
+            return;
+        }
         final List<String> commands = this.settings.commandsOnRunoff.get();
         if (commands.isEmpty()) {
             return;
@@ -1787,7 +1952,7 @@ public class VotingModule extends Module {
      */
     private void dispatchOutcome(final Vote vote, final @Nullable VoteOption option, final VoteTally tally,
             final List<String> commands) {
-        if (commands.isEmpty()) {
+        if (!this.settings.outcomeCommandsEnabled.get() || commands.isEmpty()) {
             return;
         }
 
@@ -1996,6 +2161,9 @@ public class VotingModule extends Module {
      */
     private void dispatchParticipation(final Player player, final Vote vote, final VoteOption option,
             final double weight) {
+        if (!this.settings.outcomeCommandsEnabled.get()) {
+            return;
+        }
         final List<String> commands = this.settings.commandsOnVote.get();
         if (commands.isEmpty()) {
             return;

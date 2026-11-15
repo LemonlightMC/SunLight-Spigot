@@ -374,6 +374,13 @@ public class VotingSettings extends AbstractConfig {
 
     // -- Outcomes ---------------------------------------------------------------------------------
 
+    public final ConfigProperty<Boolean> outcomeCommandsEnabled = this.addProperty(ConfigTypes.BOOLEAN,
+            "Voting.Outcomes.Enabled",
+            true,
+            "When false, no outcome or participation command hooks are run.",
+            "Use this as a global kill-switch for On-Pass/On-Fail/On-Cancel/On-Vote/On-Runoff commands."
+    );
+
     public final ConfigProperty<List<String>> commandsOnPass = this.addProperty(ConfigTypes.STRING_LIST,
             "Voting.Outcomes.Commands.On-Pass",
             List.of(),
@@ -509,6 +516,22 @@ public class VotingSettings extends AbstractConfig {
             "When true, polls created from player templates are silent unless the template says otherwise."
     );
 
+    public final ConfigProperty<Boolean> presetCommandsEnabled = this.addProperty(ConfigTypes.BOOLEAN,
+            "Voting.Preset-Commands.Enabled",
+            false,
+            "When true, each entry in 'List' below registers a command that opens a poll from a template.",
+            "Example: voteban = ban-vote  ->  /voteban [name] creates a poll from template 'ban-vote'."
+    );
+
+    public final ConfigProperty<java.util.Map<String, String>> presetCommands = this.addProperty(
+            ConfigTypes.forMapWithLowerKeys(ConfigTypes.STRING),
+            "Voting.Preset-Commands.List",
+            java.util.Map.of(),
+            "Map of command name -> template id.",
+            "Each command opens a poll from that template when executed.",
+            "An optional argument can be passed as the poll key/name."
+    );
+
     /**
      * Read outside the property system because it is not a single scalar: the entries are
      * permission nodes, which contain dots and would be misread as nested config sections.
@@ -540,5 +563,9 @@ public class VotingSettings extends AbstractConfig {
 
     public Map<String, VoteTemplate> getTemplates() {
         return this.templates == null ? Map.of() : Map.copyOf(this.templates);
+    }
+
+    public void setTemplates(final Map<String, VoteTemplate> templates) {
+        this.templates = templates == null ? Map.of() : new java.util.LinkedHashMap<>(templates);
     }
 }

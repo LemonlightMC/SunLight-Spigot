@@ -46,7 +46,22 @@ public class VotingTemplateCommandProvider extends CommandProvider<VotingModule>
                         .withPermission(VotingPerms.COMMAND_TEMPLATE)
                         .withArguments(this.templateArgument())
                         .withOptionalArguments(CommandArgumentConstants.string(ARGUMENT_NAME, info -> List.of()))
-                        .executes(this::useWithName)))
+                        .executes(this::useWithName))
+                .withSubcommand(new CommandAPICommand("editor")
+                        .withPermission(VotingPerms.COMMAND_CREATE)
+                        .executes(this::openEditor))
+                .withSubcommand(new CommandAPICommand("create")
+                        .withPermission(VotingPerms.COMMAND_CREATE)
+                        .withArguments(CommandArgumentConstants.string(ARGUMENT_TEMPLATE, info -> List.of()))
+                        .executes(this::createTemplate))
+                .withSubcommand(new CommandAPICommand("edit")
+                        .withPermission(VotingPerms.COMMAND_CREATE)
+                        .withArguments(this.templateArgument())
+                        .executes(this::editTemplate))
+                .withSubcommand(new CommandAPICommand("delete")
+                        .withPermission(VotingPerms.COMMAND_CREATE)
+                        .withArguments(this.templateArgument())
+                        .executes(this::deleteTemplate)))
                 .under(VotingCommands.ROOT_NAME);
     }
 
@@ -91,6 +106,76 @@ public class VotingTemplateCommandProvider extends CommandProvider<VotingModule>
         }
         final String key = nameRaw instanceof final String name && !name.isBlank() ? name : "";
         return this.module.createFromTemplate(sender, template, key) != null ? 1 : 0;
+    }
+
+    private int openEditor(final CommandSender sender, final CommandArguments arguments) {
+        if (!(sender instanceof Player player)) {
+            this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+            return 0;
+        }
+        return this.module.openTemplatesMenu(player) ? 1 : 0;
+    }
+
+    private int createTemplate(final CommandSender sender, final CommandArguments arguments) {
+        if (!(sender instanceof Player player)) {
+            this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+            return 0;
+        }
+        final Object raw = arguments.getOrDefaultUnchecked(ARGUMENT_TEMPLATE, null);
+        if (!(raw instanceof String idRaw) || idRaw.isBlank()) {
+            this.module.sendPrefixed(CoreLang.COMMAND_SYNTAX_GENERIC_ERROR, sender);
+            return 0;
+        }
+        final String id = VoteTemplate.normalizeId(idRaw);
+        if (id.isEmpty()) {
+            this.module.sendPrefixed(CoreLang.COMMAND_SYNTAX_GENERIC_ERROR, sender);
+            return 0;
+        }
+        if (this.module.getTemplate(id) != null) {
+            this.module.sendPrefixed(VotingLang.ERROR_DUPLICATE_KEY, sender,
+                    b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> id));
+            return 0;
+        }
+        return this.module.openTemplateEditor(player, su.nightexpress.sunlight.moduleImpl.voting.model.TemplateDraft.createNew(id)) ? 1 : 0;
+    }
+
+    private int editTemplate(final CommandSender sender, final CommandArguments arguments) {
+        if (!(sender instanceof Player player)) {
+            this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+            return 0;
+        }
+        final Object raw = arguments.getOrDefaultUnchecked(ARGUMENT_TEMPLATE, null);
+        if (!(raw instanceof String idRaw) || idRaw.isBlank()) {
+            this.module.sendPrefixed(CoreLang.COMMAND_SYNTAX_GENERIC_ERROR, sender);
+            return 0;
+        }
+        final VoteTemplate template = this.module.getTemplate(idRaw);
+        if (template == null) {
+            this.module.sendPrefixed(VotingLang.ERROR_UNKNOWN_TEMPLATE, sender, b -> b
+                    .with(SLPlaceholders.GENERIC_TARGET, () -> idRaw)
+                    .with(SLPlaceholders.GENERIC_LIST,
+                            () -> String.join(", ", this.module.getTemplates().keySet().stream().sorted().toList())));
+            return 0;
+        }
+        return this.module.openTemplateEditor(player, template) ? 1 : 0;
+    }
+
+    private int deleteTemplate(final CommandSender sender, final CommandArguments arguments) {
+        final Object raw = arguments.getOrDefaultUnchecked(ARGUMENT_TEMPLATE, null);
+        if (!(raw instanceof String idRaw) || idRaw.isBlank()) {
+            this.module.sendPrefixed(CoreLang.COMMAND_SYNTAX_GENERIC_ERROR, sender);
+            return 0;
+        }
+        final boolean deleted = this.module.deleteTemplate(idRaw);
+        if (!deleted) {
+            this.module.sendPrefixed(VotingLang.ERROR_UNKNOWN_TEMPLATE, sender, b -> b
+                    .with(SLPlaceholders.GENERIC_TARGET, () -> idRaw)
+                    .with(SLPlaceholders.GENERIC_LIST,
+                            () -> String.join(", ", this.module.getTemplates().keySet().stream().sorted().toList())));
+            return 0;
+        }
+        sender.sendMessage(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GREEN.wrap("Deleted template " + VoteTemplate.normalizeId(idRaw) + "."));
+        return 1;
     }
 
     private String templatePermission(final VoteTemplate template) {
