@@ -12,6 +12,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
 import su.nightexpress.nightcore.util.Reflex;
 
 import java.util.concurrent.CompletableFuture;
@@ -105,6 +107,21 @@ public class Utils {
 
   public static Set<Player> onlinePlayers() {
     return Set.copyOf(Bukkit.getServer().getOnlinePlayers());
+  }
+
+  public static void broadcastActionbar(
+      final String msg) {
+    for (final Player player : Bukkit.getOnlinePlayers()) {
+      sendActionbar(player, msg);
+    }
+  }
+
+  public static void sendActionbar(
+      final Player p,
+      final String msg) {
+    p.spigot().sendMessage(
+        ChatMessageType.ACTION_BAR,
+        TextComponent.fromLegacy(msg));
   }
 
 }

@@ -597,5 +597,5 @@ public class NametagsModule extends Module implements NametagsProvider {
         if (this.nameplates != null)
             this.nameplates.recomputeAll();
     }
-
+}
 
