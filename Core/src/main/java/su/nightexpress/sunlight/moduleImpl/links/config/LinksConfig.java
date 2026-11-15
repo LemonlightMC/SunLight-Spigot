@@ -30,12 +30,13 @@ public class LinksConfig {
      */
     public static Map<String, Link> readLinks(FileConfig config, Consumer<String> warn) {
         Map<String, Link> defaults = LinkDefaults.createDefaults();
-        defaults.forEach((id, link) -> {
-            String path = PATH_LINKS + "." + id;
+        
+        for (Map.Entry<String, Link> entry : defaults.entrySet()) {
+            String path = PATH_LINKS + "." + entry.getKey();
             if (!config.contains(path)) {
-                link.write(config, path);
+                entry.getValue().write(config, path);
             }
-        });
+        }
 
         Map<String, Link> map = new LinkedHashMap<>();
         for (String id : config.getSection(PATH_LINKS)) {

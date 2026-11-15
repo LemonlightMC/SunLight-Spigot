@@ -14,7 +14,6 @@ import su.nightexpress.nightcore.ui.inventory.menu.AbstractMenu;
 import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.links.Link;
-import su.nightexpress.sunlight.moduleImpl.links.LinksFiles;
 import su.nightexpress.sunlight.moduleImpl.links.LinksModule;
 import su.nightexpress.sunlight.moduleImpl.links.config.LinksLang;
 
@@ -36,7 +35,8 @@ public class LinksMenu extends AbstractMenu {
         this.linkPopulator = ItemPopulator.builder(Link.class)
                 .slots(IntStream.range(9, 36).toArray())
                 .itemProvider((context, link) -> {
-                    // Built by hand rather than from an IconLocale: the lore has to show the link's own
+                    // Built by hand rather than from an IconLocale: the lore has to show the link's
+                    // own
                     // URL and command, which a static icon definition cannot express.
                     List<String> lore = new ArrayList<>();
                     if (link.hasUrl() && this.module.getSettings().isShowUrl()) {
@@ -81,7 +81,7 @@ public class LinksMenu extends AbstractMenu {
                 })
                 .build();
 
-        this.load(plugin, FileConfig.load(module.getLocalUIPath(), LinksFiles.FILE_MENU_LIST));
+        this.load(plugin, FileConfig.load(module.getLocalUIPath(), "links.yml"));
     }
 
     @Override
@@ -96,7 +96,8 @@ public class LinksMenu extends AbstractMenu {
 
     @Override
     public void defineDefaultLayout() {
-        // No background row: the pagination buttons own the bottom row, and a background pane on the
+        // No background row: the pagination buttons own the bottom row, and a
+        // background pane on the
         // same slots would overlap them.
         this.addNextPageButton(44);
         this.addPreviousPageButton(36);

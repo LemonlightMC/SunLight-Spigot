@@ -17,7 +17,6 @@ import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.links.Link;
-import su.nightexpress.sunlight.moduleImpl.links.LinksFiles;
 import su.nightexpress.sunlight.moduleImpl.links.LinksModule;
 import su.nightexpress.sunlight.moduleImpl.links.config.LinksLang;
 import su.nightexpress.sunlight.moduleImpl.links.dialog.LinksDialogKeys;
@@ -75,7 +74,7 @@ public class LinksEditorMenu extends AbstractMenu {
                 .slots(40)
                 .build());
 
-        this.load(plugin, FileConfig.load(module.getLocalUIPath(), LinksFiles.FILE_MENU_EDITOR));
+        this.load(plugin, FileConfig.load(module.getLocalUIPath(), "links_editor.yml"));
     }
 
     @Override
@@ -90,7 +89,8 @@ public class LinksEditorMenu extends AbstractMenu {
 
     @Override
     public void defineDefaultLayout() {
-        // No background row: the pagination buttons own the bottom row, and a background pane on the
+        // No background row: the pagination buttons own the bottom row, and a
+        // background pane on the
         // same slots would overlap them.
         this.addNextPageButton(44);
         this.addPreviousPageButton(36);
@@ -119,7 +119,8 @@ public class LinksEditorMenu extends AbstractMenu {
     @Override
     public void onPrepare(@NotNull ViewerContext context, @NotNull InventoryView view, @NotNull Inventory inventory,
             @NotNull List<MenuItem> items) {
-        // Every link is listed here, including disabled ones: the editor is the only place they are
+        // Every link is listed here, including disabled ones: the editor is the only
+        // place they are
         // visible at all.
         this.linkPopulator.populateTo(context, this.module.getAllLinks(), items);
     }

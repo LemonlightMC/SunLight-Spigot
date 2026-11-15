@@ -2,8 +2,6 @@ package su.nightexpress.sunlight.moduleImpl.links;
 
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.util.Enums;
 import su.nightexpress.nightcore.util.StringUtil;
@@ -28,9 +26,9 @@ public class Link implements PlaceholderResolvable {
 
     private final String id;
 
-    private String display;
+    private String displayName;
     private String url;
-    private String command;
+    private String[] commands;
     private LinkExecutor executor;
     private String permission;
     private String usePermission;
@@ -38,7 +36,6 @@ public class Link implements PlaceholderResolvable {
     private int priority;
     private boolean enabled;
 
-    private int cooldown;
     private double cost;
     private String sound;
     private String actionbar;
@@ -47,10 +44,13 @@ public class Link implements PlaceholderResolvable {
     private List<String> firstRewardCommands;
 
     /**
-     * UUID strings of players that activated this link. Drives the unique-clicks stat only; first-click
-     * reward eligibility is tracked per-user instead, so stat resets never re-grant rewards.
+     * UUID strings of players that activated this link. Drives the unique-clicks
+     * stat only; first-click
+     * reward eligibility is tracked per-user instead, so stat resets never re-grant
+     * rewards.
      * <p>
-     * Synchronized: the async click saver serializes this off the main thread while activations
+     * Synchronized: the async click saver serializes this off the main thread while
+     * activations
      * mutate it on it. Every access synchronizes on the set itself.
      */
     private final Set<String> seenPlayers;
@@ -58,11 +58,11 @@ public class Link implements PlaceholderResolvable {
     private final AtomicLong clicksCounter = new AtomicLong();
     private final AtomicInteger dirtyVersion = new AtomicInteger();
 
-    public Link(@NotNull String id, @NotNull String display, @NotNull String url) {
+    public Link(String id, String displayName, String url) {
         this.id = id;
-        this.display = display;
+        this.displayName = displayName;
         this.url = url;
-        this.command = "";
+        this.commands = null;
         this.executor = LinkExecutor.CONSOLE;
         this.permission = "";
         this.usePermission = "";
@@ -70,7 +70,6 @@ public class Link implements PlaceholderResolvable {
         this.priority = 0;
         this.enabled = true;
         this.clicksCounter.set(0L);
-        this.cooldown = 0;
         this.cost = 0D;
         this.sound = "";
         this.actionbar = "";
@@ -80,20 +79,19 @@ public class Link implements PlaceholderResolvable {
         this.seenPlayers = Collections.synchronizedSet(new LinkedHashSet<>());
     }
 
-    public void load(@NotNull FileConfig config, @NotNull String path) {
+    public void load(FileConfig config, String path) {
         this.setDisplay(config.getString(path + ".Display", this.id));
         this.setUrl(config.getString(path + ".URL", ""));
-        this.setCommand(config.getString(path + ".Command", ""));
+        this.setCommands(config.getStringList(path + ".Commands"));
 
         this.setExecutor(Enums.parse(config.getString(path + ".Command-Executor", ""), LinkExecutor.class)
                 .orElse(LinkExecutor.CONSOLE));
         this.setPermission(config.getString(path + ".Permission", ""));
         this.setUsePermission(config.getString(path + ".Use-Permission", ""));
-        this.setIcon(this.readIcon(config, path + ".Icon"));
+        this.setIcon(Link.readIcon(config, path + ".Icon"));
         this.setPriority(config.getInt(path + ".Priority"));
         this.setEnabled(config.getBoolean(path + ".Enabled", true));
         this.setClicks(config.getLong(path + ".Clicks"));
-        this.setCooldown(config.getInt(path + ".Cooldown"));
         this.setCost(config.getDouble(path + ".Cost"));
         this.setSound(config.getString(path + ".Sound", ""));
         this.setActionbar(config.getString(path + ".Actionbar", ""));
@@ -110,18 +108,17 @@ public class Link implements PlaceholderResolvable {
         }
     }
 
-    public void write(@NotNull FileConfig config, @NotNull String path) {
+    public void write(FileConfig config, String path) {
         config.set(path + ".Enabled", this.enabled);
-        config.set(path + ".Display", this.display);
+        config.set(path + ".DisplayName", this.displayName);
         config.set(path + ".URL", this.url);
-        config.set(path + ".Command", this.command);
+        config.set(path + ".Commands", this.commands);
         config.set(path + ".Command-Executor", this.executor.name());
         config.set(path + ".Permission", this.permission);
         config.set(path + ".Use-Permission", this.usePermission);
         config.set(path + ".Icon", this.icon);
         config.set(path + ".Priority", this.priority);
         config.set(path + ".Clicks", this.getClicks());
-        config.set(path + ".Cooldown", this.cooldown);
         config.set(path + ".Cost", this.cost);
         config.set(path + ".Sound", this.sound);
         config.set(path + ".Actionbar", this.actionbar);
@@ -139,10 +136,11 @@ public class Link implements PlaceholderResolvable {
     }
 
     /**
-     * The icon is the most likely value to be hand-edited wrongly, and a broken icon must not take the
+     * The icon is the most likely value to be hand-edited wrongly, and a broken
+     * icon must not take the
      * whole link down with it, so anything unusable falls back to paper.
      */
-    private static NightItem readIcon(@NotNull FileConfig config, @NotNull String path) {
+    private static NightItem readIcon(FileConfig config, String path) {
         if (!config.contains(path))
             return NightItem.fromType(Material.PAPER);
 
@@ -151,7 +149,7 @@ public class Link implements PlaceholderResolvable {
     }
 
     @Override
-    public @NotNull PlaceholderResolver placeholders() {
+    public PlaceholderResolver placeholders() {
         return LinksPlaceholders.LINK.resolver(this);
     }
 
@@ -159,8 +157,8 @@ public class Link implements PlaceholderResolvable {
         return this.url != null && !this.url.isBlank();
     }
 
-    public boolean hasCommand() {
-        return this.command != null && !this.command.isBlank();
+    public boolean hasCommands() {
+        return this.commands != null && this.commands.length == 0;
     }
 
     public boolean hasPermission() {
@@ -184,38 +182,42 @@ public class Link implements PlaceholderResolvable {
     }
 
     public boolean hasFirstReward() {
-        return this.firstRewardCommands != null && this.firstRewardCommands.stream().anyMatch(s -> s != null && !s.isBlank());
+        return this.firstRewardCommands != null
+                && this.firstRewardCommands.stream().anyMatch(s -> s != null && !s.isBlank());
     }
 
     /**
-     * A link with neither a URL nor a command can do nothing when activated, so it is treated as
+     * A link with neither a URL nor a command can do nothing when activated, so it
+     * is treated as
      * misconfigured instead of presenting the player with an empty click target.
      */
     public boolean isActionable() {
-        return this.hasUrl() || this.hasCommand();
+        return this.hasUrl() || this.hasCommands();
     }
 
-    public boolean hasAccess(@NotNull CommandSender sender) {
+    public boolean hasAccess(CommandSender sender) {
         return this.canSee(sender);
     }
 
     /**
      * Whether the sender can see the link in menus and lists.
      */
-    public boolean canSee(@NotNull CommandSender sender) {
+    public boolean canSee(CommandSender sender) {
         if (!this.enabled)
             return false;
 
         if (this.hasPermission() && !sender.hasPermission(this.permission))
             return false;
 
-        return sender.hasPermission(LinksPerms.COMMAND_LINK) || sender.hasPermission(PermissionUtils.node(LinksPerms.COMMAND, "link." + this.id));
+        return sender.hasPermission(LinksPerms.COMMAND_LINK)
+                || sender.hasPermission(PermissionUtils.node(LinksPerms.COMMAND, "link." + this.id));
     }
 
     /**
-     * Whether the sender can activate the link. Implies {@link #canSee(CommandSender)}.
+     * Whether the sender can activate the link. Implies
+     * {@link #canSee(CommandSender)}.
      */
-    public boolean canUse(@NotNull CommandSender sender) {
+    public boolean canUse(CommandSender sender) {
         if (!this.canSee(sender))
             return false;
 
@@ -242,72 +244,65 @@ public class Link implements PlaceholderResolvable {
         this.dirtyVersion.compareAndSet(version, 0);
     }
 
-    public @NotNull String getId() {
+    public String getId() {
         return this.id;
     }
 
-    public @NotNull String getDisplay() {
-        return this.display;
+    public String getDisplay() {
+        return this.displayName;
     }
 
-    public void setDisplay(@Nullable String display) {
-        this.display = display == null || display.isBlank() ? this.id : display;
+    public void setDisplay(String display) {
+        this.displayName = display == null || display.isBlank() ? this.id : display;
     }
 
-    public @NotNull String getUrl() {
+    public String getUrl() {
         return this.url;
     }
 
-    public void setUrl(@Nullable String url) {
+    public void setUrl(String url) {
         this.url = url == null ? "" : url.trim();
     }
 
-    public @NotNull String getCommand() {
-        return this.command;
+    public String[] getCommands() {
+        return this.commands;
     }
 
-    public void setCommand(@Nullable String command) {
-        String result = command == null ? "" : command.trim();
-        while (result.startsWith("/")) {
-            result = result.substring(1);
-        }
-
-        this.command = result.trim();
+    public void setCommands(List<String> commands) {
+        this.commands = commands.stream().filter(cmd -> cmd == null || cmd.isBlank()).map(cmd -> {
+            cmd = cmd.trim();
+            while (cmd.startsWith("/")) {
+                cmd = cmd.substring(1);
+            }
+            return cmd.trim();
+        }).toArray(String[]::new);
     }
 
-    public @NotNull LinkExecutor getExecutor() {
+    public LinkExecutor getExecutor() {
         return this.executor;
     }
 
-    public void setExecutor(@NotNull LinkExecutor executor) {
+    public void setExecutor(LinkExecutor executor) {
         this.executor = executor;
     }
 
-    public @NotNull String getPermission() {
+    public String getPermission() {
         return this.permission;
     }
 
-    public void setPermission(@Nullable String permission) {
+    public void setPermission(String permission) {
         this.permission = permission == null ? "" : permission.trim();
     }
 
-    public @NotNull String getUsePermission() {
+    public String getUsePermission() {
         return this.usePermission;
     }
 
-    public void setUsePermission(@Nullable String usePermission) {
+    public void setUsePermission(String usePermission) {
         if (usePermission != null && "none".equalsIgnoreCase(usePermission.trim())) {
             usePermission = "";
         }
         this.usePermission = usePermission == null ? "" : usePermission.trim();
-    }
-
-    public int getCooldown() {
-        return this.cooldown;
-    }
-
-    public void setCooldown(int cooldown) {
-        this.cooldown = Math.max(0, cooldown);
     }
 
     public double getCost() {
@@ -318,35 +313,35 @@ public class Link implements PlaceholderResolvable {
         this.cost = Math.max(0D, cost);
     }
 
-    public @NotNull String getSound() {
+    public String getSound() {
         return this.sound;
     }
 
-    public void setSound(@Nullable String sound) {
+    public void setSound(String sound) {
         if (sound != null && "none".equalsIgnoreCase(sound.trim())) {
             sound = "";
         }
         this.sound = sound == null ? "" : sound.trim();
     }
 
-    public @NotNull String getActionbar() {
+    public String getActionbar() {
         return this.actionbar;
     }
 
-    public void setActionbar(@Nullable String actionbar) {
+    public void setActionbar(String actionbar) {
         this.actionbar = actionbar == null ? "" : actionbar;
     }
 
-    public @NotNull UniParticle getParticle() {
+    public UniParticle getParticle() {
         return this.particle;
     }
 
-    public void setParticle(@Nullable UniParticle particle) {
+    public void setParticle(UniParticle particle) {
         this.particle = particle == null ? UniParticle.of(null) : particle;
         this.particle.validateData();
     }
 
-    public void setParticle(@Nullable String name) {
+    public void setParticle(String name) {
         if (name == null || name.isBlank() || "none".equalsIgnoreCase(name.trim())) {
             this.setParticle(UniParticle.of(null));
             return;
@@ -356,7 +351,7 @@ public class Link implements PlaceholderResolvable {
                 org.bukkit.Particle.class).orElse(null)));
     }
 
-    public @NotNull String getParticleName() {
+    public String getParticleName() {
         org.bukkit.Particle particle = this.particle.getParticle();
         return particle == null ? "" : particle.name();
     }
@@ -369,38 +364,41 @@ public class Link implements PlaceholderResolvable {
         this.particleCount = Math.max(0, Math.min(100, particleCount));
     }
 
-    public @NotNull List<String> getFirstRewardCommands() {
+    public List<String> getFirstRewardCommands() {
         return new ArrayList<>(this.firstRewardCommands);
     }
 
-    public void setFirstRewardCommands(@Nullable List<String> commands) {
+    public void setFirstRewardCommands(List<String> commands) {
         this.firstRewardCommands = new ArrayList<>();
-        if (commands == null) return;
+        if (commands == null)
+            return;
         commands.stream()
                 .filter(s -> s != null && !s.isBlank())
                 .map(s -> {
                     String result = s.trim();
-                    while (result.startsWith("/")) result = result.substring(1);
+                    while (result.startsWith("/"))
+                        result = result.substring(1);
                     return result.trim();
                 })
                 .filter(s -> !s.isBlank())
                 .forEach(this.firstRewardCommands::add);
     }
 
-    public void setFirstRewardCommand(@Nullable String command) {
+    public void setFirstRewardCommand(String command) {
         this.setFirstRewardCommands(command == null || command.isBlank() ? List.of() : List.of(command));
     }
 
-    public boolean hasSeen(@NotNull UUID uuid) {
+    public boolean hasSeen(UUID uuid) {
         synchronized (this.seenPlayers) {
             return this.seenPlayers.contains(uuid.toString());
         }
     }
 
-    public boolean markSeen(@NotNull UUID uuid) {
+    public boolean markSeen(UUID uuid) {
         synchronized (this.seenPlayers) {
             boolean added = this.seenPlayers.add(uuid.toString());
-            if (added) this.markDirty();
+            if (added)
+                this.markDirty();
             return added;
         }
     }
@@ -420,12 +418,13 @@ public class Link implements PlaceholderResolvable {
         }
     }
 
-    public @NotNull NightItem getIcon() {
+    public NightItem getIcon() {
         return this.icon.copy();
     }
 
-    public void setIcon(@NotNull NightItem icon) {
-        // An air icon would render as an empty menu slot, so fall back to paper like the config loader.
+    public void setIcon(NightItem icon) {
+        // An air icon would render as an empty menu slot, so fall back to paper like
+        // the config loader.
         if (icon.getMaterial().isAir()) {
             this.icon = NightItem.fromType(Material.PAPER);
             return;
