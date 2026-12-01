@@ -1,0 +1,120 @@
+package su.nightexpress.sunlight.moduleImpl.economy.config;
+
+import org.bukkit.Sound;
+import su.nightexpress.nightcore.locale.LangEntry;
+import su.nightexpress.nightcore.locale.entry.MessageLocale;
+import su.nightexpress.nightcore.locale.entry.TextLocale;
+import su.nightexpress.sunlight.config.Lang;
+
+import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
+
+public class EconomyLang extends Lang {
+
+    private static final String IN = "%input%";
+    private static final String CUR = "%currency_name%";
+    private static final String AMT = "%amount%";
+    private static final String BAL = "%balance%";
+    private static final String PLR = "%player%";
+    private static final String TGT = "%target%";
+    private static final String GROSS = "%gross%";
+    private static final String FEE = "%fee%";
+    private static final String TAX = "%tax%";
+    private static final String NET = "%net%";
+    private static final String OP = "%operation%";
+    private static final String PAGE = "%page%";
+    private static final String MAX = "%max_page%";
+    private static final String BANK = "%bank%";
+
+    public static final TextLocale COMMAND_BALANCE_DESC = LangEntry.builder("Economy.Command.Balance.Desc").text("View balance.");
+    public static final TextLocale COMMAND_WALLET_DESC = LangEntry.builder("Economy.Command.Wallet.Desc").text("Open wallet.");
+    public static final TextLocale COMMAND_PAY_DESC = LangEntry.builder("Economy.Command.Pay.Desc").text("Pay another player.");
+    public static final TextLocale COMMAND_BALTOP_DESC = LangEntry.builder("Economy.Command.Baltop.Desc").text("View top balances.");
+    public static final TextLocale COMMAND_EXCHANGE_DESC = LangEntry.builder("Economy.Command.Exchange.Desc").text("Exchange currencies.");
+    public static final TextLocale COMMAND_HISTORY_DESC = LangEntry.builder("Economy.Command.History.Desc").text("View transaction history.");
+    public static final TextLocale COMMAND_BANK_DESC = LangEntry.builder("Economy.Command.Bank.Desc").text("Bank commands.");
+    public static final TextLocale COMMAND_ECO_DESC = LangEntry.builder("Economy.Command.Eco.Desc").text("Economy admin commands.");
+
+    public static final MessageLocale ERROR_NO_PERMISSION = LangEntry.builder("Economy.Error.NoPermission").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You don't have permission to do that."));
+    public static final MessageLocale ERROR_UNKNOWN_CURRENCY = LangEntry.builder("Economy.Error.UnknownCurrency").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("Currency " + SOFT_RED.wrap(IN) + " does not exist."));
+    public static final MessageLocale ERROR_INVALID_AMOUNT = LangEntry.builder("Economy.Error.InvalidAmount").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("Amount " + SOFT_RED.wrap(IN) + " is invalid."));
+    public static final MessageLocale ERROR_INSUFFICIENT_FUNDS = LangEntry.builder("Economy.Error.InsufficientFunds").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You need " + SOFT_RED.wrap(AMT) + " " + CUR + ", but you only have " + WHITE.wrap(BAL) + "."));
+    public static final MessageLocale ERROR_TARGET_NOT_FOUND = LangEntry.builder("Economy.Error.TargetNotFound").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("Player/account " + SOFT_RED.wrap(IN) + " was not found."));
+    public static final MessageLocale ERROR_PAY_DISABLED = LangEntry.builder("Economy.Error.PayDisabled").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap(WHITE.wrap(TGT) + " is not accepting payments."));
+    public static final MessageLocale ERROR_SELF_PAY = LangEntry.builder("Economy.Error.SelfPay").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You can't pay yourself."));
+    public static final MessageLocale ERROR_LIMIT_EXCEEDED = LangEntry.builder("Economy.Error.LimitExceeded").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This operation would exceed a configured balance limit."));
+    public static final MessageLocale ERROR_DAILY_LIMIT = LangEntry.builder("Economy.Error.DailyLimit").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You have reached a daily limit for this operation."));
+    public static final MessageLocale ERROR_COOLDOWN = LangEntry.builder("Economy.Error.Cooldown").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("Please wait before performing this operation again."));
+    public static final MessageLocale ERROR_FROZEN = LangEntry.builder("Economy.Error.Frozen").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This account is frozen."));
+    public static final MessageLocale ERROR_NOT_TRUSTED = LangEntry.builder("Economy.Error.NotTrusted").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap(WHITE.wrap(TGT) + " only accepts payments from trusted players."));
+    public static final MessageLocale ERROR_APPROVAL = LangEntry.builder("Economy.Error.ApprovalRequired").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This bank withdrawal requires owner approval/permission."));
+    public static final MessageLocale ERROR_EXCHANGE_DISABLED = LangEntry.builder("Economy.Error.ExchangeDisabled").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("Exchange is not available for the selected currency."));
+    public static final MessageLocale ERROR_CONFIRM_REQUIRED = LangEntry.builder("Economy.Error.ConfirmRequired").chatMessage(
+            Sound.BLOCK_NOTE_BLOCK_BELL,
+            GRAY.wrap("Confirm: " + WHITE.wrap(OP) + " " + ORANGE.wrap(GROSS) + " " + CUR + " (fee " + YELLOW.wrap(FEE) + ", tax " + YELLOW.wrap(TAX) + ", net " + GREEN.wrap(NET) + "). Use /eco confirm."));
+    public static final MessageLocale ERROR_OPERATION_FAILED = LangEntry.builder("Economy.Error.OperationFailed").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("The operation could not be completed."));
+
+    public static final MessageLocale BALANCE_SELF = LangEntry.builder("Economy.Balance.Self").chatMessage(
+            GRAY.wrap("Balance: " + GREEN.wrap(BAL) + " " + WHITE.wrap(CUR) + "."));
+    public static final MessageLocale BALANCE_OTHER = LangEntry.builder("Economy.Balance.Other").chatMessage(
+            GRAY.wrap(WHITE.wrap(PLR) + "'s balance: " + GREEN.wrap(BAL) + " " + WHITE.wrap(CUR) + "."));
+
+    public static final MessageLocale PAY_SENT = LangEntry.builder("Economy.Pay.Sent").chatMessage(
+            Sound.ENTITY_EXPERIENCE_ORB_PICKUP,
+            GRAY.wrap("You sent " + GREEN.wrap(NET) + " " + WHITE.wrap(CUR) + " to " + WHITE.wrap(TGT) + " " + DARK_GRAY.wrap("(paid " + GROSS + ", fee " + FEE + ", tax " + TAX + ")") + "."));
+    public static final MessageLocale PAY_RECEIVED = LangEntry.builder("Economy.Pay.Received").chatMessage(
+            Sound.ENTITY_EXPERIENCE_ORB_PICKUP,
+            GRAY.wrap("You received " + GREEN.wrap(NET) + " " + WHITE.wrap(CUR) + " from " + WHITE.wrap(PLR) + "."));
+
+    public static final MessageLocale EXCHANGE_DONE = LangEntry.builder("Economy.Exchange.Done").chatMessage(
+            Sound.ENTITY_EXPERIENCE_ORB_PICKUP,
+            GRAY.wrap("Exchanged " + ORANGE.wrap(GROSS) + " " + WHITE.wrap(CUR) + " and received " + GREEN.wrap(NET) + " " + WHITE.wrap(TGT) + " " + DARK_GRAY.wrap("(fee " + FEE + ")") + "."));
+
+    public static final MessageLocale ADMIN_GIVE = LangEntry.builder("Economy.Admin.Give").chatMessage(
+            GRAY.wrap("Gave " + GREEN.wrap(AMT) + " " + WHITE.wrap(CUR) + " to " + WHITE.wrap(TGT) + "."));
+    public static final MessageLocale ADMIN_TAKE = LangEntry.builder("Economy.Admin.Take").chatMessage(
+            GRAY.wrap("Took " + SOFT_RED.wrap(AMT) + " " + WHITE.wrap(CUR) + " from " + WHITE.wrap(TGT) + "."));
+    public static final MessageLocale ADMIN_SET = LangEntry.builder("Economy.Admin.Set").chatMessage(
+            GRAY.wrap("Set " + WHITE.wrap(TGT) + "'s " + WHITE.wrap(CUR) + " balance to " + GREEN.wrap(AMT) + "."));
+
+    public static final MessageLocale PAY_TOGGLE_ON = LangEntry.builder("Economy.PayToggle.On").chatMessage(GRAY.wrap("You are now accepting payments."));
+    public static final MessageLocale PAY_TOGGLE_OFF = LangEntry.builder("Economy.PayToggle.Off").chatMessage(GRAY.wrap("You are no longer accepting payments."));
+    public static final MessageLocale BALTOP_TOGGLE_ON = LangEntry.builder("Economy.BaltopToggle.On").chatMessage(GRAY.wrap("You are now hidden from baltop."));
+    public static final MessageLocale BALTOP_TOGGLE_OFF = LangEntry.builder("Economy.BaltopToggle.Off").chatMessage(GRAY.wrap("You are now visible on baltop."));
+    public static final MessageLocale ACCOUNT_FROZEN = LangEntry.builder("Economy.Account.Frozen").chatMessage(GRAY.wrap("Account of " + WHITE.wrap(TGT) + " is now frozen."));
+    public static final MessageLocale ACCOUNT_UNFROZEN = LangEntry.builder("Economy.Account.Unfrozen").chatMessage(GRAY.wrap("Account of " + WHITE.wrap(TGT) + " is now unfrozen."));
+    public static final MessageLocale TRUSTED_ADDED = LangEntry.builder("Economy.Account.TrustedAdded").chatMessage(GRAY.wrap("Added " + WHITE.wrap(TGT) + " to your trusted list."));
+    public static final MessageLocale TRUSTED_REMOVED = LangEntry.builder("Economy.Account.TrustedRemoved").chatMessage(GRAY.wrap("Removed " + WHITE.wrap(TGT) + " from your trusted list."));
+    public static final MessageLocale TRUSTED_MODE = LangEntry.builder("Economy.Account.TrustedMode").chatMessage(GRAY.wrap("Trusted-only payments: " + WHITE.wrap("%state%") + "."));
+
+    public static final MessageLocale HISTORY_HEADER = LangEntry.builder("Economy.History.Header").chatMessage(
+            GRAY.wrap("Transaction history for " + WHITE.wrap(PLR) + " " + DARK_GRAY.wrap("(page " + PAGE + "/" + MAX + ")") + ":"));
+    public static final MessageLocale EXPORT_DONE = LangEntry.builder("Economy.Admin.ExportDone").chatMessage(GRAY.wrap("Exported history to " + WHITE.wrap("%file%") + "."));
+    public static final MessageLocale REPORT_HEADER = LangEntry.builder("Economy.Admin.ReportHeader").chatMessage(GRAY.wrap("Economy report: accounts " + WHITE.wrap("%accounts%") + ", banks " + WHITE.wrap("%banks%") + "."));
+
+    public static final MessageLocale BANK_CREATED = LangEntry.builder("Economy.Bank.Created").chatMessage(GRAY.wrap("Created bank " + WHITE.wrap(BANK) + "."));
+    public static final MessageLocale BANK_UPDATED = LangEntry.builder("Economy.Bank.Updated").chatMessage(GRAY.wrap("Updated bank " + WHITE.wrap(BANK) + "."));
+
+    public static final TextLocale UI_WALLET_TITLE = LangEntry.builder("Economy.UI.Wallet.Title").text("Wallet");
+    public static final TextLocale UI_HISTORY_TITLE = LangEntry.builder("Economy.UI.History.Title").text("Transaction History");
+    public static final TextLocale UI_BANK_TITLE = LangEntry.builder("Economy.UI.Bank.Title").text("Bank");
+    public static final TextLocale UI_EXCHANGE_TITLE = LangEntry.builder("Economy.UI.Exchange.Title").text("Exchange");
+    public static final TextLocale UI_CONFIRM_TITLE = LangEntry.builder("Economy.UI.Confirm.Title").text("Confirm Operation");
+
+    public static final TextLocale DIALOG_CONFIRM_TITLE = LangEntry.builder("Economy.Dialog.Confirm.Title").text("Confirm Operation");
+    public static final TextLocale DIALOG_AMOUNT_TITLE = LangEntry.builder("Economy.Dialog.Amount.Title").text("Enter Amount");
+}

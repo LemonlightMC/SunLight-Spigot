@@ -22,6 +22,7 @@ import su.nightexpress.sunlight.moduleImpl.backlocation.BackLocationModule;
 import su.nightexpress.sunlight.moduleImpl.bans.BansModule;
 import su.nightexpress.sunlight.moduleImpl.chat.ChatModule;
 import su.nightexpress.sunlight.moduleImpl.deathmessages.DeathMessagesModule;
+import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.essential.EssentialModule;
 import su.nightexpress.sunlight.moduleImpl.freeze.FreezeModule;
 import su.nightexpress.sunlight.moduleImpl.friends.FriendsModule;
@@ -307,6 +308,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         manager.register("vanish", "Vanish", VanishModule::new);
         manager.register("voting", "Voting", VotingModule::new);
         manager.register("settings", "Settings", SettingsModule::new);
+        manager.register("economy", "Economy", EconomyModule::new);
         manager.register("warmups", "Warmups", WarmupsModule::new);
         manager.register("warps", "Warps", WarpsModule::new);
     }
@@ -424,6 +426,10 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
     @Override
     public Optional<? extends KitsProvider> kitsProvider() {
         return this.moduleManager.getByType(KitsModule.class);
+    }
+
+    public Optional<? extends su.nightexpress.sunlight.api.economy.EconomyProvider> economyProvider() {
+        return this.moduleManager.getByType(EconomyModule.class);
     }
 
     @Override
