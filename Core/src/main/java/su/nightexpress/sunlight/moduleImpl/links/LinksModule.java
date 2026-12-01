@@ -28,9 +28,6 @@ import su.nightexpress.sunlight.module.ModuleDefinition;
 import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.user.property.UserPropertyRegistry;
 import su.nightexpress.sunlight.utils.EconomyUtils;
-import su.nightexpress.sunlight.hook.placeholder.PlaceholderRegistry;
-import su.nightexpress.sunlight.module.Module;
-import su.nightexpress.sunlight.module.ModuleDefinition;
 import su.nightexpress.sunlight.moduleImpl.links.command.LinksAdminCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.links.command.LinksCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.links.config.LinksConfig;
@@ -674,7 +671,7 @@ public class LinksModule extends Module implements LinksProvider {
     }
 
     private void executeLinkCommand(@NotNull Player player, @NotNull Link link) {
-        this.executeCommands(player, link, List.of(link.getCommand()));
+        this.executeCommands(player, link, link.getCommandsList());
     }
 
     private void executeCommands(@NotNull Player player, @NotNull Link link, @NotNull List<String> rawCommands) {

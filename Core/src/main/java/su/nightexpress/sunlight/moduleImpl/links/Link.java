@@ -36,6 +36,7 @@ public class Link implements PlaceholderResolvable {
     private int priority;
     private boolean enabled;
 
+    private int cooldown;
     private double cost;
     private String sound;
     private String actionbar;
@@ -70,6 +71,7 @@ public class Link implements PlaceholderResolvable {
         this.priority = 0;
         this.enabled = true;
         this.clicksCounter.set(0L);
+        this.cooldown = 0;
         this.cost = 0D;
         this.sound = "";
         this.actionbar = "";
@@ -80,9 +82,14 @@ public class Link implements PlaceholderResolvable {
     }
 
     public void load(FileConfig config, String path) {
-        this.setDisplay(config.getString(path + ".Display", this.id));
+        this.setDisplay(config.getString(path + ".DisplayName", config.getString(path + ".Display", this.id)));
         this.setUrl(config.getString(path + ".URL", ""));
-        this.setCommands(config.getStringList(path + ".Commands"));
+        List<String> commands = config.getStringList(path + ".Commands");
+        if (commands.isEmpty() && config.contains(path + ".Command")) {
+            String command = config.getString(path + ".Command", "");
+            commands = command == null || command.isBlank() ? List.of() : List.of(command);
+        }
+        this.setCommands(commands);
 
         this.setExecutor(Enums.parse(config.getString(path + ".Command-Executor", ""), LinkExecutor.class)
                 .orElse(LinkExecutor.CONSOLE));
@@ -92,6 +99,7 @@ public class Link implements PlaceholderResolvable {
         this.setPriority(config.getInt(path + ".Priority"));
         this.setEnabled(config.getBoolean(path + ".Enabled", true));
         this.setClicks(config.getLong(path + ".Clicks"));
+        this.setCooldown(config.getInt(path + ".Cooldown"));
         this.setCost(config.getDouble(path + ".Cost"));
         this.setSound(config.getString(path + ".Sound", ""));
         this.setActionbar(config.getString(path + ".Actionbar", ""));
@@ -112,13 +120,14 @@ public class Link implements PlaceholderResolvable {
         config.set(path + ".Enabled", this.enabled);
         config.set(path + ".DisplayName", this.displayName);
         config.set(path + ".URL", this.url);
-        config.set(path + ".Commands", this.commands);
+        config.set(path + ".Commands", this.getCommandsList());
         config.set(path + ".Command-Executor", this.executor.name());
         config.set(path + ".Permission", this.permission);
         config.set(path + ".Use-Permission", this.usePermission);
         config.set(path + ".Icon", this.icon);
         config.set(path + ".Priority", this.priority);
         config.set(path + ".Clicks", this.getClicks());
+        config.set(path + ".Cooldown", this.cooldown);
         config.set(path + ".Cost", this.cost);
         config.set(path + ".Sound", this.sound);
         config.set(path + ".Actionbar", this.actionbar);
@@ -157,8 +166,12 @@ public class Link implements PlaceholderResolvable {
         return this.url != null && !this.url.isBlank();
     }
 
+    public boolean hasCommand() {
+        return this.hasCommands();
+    }
+
     public boolean hasCommands() {
-        return this.commands != null && this.commands.length == 0;
+        return this.commands != null && this.commands.length > 0;
     }
 
     public boolean hasPermission() {
@@ -264,18 +277,39 @@ public class Link implements PlaceholderResolvable {
         this.url = url == null ? "" : url.trim();
     }
 
+    public String getCommand() {
+        if (this.commands == null || this.commands.length == 0) return "";
+        return this.commands[0];
+    }
+
+    public void setCommand(String command) {
+        this.setCommands(command == null || command.isBlank() ? List.of() : List.of(command));
+    }
+
     public String[] getCommands() {
-        return this.commands;
+        return this.commands == null ? new String[0] : this.commands;
+    }
+
+    public List<String> getCommandsList() {
+        return this.commands == null ? List.of() : List.of(this.commands);
     }
 
     public void setCommands(List<String> commands) {
-        this.commands = commands.stream().filter(cmd -> cmd == null || cmd.isBlank()).map(cmd -> {
-            cmd = cmd.trim();
-            while (cmd.startsWith("/")) {
-                cmd = cmd.substring(1);
-            }
-            return cmd.trim();
-        }).toArray(String[]::new);
+        if (commands == null) {
+            this.commands = new String[0];
+            return;
+        }
+        this.commands = commands.stream()
+                .filter(cmd -> cmd != null && !cmd.isBlank())
+                .map(cmd -> {
+                    cmd = cmd.trim();
+                    while (cmd.startsWith("/")) {
+                        cmd = cmd.substring(1);
+                    }
+                    return cmd.trim();
+                })
+                .filter(cmd -> !cmd.isBlank())
+                .toArray(String[]::new);
     }
 
     public LinkExecutor getExecutor() {
@@ -303,6 +337,14 @@ public class Link implements PlaceholderResolvable {
             usePermission = "";
         }
         this.usePermission = usePermission == null ? "" : usePermission.trim();
+    }
+
+    public int getCooldown() {
+        return this.cooldown;
+    }
+
+    public void setCooldown(int cooldown) {
+        this.cooldown = Math.max(0, cooldown);
     }
 
     public double getCost() {
