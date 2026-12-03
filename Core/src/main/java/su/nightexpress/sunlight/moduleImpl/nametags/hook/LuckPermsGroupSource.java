@@ -22,8 +22,10 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Reads group membership from LuckPerms.
  * <p>
- * {@code loadUser} may hit storage, so every answer is produced on the LuckPerms
- * executor and handed back as a future. Notifications are bounced onto the main thread
+ * {@code loadUser} may hit storage, so every answer is produced on the
+ * LuckPerms
+ * executor and handed back as a future. Notifications are bounced onto the main
+ * thread
  * before the consumer touches Bukkit state.
  */
 public class LuckPermsGroupSource implements GroupSource {
@@ -48,7 +50,8 @@ public class LuckPermsGroupSource implements GroupSource {
     @Override
     public @NotNull CompletableFuture<Set<String>> resolveGroups(@NotNull Player player) {
         LuckPerms api = this.api();
-        if (api == null) return CompletableFuture.completedFuture(Set.of());
+        if (api == null)
+            return CompletableFuture.completedFuture(Set.of());
 
         return api.getUserManager().loadUser(player.getUniqueId(), player.getName())
                 .thenApply(this::toGroupNames)
@@ -58,13 +61,14 @@ public class LuckPermsGroupSource implements GroupSource {
     @Override
     public void registerListeners(@NotNull Runnable onChange) {
         LuckPerms api = this.api();
-        if (api == null) return;
+        if (api == null)
+            return;
 
-        // Recalculation is the one event that covers group adds, removes and data reloads.
+        // Recalculation is the one event that covers group adds, removes and data
+        // reloads.
         this.subscriptions.add(api.getEventBus().subscribe(this.plugin,
                 UserDataRecalculateEvent.class,
-                event -> this.plugin.runTask(onChange)
-        ));
+                event -> this.plugin.runTask(onChange)));
     }
 
     @Override
@@ -74,16 +78,19 @@ public class LuckPermsGroupSource implements GroupSource {
     }
 
     private @NotNull Set<String> toGroupNames(@Nullable User user) {
-        if (user == null) return Set.of();
+        if (user == null)
+            return Set.of();
 
         Set<String> names = new LinkedHashSet<>();
         String primary = user.getPrimaryGroup();
-        if (primary != null && !primary.isBlank()) names.add(primary.toLowerCase(Locale.ROOT));
+        if (primary != null && !primary.isBlank())
+            names.add(primary.toLowerCase(Locale.ROOT));
 
         try {
             for (Group group : user.getInheritedGroups(user.getQueryOptions())) {
                 String name = group.getName();
-                if (name != null && !name.isBlank()) names.add(name.toLowerCase(Locale.ROOT));
+                if (name != null && !name.isBlank())
+                    names.add(name.toLowerCase(Locale.ROOT));
             }
         } catch (Throwable ignored) {
             // Group walking can fail mid-recalculation; the primary group stays usable.
@@ -92,7 +99,8 @@ public class LuckPermsGroupSource implements GroupSource {
     }
 
     private @Nullable LuckPerms api() {
-        if (!Utils.isLoaded(HookId.LUCKPERMS)) return null;
+        if (!Utils.isLoaded(HookId.LUCKPERMS))
+            return null;
         try {
             return LuckPermsProvider.get();
         } catch (Throwable throwable) {

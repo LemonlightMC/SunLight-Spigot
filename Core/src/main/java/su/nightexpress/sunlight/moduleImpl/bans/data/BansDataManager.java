@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public class BansDataManager {
 
@@ -120,8 +121,9 @@ public class BansDataManager {
                     .minusDays(this.dataHandler.getConfig().getPurgePeriod());
             long deadlineMs = TimeUtil.toEpochMillis(deadline);
 
-            this.dataHandler.delete(table, Wheres.where(COLUMN_EXPIRE_DATE, Operator.SMALLER, o -> deadlineMs)
-                    .and(COLUMN_EXPIRE_DATE, Operator.GREATER, o -> 0));
+            CompletableFuture.runAsync(() -> this.dataHandler.delete(table,
+                    Wheres.where(COLUMN_EXPIRE_DATE, Operator.SMALLER, o -> deadlineMs)
+                            .and(COLUMN_EXPIRE_DATE, Operator.GREATER, o -> 0)));
         }
     }
 
@@ -134,36 +136,39 @@ public class BansDataManager {
     }
 
     public void insertPunishment(InetPunishment bannedIp) {
-        this.dataHandler.insert(this.tableBannedIPs, BansQueries.INSERT_IP, bannedIp);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableBannedIPs, BansQueries.INSERT_IP, bannedIp));
     }
 
     public void insertPunishment(PlayerPunishment bannedPlayer) {
-        this.dataHandler.insert(this.tableBannedPlayers, BansQueries.INSERT_PLAYER, bannedPlayer);
+        CompletableFuture.runAsync(
+                () -> this.dataHandler.insert(this.tableBannedPlayers, BansQueries.INSERT_PLAYER, bannedPlayer));
     }
 
     public void updateInetPunishments(Collection<InetPunishment> punishments) {
         if (punishments.isEmpty())
             return;
 
-        this.dataHandler.update(this.tableBannedIPs, BansQueries.UPDATE_IP, punishments,
-                Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId));
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.update(this.tableBannedIPs, BansQueries.UPDATE_IP, punishments,
+                        Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId)));
     }
 
     public void updatePlayerPunishments(Collection<PlayerPunishment> punishments) {
         if (punishments.isEmpty())
             return;
 
-        this.dataHandler.update(this.tableBannedPlayers, BansQueries.UPDATE_PLAYER, punishments,
-                Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId));
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.update(this.tableBannedPlayers, BansQueries.UPDATE_PLAYER, punishments,
+                        Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId)));
     }
 
     public void deleteInetPunishment(InetPunishment inetPunishment) {
-        this.dataHandler.delete(this.tableBannedIPs, inetPunishment,
-                Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId));
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableBannedIPs, inetPunishment,
+                Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId)));
     }
 
     public void deletePlayerPunishment(PlayerPunishment playerPunishment) {
-        this.dataHandler.delete(this.tableBannedPlayers, playerPunishment,
-                Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId));
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableBannedPlayers, playerPunishment,
+                Wheres.whereUUID(COLUMN_BAN_ID, AbstractPunishment::getId)));
     }
 }

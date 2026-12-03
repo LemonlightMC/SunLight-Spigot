@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import su.nightexpress.nightcore.db.column.Column;
 import su.nightexpress.nightcore.db.statement.condition.Operator;
@@ -30,104 +31,116 @@ import su.nightexpress.sunlight.utils.TimeUtil;
 /**
  * The voting module's three tables, and every read and write against them.
  * <p>
- * The column API has no composite keys, so the two child tables carry a surrogate key. Those keys
- * are derived from the row's real identity rather than generated randomly, so re-inserting the
- * same logical row upserts instead of duplicating — which matters because two servers in a network
- * can both write the same ballot, and with a random key neither could tell that its write had
+ * The column API has no composite keys, so the two child tables carry a
+ * surrogate key. Those keys
+ * are derived from the row's real identity rather than generated randomly, so
+ * re-inserting the
+ * same logical row upserts instead of duplicating — which matters because two
+ * servers in a network
+ * can both write the same ballot, and with a random key neither could tell that
+ * its write had
  * already landed.
  */
 public class VotingDataManager {
 
-    // -- votes ------------------------------------------------------------------------------------
+    // -- votes
+    // ------------------------------------------------------------------------------------
 
-    public static final Column<UUID> COLUMN_VOTE_ID       = Column.uuidType("voteId").primaryKey().build();
-    public static final Column<String> COLUMN_VOTE_KEY     = Column.stringType("voteKey", 64).build();
-    public static final Column<String> COLUMN_DISPLAY      = Column.stringType("display", 128).build();
+    public static final Column<UUID> COLUMN_VOTE_ID = Column.uuidType("voteId").primaryKey().build();
+    public static final Column<String> COLUMN_VOTE_KEY = Column.stringType("voteKey", 64).build();
+    public static final Column<String> COLUMN_DISPLAY = Column.stringType("display", 128).build();
     public static final Column<String> COLUMN_DESCRIPTION = Column.stringType("description", 512).nullable().build();
-    public static final Column<UUID>   COLUMN_CREATOR_ID   = Column.uuidType("creatorId").nullable().build();
+    public static final Column<UUID> COLUMN_CREATOR_ID = Column.uuidType("creatorId").nullable().build();
     public static final Column<String> COLUMN_CREATOR_NAME = Column.stringType("creatorName", 64).nullable().build();
-    public static final Column<Long>   COLUMN_CREATE_DATE  = Column.longType("createDate").build();
-    public static final Column<Long>   COLUMN_START_DATE   = Column.longType("startDate").build();
-    public static final Column<Long>   COLUMN_END_DATE     = Column.longType("endDate").build();
-    public static final Column<String> COLUMN_STATUS       = Column.stringType("status", 16).build();
-    public static final Column<String> COLUMN_OUTCOME      = Column.stringType("outcome", 64).nullable().build();
-    public static final Column<Long>   COLUMN_CONCLUDE_DATE = Column.longType("concludeDate").build();
+    public static final Column<Long> COLUMN_CREATE_DATE = Column.longType("createDate").build();
+    public static final Column<Long> COLUMN_START_DATE = Column.longType("startDate").build();
+    public static final Column<Long> COLUMN_END_DATE = Column.longType("endDate").build();
+    public static final Column<String> COLUMN_STATUS = Column.stringType("status", 16).build();
+    public static final Column<String> COLUMN_OUTCOME = Column.stringType("outcome", 64).nullable().build();
+    public static final Column<Long> COLUMN_CONCLUDE_DATE = Column.longType("concludeDate").build();
 
-    public static final Column<Boolean> COLUMN_RULE_MULTI_VOTE  = Column.booleanType("multiVote").build();
-    public static final Column<Integer> COLUMN_RULE_MAX_VOTES   = Column.intType("maxVotes").build();
+    public static final Column<Boolean> COLUMN_RULE_MULTI_VOTE = Column.booleanType("multiVote").build();
+    public static final Column<Integer> COLUMN_RULE_MAX_VOTES = Column.intType("maxVotes").build();
     public static final Column<Integer> COLUMN_RULE_MIN_PLAYTIME = Column.intType("minPlaytime").build();
-    public static final Column<String>  COLUMN_RULE_WORLD_MODE  = Column.stringType("worldMode", 16).build();
-    public static final Column<String>  COLUMN_RULE_WORLDS      = Column.stringType("worlds", 512).build();
-    public static final Column<String>  COLUMN_RULE_MONEY_MODE  = Column.stringType("moneyMode", 16).build();
-    public static final Column<Double>  COLUMN_RULE_MIN_BALANCE = Column.doubleType("minBalance").build();
-    public static final Column<Double>  COLUMN_RULE_MAX_BALANCE = Column.doubleType("maxBalance").build();
-    public static final Column<String>  COLUMN_RULE_OVER_MAX    = Column.stringType("overMax", 16).build();
-    public static final Column<Double>  COLUMN_RULE_CURRENCY_W  = Column.doubleType("currencyWeight").build();
-    public static final Column<Double>  COLUMN_RULE_MAX_MONEY_W = Column.doubleType("maxMoneyWeight").build();
-    public static final Column<Boolean> COLUMN_RULE_WEIGHTED    = Column.booleanType("weighted").build();
-    public static final Column<String>  COLUMN_RULE_W_SOURCE    = Column.stringType("weightSource", 16).build();
-    public static final Column<String>  COLUMN_RULE_W_COMBINE   = Column.stringType("weightCombine", 16).build();
-    public static final Column<Double>  COLUMN_RULE_BASE_W      = Column.doubleType("baseWeight").build();
-    public static final Column<Double>  COLUMN_RULE_MAX_MULT    = Column.doubleType("maxMultiplier").build();
-    public static final Column<Double>  COLUMN_RULE_MAX_WEIGHT  = Column.doubleType("maxWeight").build();
-    public static final Column<Integer> COLUMN_RULE_MIN_PART    = Column.intType("minParticipants").build();
-    public static final Column<Double>  COLUMN_RULE_PASS_PCT    = Column.doubleType("passPercent").build();
-    public static final Column<Boolean> COLUMN_RULE_NEUTRAL     = Column.booleanType("neutralCounts").build();
-    public static final Column<Boolean> COLUMN_RULE_SECRET      = Column.booleanType("secretBallot").build();
-    public static final Column<String>  COLUMN_RULE_TIE_BREAK   = Column.stringType("tieBreak", 16).build();
+    public static final Column<String> COLUMN_RULE_WORLD_MODE = Column.stringType("worldMode", 16).build();
+    public static final Column<String> COLUMN_RULE_WORLDS = Column.stringType("worlds", 512).build();
+    public static final Column<String> COLUMN_RULE_MONEY_MODE = Column.stringType("moneyMode", 16).build();
+    public static final Column<Double> COLUMN_RULE_MIN_BALANCE = Column.doubleType("minBalance").build();
+    public static final Column<Double> COLUMN_RULE_MAX_BALANCE = Column.doubleType("maxBalance").build();
+    public static final Column<String> COLUMN_RULE_OVER_MAX = Column.stringType("overMax", 16).build();
+    public static final Column<Double> COLUMN_RULE_CURRENCY_W = Column.doubleType("currencyWeight").build();
+    public static final Column<Double> COLUMN_RULE_MAX_MONEY_W = Column.doubleType("maxMoneyWeight").build();
+    public static final Column<Boolean> COLUMN_RULE_WEIGHTED = Column.booleanType("weighted").build();
+    public static final Column<String> COLUMN_RULE_W_SOURCE = Column.stringType("weightSource", 16).build();
+    public static final Column<String> COLUMN_RULE_W_COMBINE = Column.stringType("weightCombine", 16).build();
+    public static final Column<Double> COLUMN_RULE_BASE_W = Column.doubleType("baseWeight").build();
+    public static final Column<Double> COLUMN_RULE_MAX_MULT = Column.doubleType("maxMultiplier").build();
+    public static final Column<Double> COLUMN_RULE_MAX_WEIGHT = Column.doubleType("maxWeight").build();
+    public static final Column<Integer> COLUMN_RULE_MIN_PART = Column.intType("minParticipants").build();
+    public static final Column<Double> COLUMN_RULE_PASS_PCT = Column.doubleType("passPercent").build();
+    public static final Column<Boolean> COLUMN_RULE_NEUTRAL = Column.booleanType("neutralCounts").build();
+    public static final Column<Boolean> COLUMN_RULE_SECRET = Column.booleanType("secretBallot").build();
+    public static final Column<String> COLUMN_RULE_TIE_BREAK = Column.stringType("tieBreak", 16).build();
     public static final Column<Boolean> COLUMN_RULE_ALLOW_CHANGE = Column.booleanType("allowChange").build();
     public static final Column<Integer> COLUMN_RULE_CHANGE_LOCK = Column.intType("changeLockSeconds").build();
-    public static final Column<Boolean> COLUMN_RULE_RUNOFF      = Column.booleanType("runoffEnabled").build();
-    public static final Column<Integer> COLUMN_RULE_RUNOFF_TOP  = Column.intType("runoffTopN").build();
-    public static final Column<Integer> COLUMN_RULE_RUNOFF_DUR  = Column.intType("runoffDuration").build();
-    public static final Column<Boolean> COLUMN_RULE_SILENT      = Column.booleanType("silent").build();
-    public static final Column<Boolean> COLUMN_RULE_RECURRENCE  = Column.booleanType("recurrenceEnabled").build();
+    public static final Column<Boolean> COLUMN_RULE_RUNOFF = Column.booleanType("runoffEnabled").build();
+    public static final Column<Integer> COLUMN_RULE_RUNOFF_TOP = Column.intType("runoffTopN").build();
+    public static final Column<Integer> COLUMN_RULE_RUNOFF_DUR = Column.intType("runoffDuration").build();
+    public static final Column<Boolean> COLUMN_RULE_SILENT = Column.booleanType("silent").build();
+    public static final Column<Boolean> COLUMN_RULE_RECURRENCE = Column.booleanType("recurrenceEnabled").build();
     public static final Column<Integer> COLUMN_RULE_REC_INTERVAL = Column.intType("recurrenceInterval").build();
-    public static final Column<Integer> COLUMN_RULE_REC_LIMIT   = Column.intType("recurrenceLimit").build();
-    public static final Column<Integer> COLUMN_REC_COUNT         = Column.intType("recurrenceCount").build();
-    public static final Column<String>  COLUMN_REC_SERIES        = Column.stringType("recurrenceSeries", 64).nullable().build();
+    public static final Column<Integer> COLUMN_RULE_REC_LIMIT = Column.intType("recurrenceLimit").build();
+    public static final Column<Integer> COLUMN_REC_COUNT = Column.intType("recurrenceCount").build();
+    public static final Column<String> COLUMN_REC_SERIES = Column.stringType("recurrenceSeries", 64).nullable().build();
 
-    // -- vote options -----------------------------------------------------------------------------
+    // -- vote options
+    // -----------------------------------------------------------------------------
 
-    public static final Column<UUID> COLUMN_OPTION_ID      = Column.uuidType("optionId").primaryKey().build();
-    public static final Column<UUID> COLUMN_OPTION_VOTE    = Column.uuidType("voteId").build();
-    public static final Column<String> COLUMN_OPTION_KEY   = Column.stringType("optionKey", 64).build();
-    public static final Column<String> COLUMN_OPTION_NAME  = Column.stringType("display", 128).build();
-    public static final Column<String> COLUMN_OPTION_ICON  = Column.stringType("icon", 64).build();
+    public static final Column<UUID> COLUMN_OPTION_ID = Column.uuidType("optionId").primaryKey().build();
+    public static final Column<UUID> COLUMN_OPTION_VOTE = Column.uuidType("voteId").build();
+    public static final Column<String> COLUMN_OPTION_KEY = Column.stringType("optionKey", 64).build();
+    public static final Column<String> COLUMN_OPTION_NAME = Column.stringType("display", 128).build();
+    public static final Column<String> COLUMN_OPTION_ICON = Column.stringType("icon", 64).build();
     public static final Column<String> COLUMN_OPTION_GATES = Column.stringType("gates", 64).build();
-    public static final Column<Double> COLUMN_OPTION_COST  = Column.doubleType("cost").build();
-    public static final Column<String> COLUMN_OPTION_PERM  = Column.stringType("permission", 128).build();
-    public static final Column<String> COLUMN_OPTION_RANK  = Column.stringType("rank", 64).build();
+    public static final Column<Double> COLUMN_OPTION_COST = Column.doubleType("cost").build();
+    public static final Column<String> COLUMN_OPTION_PERM = Column.stringType("permission", 128).build();
+    public static final Column<String> COLUMN_OPTION_RANK = Column.stringType("rank", 64).build();
     public static final Column<String> COLUMN_OPTION_WORLDS = Column.stringType("worlds", 512).build();
     public static final Column<Integer> COLUMN_OPTION_PLAYTIME = Column.intType("minPlaytime").build();
 
-    // -- ballots ----------------------------------------------------------------------------------
+    // -- ballots
+    // ----------------------------------------------------------------------------------
 
-    public static final Column<UUID> COLUMN_BALLOT_ID      = Column.uuidType("ballotId").primaryKey().build();
-    public static final Column<UUID> COLUMN_BALLOT_VOTE    = Column.uuidType("voteId").build();
+    public static final Column<UUID> COLUMN_BALLOT_ID = Column.uuidType("ballotId").primaryKey().build();
+    public static final Column<UUID> COLUMN_BALLOT_VOTE = Column.uuidType("voteId").build();
     public static final Column<String> COLUMN_BALLOT_OPTION = Column.stringType("optionKey", 64).build();
-    public static final Column<UUID> COLUMN_BALLOT_PLAYER  = Column.uuidType("playerId").build();
-    public static final Column<String> COLUMN_BALLOT_NAME  = Column.stringType("playerName", 64).build();
+    public static final Column<UUID> COLUMN_BALLOT_PLAYER = Column.uuidType("playerId").build();
+    public static final Column<String> COLUMN_BALLOT_NAME = Column.stringType("playerName", 64).build();
     public static final Column<Double> COLUMN_BALLOT_WEIGHT = Column.doubleType("weight").build();
-    public static final Column<Double> COLUMN_BALLOT_COST  = Column.doubleType("costPaid").build();
-    public static final Column<Long> COLUMN_BALLOT_DATE    = Column.longType("date").build();
+    public static final Column<Double> COLUMN_BALLOT_COST = Column.doubleType("costPaid").build();
+    public static final Column<Long> COLUMN_BALLOT_DATE = Column.longType("date").build();
 
-    // -- reminder opt-outs ------------------------------------------------------------------------
+    // -- reminder opt-outs
+    // ------------------------------------------------------------------------
 
     public static final Column<UUID> COLUMN_PREF_PLAYER = Column.uuidType("playerId").primaryKey().build();
     public static final Column<Boolean> COLUMN_PREF_ENABLED = Column.booleanType("enabled").build();
 
     /**
-     * The option table's row shape. Options live inside a vote and are keyed by their vote's id,
-     * neither of which belongs on the option model itself, so the statements are built over this
+     * The option table's row shape. Options live inside a vote and are keyed by
+     * their vote's id,
+     * neither of which belongs on the option model itself, so the statements are
+     * built over this
      * instead of over {@link VoteOption}.
      */
     public record OptionRow(UUID optionId, UUID voteId, VoteOption option) {
     }
 
     /**
-     * One player's reminder preference. Absent row means opted in; only opt-outs are stored
-     * in memory long-term, but every explicit choice is persisted so a relog keeps it.
+     * One player's reminder preference. Absent row means opted in; only opt-outs
+     * are stored
+     * in memory long-term, but every explicit choice is persisted so a relog keeps
+     * it.
      */
     public record NotifyPref(UUID playerId, boolean enabled) {
     }
@@ -148,8 +161,10 @@ public class VotingDataManager {
     public void init(final String tablePrefix) {
         this.tableVotes = Table.builder(tablePrefix + "_votes")
                 .withColumn(
-                        COLUMN_VOTE_ID, COLUMN_VOTE_KEY, COLUMN_DISPLAY, COLUMN_DESCRIPTION, COLUMN_CREATOR_ID, COLUMN_CREATOR_NAME,
-                        COLUMN_CREATE_DATE, COLUMN_START_DATE, COLUMN_END_DATE, COLUMN_STATUS, COLUMN_OUTCOME, COLUMN_CONCLUDE_DATE,
+                        COLUMN_VOTE_ID, COLUMN_VOTE_KEY, COLUMN_DISPLAY, COLUMN_DESCRIPTION, COLUMN_CREATOR_ID,
+                        COLUMN_CREATOR_NAME,
+                        COLUMN_CREATE_DATE, COLUMN_START_DATE, COLUMN_END_DATE, COLUMN_STATUS, COLUMN_OUTCOME,
+                        COLUMN_CONCLUDE_DATE,
                         COLUMN_RULE_MULTI_VOTE, COLUMN_RULE_MAX_VOTES, COLUMN_RULE_MIN_PLAYTIME, COLUMN_RULE_WORLD_MODE,
                         COLUMN_RULE_WORLDS, COLUMN_RULE_MONEY_MODE, COLUMN_RULE_MIN_BALANCE, COLUMN_RULE_MAX_BALANCE,
                         COLUMN_RULE_OVER_MAX, COLUMN_RULE_CURRENCY_W, COLUMN_RULE_MAX_MONEY_W, COLUMN_RULE_WEIGHTED,
@@ -195,7 +210,8 @@ public class VotingDataManager {
                 this.module.getRepository().upsertVote(vote);
             }
         } catch (final Exception exception) {
-            // Widened beyond SQLException on purpose: a single malformed row must not kill the
+            // Widened beyond SQLException on purpose: a single malformed row must not kill
+            // the
             // whole table sync. The row is skipped and the stack trace says which one.
             exception.printStackTrace();
         }
@@ -223,7 +239,8 @@ public class VotingDataManager {
         }
     }
 
-    // -- Reads ------------------------------------------------------------------------------------
+    // -- Reads
+    // ------------------------------------------------------------------------------------
 
     public List<Vote> getVotes() {
         return this.dataHandler.selectAny(this.tableVotes, VotingQueries.SELECT_VOTE);
@@ -242,32 +259,37 @@ public class VotingDataManager {
                 Wheres.where(COLUMN_VOTE_KEY, Operator.EQUALS_IGNORE_CASE, o -> voteKey)).isPresent();
     }
 
-    // -- Writes -----------------------------------------------------------------------------------
+    // -- Writes
+    // -----------------------------------------------------------------------------------
 
     public void insertVote(final Vote vote) {
-        this.dataHandler.insert(this.tableVotes, VotingQueries.INSERT_VOTE, vote);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableVotes, VotingQueries.INSERT_VOTE, vote));
     }
 
     public void updateVote(final Vote vote) {
-        this.dataHandler.update(this.tableVotes, VotingQueries.UPDATE_VOTE, vote,
-                Wheres.whereUUID(COLUMN_VOTE_ID, Vote::getId));
+        CompletableFuture.runAsync(() -> this.dataHandler.update(this.tableVotes, VotingQueries.UPDATE_VOTE, vote,
+                Wheres.whereUUID(COLUMN_VOTE_ID, Vote::getId)));
     }
 
     public void insertOption(final UUID voteId, final VoteOption option) {
-        this.dataHandler.insert(this.tableOptions, VotingQueries.INSERT_OPTION, row(voteId, option));
+        CompletableFuture.runAsync(
+                () -> this.dataHandler.insert(this.tableOptions, VotingQueries.INSERT_OPTION, row(voteId, option)));
     }
 
     public void updateOption(final UUID voteId, final VoteOption option) {
-        // Matched by (vote, key) like the delete below, so a row with a non-derived stored id is
+        // Matched by (vote, key) like the delete below, so a row with a non-derived
+        // stored id is
         // still updated instead of silently missed.
         final String key = option.getKey().toLowerCase(java.util.Locale.ROOT);
         final Wheres<OptionRow> where = Wheres.whereUUID(COLUMN_OPTION_VOTE, (OptionRow o) -> voteId);
         where.and(COLUMN_OPTION_KEY, Operator.EQUALS_IGNORE_CASE, o -> (Object) key);
-        this.dataHandler.update(this.tableOptions, VotingQueries.UPDATE_OPTION, row(voteId, option), where);
+        CompletableFuture.runAsync(() -> this.dataHandler.update(this.tableOptions, VotingQueries.UPDATE_OPTION,
+                row(voteId, option), where));
     }
 
     /**
-     * Deletes by (vote, key) rather than by the derived row id, so a row written by hand or
+     * Deletes by (vote, key) rather than by the derived row id, so a row written by
+     * hand or
      * imported with a non-derived id is still removed instead of orphaned.
      */
     public void deleteOption(final UUID voteId, final String optionKey) {
@@ -277,22 +299,27 @@ public class VotingDataManager {
         final String key = optionKey.toLowerCase(java.util.Locale.ROOT);
         final Wheres<Object> where = Wheres.whereUUID(COLUMN_OPTION_VOTE, o -> voteId);
         where.and(COLUMN_OPTION_KEY, Operator.EQUALS_IGNORE_CASE, o -> (Object) key);
-        this.dataHandler.delete(this.tableOptions, where);
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableOptions, where));
     }
 
     public void deleteVote(final Vote vote) {
-        this.deleteBallots(vote.getId());
-        this.dataHandler.delete(this.tableOptions, Wheres.whereUUID(COLUMN_OPTION_VOTE, o -> vote.getId()));
-        this.dataHandler.delete(this.tableVotes, vote, Wheres.whereUUID(COLUMN_VOTE_ID, Vote::getId));
+        CompletableFuture.runAsync(() -> {
+            this.deleteBallotsSync(vote.getId());
+            this.dataHandler.delete(this.tableOptions, Wheres.whereUUID(COLUMN_OPTION_VOTE, o -> vote.getId()));
+            this.dataHandler.delete(this.tableVotes, vote, Wheres.whereUUID(COLUMN_VOTE_ID, Vote::getId));
+        });
     }
 
     public void insertBallot(final VoteBallot ballot) {
-        this.dataHandler.insert(this.tableBallots, VotingQueries.INSERT_BALLOT, ballot);
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.insert(this.tableBallots, VotingQueries.INSERT_BALLOT, ballot));
     }
 
     /**
-     * Deletes by (vote, player, option) rather than by the derived row id, for the same reason as
-     * {@link #deleteOption}: the stored row is what has to go, whatever its id column holds.
+     * Deletes by (vote, player, option) rather than by the derived row id, for the
+     * same reason as
+     * {@link #deleteOption}: the stored row is what has to go, whatever its id
+     * column holds.
      */
     public void deleteBallot(final UUID voteId, final UUID playerId, final String optionKey) {
         if (voteId == null || playerId == null || optionKey == null) {
@@ -302,10 +329,14 @@ public class VotingDataManager {
         final Wheres<Object> where = Wheres.whereUUID(COLUMN_BALLOT_VOTE, o -> voteId);
         where.and(COLUMN_BALLOT_PLAYER, Operator.EQUALS, o -> (Object) playerId.toString());
         where.and(COLUMN_BALLOT_OPTION, Operator.EQUALS_IGNORE_CASE, o -> (Object) key);
-        this.dataHandler.delete(this.tableBallots, where);
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableBallots, where));
     }
 
     public void deleteBallots(final UUID voteId) {
+        CompletableFuture.runAsync(() -> this.deleteBallotsSync(voteId));
+    }
+
+    private void deleteBallotsSync(final UUID voteId) {
         this.dataHandler.delete(this.tableBallots, Wheres.whereUUID(COLUMN_BALLOT_VOTE, o -> voteId));
     }
 
@@ -325,16 +356,20 @@ public class VotingDataManager {
             return;
         }
         final NotifyPref pref = new NotifyPref(playerId, enabled);
-        this.dataHandler.insert(this.tablePrefs, VotingQueries.INSERT_PREF, pref);
-        // Insert upserts on the derived PK; update as well so a non-derived stored row still flips.
-        final Wheres<NotifyPref> where = Wheres.whereUUID(COLUMN_PREF_PLAYER, o -> playerId);
-        this.dataHandler.update(this.tablePrefs, VotingQueries.UPDATE_PREF, pref, where);
+        CompletableFuture.runAsync(() -> {
+            this.dataHandler.insert(this.tablePrefs, VotingQueries.INSERT_PREF, pref);
+            // Insert upserts on the derived PK; update as well so a non-derived stored row
+            // still flips.
+            final Wheres<NotifyPref> where = Wheres.whereUUID(COLUMN_PREF_PLAYER, o -> playerId);
+            this.dataHandler.update(this.tablePrefs, VotingQueries.UPDATE_PREF, pref, where);
+        });
     }
 
     /**
      * Clears finished votes and everything inside them.
      * <p>
-     * Only terminal rows are considered: an open vote is never swept away however long it has been
+     * Only terminal rows are considered: an open vote is never swept away however
+     * long it has been
      * running, because losing it would silently invalidate every ballot cast in it.
      */
     public void purgeFinished(final int keepDays) {
@@ -343,7 +378,8 @@ public class VotingDataManager {
 
         final List<Vote> stale = this.module.getRepository().getVotes().stream()
                 .filter(vote -> vote.getStatus().isTerminal())
-                // A terminal row with no conclude date (legacy or corrupt) falls back to its end
+                // A terminal row with no conclude date (legacy or corrupt) falls back to its
+                // end
                 // date so it is eventually purged instead of accumulating forever.
                 .filter(vote -> {
                     final long stamped = vote.getConcludeDate() > 0L ? vote.getConcludeDate() : vote.getEndDate();
@@ -358,14 +394,16 @@ public class VotingDataManager {
         }
     }
 
-    // -- Helpers ----------------------------------------------------------------------------------
+    // -- Helpers
+    // ----------------------------------------------------------------------------------
 
     private static OptionRow row(final UUID voteId, final VoteOption option) {
         return new OptionRow(deriveOptionId(voteId, option.getKey()), voteId, option);
     }
 
     /**
-     * A stable identity for an option row, so an insert that repeats what is already stored
+     * A stable identity for an option row, so an insert that repeats what is
+     * already stored
      * upserts instead of producing a second copy.
      */
     public static UUID deriveOptionId(final UUID voteId, final String optionKey) {
@@ -397,9 +435,12 @@ public class VotingDataManager {
     }
 
     /**
-     * World names are stored in one column. They are joined rather than normalised because they
-     * are only ever compared case-insensitively, and a world may legitimately contain a semicolon
-     * nowhere but a name from a careless config could — which is why an empty decode is treated
+     * World names are stored in one column. They are joined rather than normalised
+     * because they
+     * are only ever compared case-insensitively, and a world may legitimately
+     * contain a semicolon
+     * nowhere but a name from a careless config could — which is why an empty
+     * decode is treated
      * as "no restriction" everywhere rather than as a restriction matching nothing.
      */
     public static String encodeSet(final Collection<String> values) {
@@ -441,7 +482,8 @@ public class VotingDataManager {
             try {
                 gates.add(GateType.valueOf(entry.trim().toUpperCase(Locale.ROOT)));
             } catch (final IllegalArgumentException ignored) {
-                // A gate type dropped from the module in an upgrade must not break the whole row:
+                // A gate type dropped from the module in an upgrade must not break the whole
+                // row:
                 // whatever gates remain are still perfectly usable.
             }
         });

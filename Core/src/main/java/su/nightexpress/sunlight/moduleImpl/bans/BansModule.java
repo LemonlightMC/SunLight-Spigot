@@ -603,8 +603,10 @@ public class BansModule extends Module implements su.nightexpress.sunlight.api.p
             }
         }
 
-        // Last chance for third parties to veto, after every built-in check has passed but before
-        // anything is mutated — cancelling leaves active punishments active and records nothing.
+        // Last chance for third parties to veto, after every built-in check has passed
+        // but before
+        // anything is mutated — cancelling leaves active punishments active and records
+        // nothing.
         final PrePunishEvent preEvent = new PrePunishEvent(victim, type, reason, banTime, sender, silent);
         this.plugin.getPluginManager().callEvent(preEvent);
         if (preEvent.isCancelled())

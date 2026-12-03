@@ -35,21 +35,21 @@ public class MailCommandProvider extends CommandProvider<ChatModule> {
                         info -> CommandArgumentConstants.onlinePlayerNames()),
                         new GreedyStringArgument(CommandArgumentConstants.TEXT))
                 .executes(this::sendMail))
-            .under("mail");
+                .under("mail");
 
         this.register(COMMAND_READ, command -> command
                 .withFullDescription(ChatLang.COMMAND_MAIL_READ_DESC.text())
                 .withPermission(ChatPerms.COMMAND_MAIL_READ)
                 .withRequirement(sender -> sender instanceof Player)
                 .executes(this::readMails))
-            .under("mail");
+                .under("mail");
 
         this.register(COMMAND_CLEAR, command -> command
                 .withFullDescription(ChatLang.COMMAND_MAIL_CLEAR_DESC.text())
                 .withPermission(ChatPerms.COMMAND_MAIL_CLEAR)
                 .withRequirement(sender -> sender instanceof Player)
                 .executes(this::clearMails))
-            .under("mail");
+                .under("mail");
 
         this.registerRoot("mail", command -> command
                 .withFullDescription(ChatLang.COMMAND_MAIL_ROOT_DESC.text())

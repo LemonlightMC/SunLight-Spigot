@@ -9,8 +9,10 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Fallback group source that reads the permission groups the server itself already
- * computed for the player. Always available, so the plugin keeps working without
+ * Fallback group source that reads the permission groups the server itself
+ * already
+ * computed for the player. Always available, so the plugin keeps working
+ * without
  * LuckPerms installed.
  */
 public class PermissionGroupSource implements GroupSource {

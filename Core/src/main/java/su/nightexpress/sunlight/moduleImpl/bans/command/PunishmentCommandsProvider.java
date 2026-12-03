@@ -108,8 +108,8 @@ public class PunishmentCommandsProvider extends CommandProvider<BansModule> {
                                         info -> CommandArgumentConstants.onlinePlayerNames()),
                                         new IntegerArgument(CommandArgumentConstants.AMOUNT, 1),
                                         CommandArgumentConstants.string(
-                                        CommandArgumentConstants.TYPE,
-                                        info -> this.module.getTimeUnitAliases()));
+                                                        CommandArgumentConstants.TYPE,
+                                                        info -> this.module.getTimeUnitAliases()));
                         builder.withOptionalArguments(new GreedyStringArgument(ARG_REASON)
                                         .replaceSuggestions(
                                                         dev.jorel.commandapi.arguments.ArgumentSuggestions

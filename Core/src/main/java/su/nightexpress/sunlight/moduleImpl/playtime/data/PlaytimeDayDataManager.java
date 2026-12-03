@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.playtime.data;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import su.nightexpress.nightcore.db.statement.condition.Operator;
 import su.nightexpress.nightcore.db.statement.condition.Wheres;
@@ -52,24 +53,24 @@ public class PlaytimeDayDataManager {
         if (rows.isEmpty()) {
             return;
         }
-        this.dataHandler.insert(this.table, PlaytimeDayQueries.UPSERT, rows);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.table, PlaytimeDayQueries.UPSERT, rows));
     }
 
     public void deleteOlderThan(UUID playerId, long cutoffDay) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId)
                 .and(PlaytimeDayColumns.DAY, Operator.SMALLER, o -> cutoffDay);
-        this.dataHandler.delete(this.table, wheres);
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.table, wheres));
     }
 
     public void deleteRange(UUID playerId, long fromDay, long toDay) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId)
                 .and(PlaytimeDayColumns.DAY, Operator.GREATER_OR_EQUAL, o -> fromDay)
                 .and(PlaytimeDayColumns.DAY, Operator.SMALLER_OR_EQUAL, o -> toDay);
-        this.dataHandler.delete(this.table, wheres);
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.table, wheres));
     }
 
     public void deleteAll(UUID playerId) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId);
-        this.dataHandler.delete(this.table, wheres);
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.table, wheres));
     }
 }

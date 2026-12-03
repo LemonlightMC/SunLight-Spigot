@@ -18,6 +18,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public class ReportsDataManager {
 
@@ -172,8 +173,10 @@ public class ReportsDataManager {
     }
 
     /**
-     * Deletes anything concluded longer ago than the global purge period, plus every note old
-     * enough to belong to something already gone. Reports still OPEN or CLAIMED are never purged,
+     * Deletes anything concluded longer ago than the global purge period, plus
+     * every note old
+     * enough to belong to something already gone. Reports still OPEN or CLAIMED are
+     * never purged,
      * so a neglected queue cannot silently lose evidence.
      */
     public void purgeOldEntries() {
@@ -181,19 +184,21 @@ public class ReportsDataManager {
                 .minusDays(this.dataHandler.getConfig().getPurgePeriod());
         long deadlineMs = TimeUtil.toEpochMillis(deadline);
 
-        for (ReportStatus status : List.of(ReportStatus.RESOLVED, ReportStatus.DENIED, ReportStatus.EXPIRED)) {
-            this.dataHandler.delete(this.tableReports, Wheres
-                    .where(COLUMN_STATUS, Operator.EQUALS, o -> status.name())
-                    .and(COLUMN_UPDATE_DATE, Operator.SMALLER, o -> deadlineMs));
-        }
+        CompletableFuture.runAsync(() -> {
+            for (ReportStatus status : List.of(ReportStatus.RESOLVED, ReportStatus.DENIED, ReportStatus.EXPIRED)) {
+                this.dataHandler.delete(this.tableReports, Wheres
+                        .where(COLUMN_STATUS, Operator.EQUALS, o -> status.name())
+                        .and(COLUMN_UPDATE_DATE, Operator.SMALLER, o -> deadlineMs));
+            }
 
-        for (CaseStatus status : List.of(CaseStatus.RESOLVED, CaseStatus.DENIED)) {
-            this.dataHandler.delete(this.tableCases, Wheres
-                    .where(COLUMN_CASE_STATUS, Operator.EQUALS, o -> status.name())
-                    .and(COLUMN_CASE_UPDATE_DATE, Operator.SMALLER, o -> deadlineMs));
-        }
+            for (CaseStatus status : List.of(CaseStatus.RESOLVED, CaseStatus.DENIED)) {
+                this.dataHandler.delete(this.tableCases, Wheres
+                        .where(COLUMN_CASE_STATUS, Operator.EQUALS, o -> status.name())
+                        .and(COLUMN_CASE_UPDATE_DATE, Operator.SMALLER, o -> deadlineMs));
+            }
 
-        this.dataHandler.delete(this.tableNotes, Wheres.where(COLUMN_NOTE_DATE, Operator.SMALLER, o -> deadlineMs));
+            this.dataHandler.delete(this.tableNotes, Wheres.where(COLUMN_NOTE_DATE, Operator.SMALLER, o -> deadlineMs));
+        });
     }
 
     public List<Report> getReports() {
@@ -210,31 +215,38 @@ public class ReportsDataManager {
     }
 
     /**
-     * Re-reads one row and reports whether it is still unrewarded. This is the cross-server half of
-     * the reward guard: another server in the same sync window may already have paid.
+     * Re-reads one row and reports whether it is still unrewarded. This is the
+     * cross-server half of
+     * the reward guard: another server in the same sync window may already have
+     * paid.
      */
     public boolean isUnrewardedInDatabase(UUID reportId) {
         return this.dataHandler.selectFirst(this.tableReports, ReportsQueries.SELECT_REPORT,
                 Wheres.whereUUID(COLUMN_REPORT_ID, o -> reportId)
-                        .and(COLUMN_REWARDED, Operator.EQUALS, o -> false)).isPresent();
+                        .and(COLUMN_REWARDED, Operator.EQUALS, o -> false))
+                .isPresent();
     }
 
     public void insertReport(Report report) {
-        this.dataHandler.insert(this.tableReports, ReportsQueries.INSERT_REPORT, report);
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.insert(this.tableReports, ReportsQueries.INSERT_REPORT, report));
     }
 
     public void updateReport(Report report) {
-        this.dataHandler.update(this.tableReports, ReportsQueries.UPDATE_REPORT, report,
-                Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId));
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.update(this.tableReports, ReportsQueries.UPDATE_REPORT, report,
+                        Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId)));
     }
 
     public void deleteReport(Report report) {
-        this.dataHandler.delete(this.tableNotes, Wheres.whereUUID(COLUMN_NOTE_REPORT_ID, Report::getId));
-        this.dataHandler.delete(this.tableReports, report, Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId));
+        CompletableFuture.runAsync(() -> {
+            this.dataHandler.delete(this.tableNotes, Wheres.whereUUID(COLUMN_NOTE_REPORT_ID, Report::getId));
+            this.dataHandler.delete(this.tableReports, report, Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId));
+        });
     }
 
     public void insertNote(ReportNote note) {
-        this.dataHandler.insert(this.tableNotes, ReportsQueries.INSERT_NOTE, note);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableNotes, ReportsQueries.INSERT_NOTE, note));
     }
 
     public List<ReportCase> getCases() {
@@ -242,11 +254,13 @@ public class ReportsDataManager {
     }
 
     public void insertCase(ReportCase reportCase) {
-        this.dataHandler.insert(this.tableCases, ReportsQueries.INSERT_CASE, reportCase);
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.insert(this.tableCases, ReportsQueries.INSERT_CASE, reportCase));
     }
 
     public void updateCase(ReportCase reportCase) {
-        this.dataHandler.update(this.tableCases, ReportsQueries.UPDATE_CASE, reportCase,
-                Wheres.whereUUID(COLUMN_CASE_ID_PK, ReportCase::getId));
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.update(this.tableCases, ReportsQueries.UPDATE_CASE, reportCase,
+                        Wheres.whereUUID(COLUMN_CASE_ID_PK, ReportCase::getId)));
     }
 }

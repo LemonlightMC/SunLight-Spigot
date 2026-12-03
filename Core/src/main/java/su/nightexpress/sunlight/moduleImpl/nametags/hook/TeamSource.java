@@ -10,12 +10,17 @@ import java.util.concurrent.CompletableFuture;
  */
 public interface TeamSource {
 
-    @NotNull String getId();
+    @NotNull
+    String getId();
 
     boolean isAvailable();
 
-    /** @return a future that never completes exceptionally, empty result when teamless */
-    @NotNull CompletableFuture<TeamInfo> resolveTeam(@NotNull Player player);
+    /**
+     * @return a future that never completes exceptionally, empty result when
+     *         teamless
+     */
+    @NotNull
+    CompletableFuture<TeamInfo> resolveTeam(@NotNull Player player);
 
     default void registerListeners(@NotNull Runnable onChange) {
     }

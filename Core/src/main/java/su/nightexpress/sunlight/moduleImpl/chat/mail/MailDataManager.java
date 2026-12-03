@@ -8,6 +8,7 @@ import su.nightexpress.sunlight.data.DataHandler;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public class MailDataManager {
 
@@ -46,11 +47,12 @@ public class MailDataManager {
     }
 
     public void insertMail(MailData mail) {
-        this.dataHandler.insert(this.mailsTable, MailQueries.INSERT_MAIL, mail);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.mailsTable, MailQueries.INSERT_MAIL, mail));
     }
 
     public void deleteMails(UUID recipientId) {
-        this.dataHandler.delete(this.mailsTable, Wheres.whereUUID(COLUMN_RECIPIENT_ID, o -> recipientId));
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.mailsTable,
+                Wheres.whereUUID(COLUMN_RECIPIENT_ID, o -> recipientId)));
     }
 
     public void purgeOldEntries(long expiryMillis) {
@@ -58,6 +60,7 @@ public class MailDataManager {
             return;
 
         long deadline = System.currentTimeMillis() - expiryMillis;
-        this.dataHandler.delete(this.mailsTable, Wheres.where(COLUMN_DATE, Operator.SMALLER, o -> deadline));
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.mailsTable,
+                Wheres.where(COLUMN_DATE, Operator.SMALLER, o -> deadline)));
     }
 }

@@ -19,6 +19,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static su.nightexpress.sunlight.moduleImpl.friends.data.FriendsColumns.*;
 
@@ -196,28 +197,29 @@ public class FriendsDataManager {
     }
 
     public void insertFriend(final FriendRecord record) {
-        this.dataHandler.insert(this.tableFriends, INSERT_FRIEND, record);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableFriends, INSERT_FRIEND, record));
     }
 
     public void updateFriend(final FriendRecord friend) {
-        this.dataHandler.update(this.tableFriends, UPDATE_FRIEND, friend,
+        CompletableFuture.runAsync(() -> this.dataHandler.update(this.tableFriends, UPDATE_FRIEND, friend,
                 Wheres.whereUUID(OWNER_ID, FriendRecord::getOwnerId)
-                        .and(FRIEND_ID, Operator.EQUALS, record -> friend.getFriendId().toString()));
+                        .and(FRIEND_ID, Operator.EQUALS, record -> friend.getFriendId().toString())));
     }
 
     public void deleteFriend(final FriendRecord record) {
-        this.dataHandler.delete(this.tableFriends,
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableFriends,
                 Wheres.whereUUID(OWNER_ID, o -> record.getOwnerId())
-                        .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString()));
+                        .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString())));
     }
 
     public void deleteFriends(final UUID ownerId) {
-        this.dataHandler.delete(this.tableFriends, Wheres.whereUUID(OWNER_ID, o -> ownerId));
+        CompletableFuture
+                .runAsync(() -> this.dataHandler.delete(this.tableFriends, Wheres.whereUUID(OWNER_ID, o -> ownerId)));
     }
 
     public void deleteFriends(final String ownerName) {
-        this.dataHandler.delete(this.tableFriends,
-                Wheres.where(OWNER_NAME, Operator.EQUALS_IGNORE_CASE, o -> ownerName));
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableFriends,
+                Wheres.where(OWNER_NAME, Operator.EQUALS_IGNORE_CASE, o -> ownerName)));
     }
 
     // Blocks
@@ -239,17 +241,18 @@ public class FriendsDataManager {
     }
 
     public void insertBlock(final BlockRecord block) {
-        this.dataHandler.insert(this.tableBlocks, INSERT_BLOCK, block);
+        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableBlocks, INSERT_BLOCK, block));
     }
 
     public void deleteBlock(final BlockRecord block) {
-        this.dataHandler.delete(this.tableBlocks,
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableBlocks,
                 Wheres.whereUUID(BLOCKER_ID, o -> block.getBlockerId())
-                        .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString()));
+                        .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString())));
     }
 
     public void deleteBlocks(final UUID blockerId) {
-        this.dataHandler.delete(this.tableBlocks, Wheres.whereUUID(BLOCKER_ID, o -> blockerId));
+        CompletableFuture.runAsync(
+                () -> this.dataHandler.delete(this.tableBlocks, Wheres.whereUUID(BLOCKER_ID, o -> blockerId)));
     }
 
     /**

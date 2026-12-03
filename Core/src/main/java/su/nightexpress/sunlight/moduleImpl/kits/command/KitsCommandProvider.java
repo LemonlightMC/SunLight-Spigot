@@ -48,7 +48,7 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
                 .withPermission(KitsPerms.COMMAND_EDIT_KIT)
                 .withRequirement(sender -> sender instanceof Player)
                 .executes(this::openEditor))
-            .under("kits");
+                .under("kits");
 
         this.register(COMMAND_GET, builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_GET_DESC.text())
@@ -56,21 +56,21 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.kitArgument())
                 .executes(this::getKit))
-            .under("kits");
+                .under("kits");
 
         this.register(COMMAND_GIVE, builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_GIVE_DESC.text())
                 .withPermission(KitsPerms.COMMAND_KIT_GIVE)
                 .withArguments(this.kitArgument(), CommandArgumentConstants.targetArgument())
                 .executes(this::giveKit))
-            .under("kits");
+                .under("kits");
 
         this.register(COMMAND_LIST, builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_LIST_DESC.text())
                 .withPermission(KitsPerms.COMMAND_KIT_LIST)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
                 .executes(this::listKits))
-            .under("kits");
+                .under("kits");
 
         this.register(COMMAND_PREVIEW, builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_PREVIEW_DESC.text())
@@ -78,14 +78,14 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
                 .withArguments(this.kitArgument())
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
                 .executes(this::previewKit))
-            .under("kits");
+                .under("kits");
 
         this.register(COMMAND_RESET_COOLDOWN, builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_RESET_COOLDOWN_DESC.text())
                 .withPermission(KitsPerms.COMMAND_RESET_KIT_COOLDOWN)
                 .withArguments(this.kitArgument(), CommandArgumentConstants.targetArgument())
                 .executes(this::resetCooldown))
-            .under("kits");
+                .under("kits");
 
         this.register(COMMAND_SET_COOLDOWN, builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_SET_COOLDOWN_DESC.text())
@@ -97,7 +97,7 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
                                         .stringCollection(info -> List.of("300", "3600", "86400"))),
                         CommandArgumentConstants.targetArgument())
                 .executes(this::setCooldown))
-            .under("kits");
+                .under("kits");
 
         this.registerRoot("kits", builder -> builder
                 .withFullDescription(KitsLang.COMMAND_KITS_ROOT_DESC.text())

@@ -21,6 +21,7 @@ import su.nightexpress.sunlight.user.UserManager;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -124,10 +125,10 @@ public class NameplateService {
     private record Resolved(Set<String> groups, TeamInfo team) {
     }
 
-    private java.util.concurrent.CompletableFuture<TeamInfo> resolveTeam(Player player) {
+    private CompletableFuture<TeamInfo> resolveTeam(Player player) {
         TeamSource teamSource = this.teamSource;
         if (teamSource == null || !this.settings.isUseUltimateTeams() || !teamSource.isAvailable()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(TeamInfo.EMPTY);
+            return CompletableFuture.completedFuture(TeamInfo.EMPTY);
         }
         return teamSource.resolveTeam(player)
                 .thenApply(info -> info == null ? TeamInfo.EMPTY : info)

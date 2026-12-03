@@ -8,6 +8,7 @@ import su.nightexpress.sunlight.data.DataHandler;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class KitDataManager {
 
@@ -37,7 +38,8 @@ public class KitDataManager {
     }
 
     public void addData(KitData data) {
-        this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data);
+        CompletableFuture.runAsync(
+                () -> this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data));
     }
 
     public void saveData(Collection<KitData> data) {
@@ -45,7 +47,8 @@ public class KitDataManager {
                 .whereUUID(KitDataColumns.PLAYER_ID, KitData::getPlayerId)
                 .and(KitDataColumns.KIT_ID, Operator.EQUALS_IGNORE_CASE, KitData::getKitId);
 
-        this.dataHandler.update(this.dataTable, KitDataQueries.KIT_DATA_UPDATE_STATEMENT, data, wheres);
+        CompletableFuture.runAsync(
+                () -> this.dataHandler.update(this.dataTable, KitDataQueries.KIT_DATA_UPDATE_STATEMENT, data, wheres));
     }
 
     /*
@@ -62,6 +65,6 @@ public class KitDataManager {
     public void deleteData(String kitId) {
         Wheres<Object> wheres = Wheres.where(KitDataColumns.KIT_ID, Operator.EQUALS_IGNORE_CASE, o -> kitId);
 
-        this.dataHandler.delete(this.dataTable, wheres);
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.dataTable, wheres));
     }
 }

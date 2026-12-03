@@ -651,7 +651,8 @@ public class ChatModule extends Module implements ChatProvider {
                     }
                     this.printMails(player, mails);
                     CompletableFuture.runAsync(() -> {
-                        if (this.mailDataManager != null) this.mailDataManager.deleteMails(player.getUniqueId());
+                        if (this.mailDataManager != null)
+                            this.mailDataManager.deleteMails(player.getUniqueId());
                     }).whenComplete(Utils::printStacktrace);
                 }, this.plugin::runTask).whenComplete(Utils::printStacktrace);
         return true;
@@ -679,7 +680,8 @@ public class ChatModule extends Module implements ChatProvider {
                     this.sendPrefixed(ChatLang.MAIL_NOTIFY, player,
                             builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> String.valueOf(mails.size())));
                     CompletableFuture.runAsync(() -> {
-                        if (this.mailDataManager != null) this.mailDataManager.deleteMails(player.getUniqueId());
+                        if (this.mailDataManager != null)
+                            this.mailDataManager.deleteMails(player.getUniqueId());
                     }).whenComplete(Utils::printStacktrace);
                 }, this.plugin::runTask).whenComplete(Utils::printStacktrace);
     }

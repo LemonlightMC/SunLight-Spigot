@@ -49,7 +49,8 @@ public class KitsModule extends Module implements su.nightexpress.sunlight.api.p
     @Override
     public Set<String> getKitIdSet() {
         try {
-            return this.kitByIdMap.keySet().stream().map(id -> id.toLowerCase(java.util.Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
+            return this.kitByIdMap.keySet().stream().map(id -> id.toLowerCase(java.util.Locale.ROOT))
+                    .collect(java.util.stream.Collectors.toSet());
         } catch (Exception exception) {
             return Set.of();
         }
@@ -247,14 +248,16 @@ public class KitsModule extends Module implements su.nightexpress.sunlight.api.p
         }
 
         // Third-party hook point.
-        su.nightexpress.sunlight.api.event.KitClaimEvent claimEvent = new su.nightexpress.sunlight.api.event.KitClaimEvent(player, kit.getId());
+        su.nightexpress.sunlight.api.event.KitClaimEvent claimEvent = new su.nightexpress.sunlight.api.event.KitClaimEvent(
+                player, kit.getId());
         try {
             this.plugin.getPluginManager().callEvent(claimEvent);
         } catch (Exception exception) {
             exception.printStackTrace();
             return false;
         }
-        if (claimEvent.isCancelled()) return false;
+        if (claimEvent.isCancelled())
+            return false;
 
         // Check kit permission.
         if (!force && !kit.hasPermission(player)) {

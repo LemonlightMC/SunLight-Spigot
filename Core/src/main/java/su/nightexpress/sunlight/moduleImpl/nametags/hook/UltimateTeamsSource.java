@@ -29,12 +29,17 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Team contribution from UltimateTeams, driven entirely through reflection.
  * <p>
- * UltimateTeams publishes no Maven artifact that resolves, so a compile-time dependency is
- * impossible. Every reflective access is resolved once and cached, and every call is
- * guarded, so a version bump degrades the feature instead of breaking the plugin.
+ * UltimateTeams publishes no Maven artifact that resolves, so a compile-time
+ * dependency is
+ * impossible. Every reflective access is resolved once and cached, and every
+ * call is
+ * guarded, so a version bump degrades the feature instead of breaking the
+ * plugin.
  * <p>
- * UltimateTeams' {@code Team} model exposes only an id, name, prefix and motd - there is no
- * team colour and no team suffix. The colour is therefore derived from the last colour code
+ * UltimateTeams' {@code Team} model exposes only an id, name, prefix and motd -
+ * there is no
+ * team colour and no team suffix. The colour is therefore derived from the last
+ * colour code
  * embedded in the team name, and the suffix is always empty.
  */
 public class UltimateTeamsSource implements TeamSource {
@@ -49,8 +54,7 @@ public class UltimateTeamsSource implements TeamSource {
             "TeamMemberLeaveEvent",
             "TeamCreateEvent",
             "TeamDisbandEvent",
-            "TeamTransferOwnershipEvent"
-    );
+            "TeamTransferOwnershipEvent");
 
     private final SunLightPlugin plugin;
 
@@ -82,11 +86,13 @@ public class UltimateTeamsSource implements TeamSource {
 
     @Override
     public @NotNull CompletableFuture<TeamInfo> resolveTeam(@NotNull Player player) {
-        if (!this.isAvailable()) return CompletableFuture.completedFuture(TeamInfo.EMPTY);
+        if (!this.isAvailable())
+            return CompletableFuture.completedFuture(TeamInfo.EMPTY);
 
         UUID id = player.getUniqueId();
         TeamInfo cached = this.cache.get(id);
-        if (cached != null) return CompletableFuture.completedFuture(cached);
+        if (cached != null)
+            return CompletableFuture.completedFuture(cached);
 
         TeamInfo info;
         try {
@@ -103,14 +109,17 @@ public class UltimateTeamsSource implements TeamSource {
 
     @Override
     public void registerListeners(@NotNull Runnable onChange) {
-        if (!this.isAvailable()) return;
+        if (!this.isAvailable())
+            return;
         this.unregisterListener();
 
-        Listener listener = new Listener() { };
+        Listener listener = new Listener() {
+        };
         this.listener = listener;
         for (String name : WATCHED_EVENTS) {
             Class<? extends Event> type = this.eventClass(name);
-            if (type == null) continue;
+            if (type == null)
+                continue;
 
             this.plugin.getPluginManager().registerEvent(type,
                     listener,
@@ -125,8 +134,7 @@ public class UltimateTeamsSource implements TeamSource {
                         this.plugin.runTask(onChange);
                     },
                     this.plugin,
-                    true
-            );
+                    true);
         }
     }
 
@@ -136,9 +144,13 @@ public class UltimateTeamsSource implements TeamSource {
         this.cache.clear();
     }
 
-    /** Bukkit holds no other reference, so the listener has to be released explicitly. */
+    /**
+     * Bukkit holds no other reference, so the listener has to be released
+     * explicitly.
+     */
     private void unregisterListener() {
-        if (this.listener == null) return;
+        if (this.listener == null)
+            return;
 
         HandlerList.unregisterAll(this.listener);
         this.listener = null;
@@ -149,7 +161,8 @@ public class UltimateTeamsSource implements TeamSource {
     // -----------------------------------------------------
 
     private boolean resolve() {
-        if (this.resolved) return true;
+        if (this.resolved)
+            return true;
 
         try {
             Class<?> apiClass = Class.forName(API_CLASS);
@@ -182,11 +195,14 @@ public class UltimateTeamsSource implements TeamSource {
     }
 
     private @NotNull TeamInfo readTeam(@Nullable Object api, @NotNull UUID playerId) throws Exception {
-        if (api == null) return TeamInfo.EMPTY;
-        if (!(boolean) this.apiIsLoaded.invoke(api)) return TeamInfo.EMPTY;
+        if (api == null)
+            return TeamInfo.EMPTY;
+        if (!(boolean) this.apiIsLoaded.invoke(api))
+            return TeamInfo.EMPTY;
 
         Object result = this.apiFindTeamByMember.invoke(api, playerId);
-        if (!(result instanceof Optional<?> optional) || optional.isEmpty()) return TeamInfo.EMPTY;
+        if (!(result instanceof Optional<?> optional) || optional.isEmpty())
+            return TeamInfo.EMPTY;
 
         Object team = optional.get();
         String name = (String) this.teamGetName.invoke(team);
@@ -197,8 +213,10 @@ public class UltimateTeamsSource implements TeamSource {
     }
 
     /**
-     * Collects every player a team event could have affected, by inspecting the event's
-     * fields for UUIDs, players and teams. Field-name based dispatch would break on a
+     * Collects every player a team event could have affected, by inspecting the
+     * event's
+     * fields for UUIDs, players and teams. Field-name based dispatch would break on
+     * a
      * rename, whereas value inspection does not.
      */
     private @NotNull Set<UUID> affectedPlayers(@NotNull Object event) {
@@ -226,7 +244,8 @@ public class UltimateTeamsSource implements TeamSource {
             case OfflinePlayer offline -> target.add(offline.getUniqueId());
             case Map<?, ?> map -> map.keySet().forEach(key -> this.collect(key, target));
             default -> {
-                if (value == null) return;
+                if (value == null)
+                    return;
                 // A Team instance: every member of it is affected.
                 try {
                     Object members = value.getClass().getMethod("getMembers").invoke(value);

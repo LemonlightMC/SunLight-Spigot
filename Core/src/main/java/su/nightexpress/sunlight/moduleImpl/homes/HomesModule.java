@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.homes;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import org.bukkit.DyeColor;
@@ -73,7 +74,8 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
     @Override
     public Set<String> getHomeIds(UUID playerId) {
         try {
-            return this.getHomes(playerId).stream().map(home -> home.getId().toLowerCase(java.util.Locale.ROOT)).collect(Collectors.toSet());
+            return this.getHomes(playerId).stream().map(home -> home.getId().toLowerCase(java.util.Locale.ROOT))
+                    .collect(Collectors.toSet());
         } catch (Exception exception) {
             return Set.of();
         }
@@ -120,7 +122,7 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
     protected void unloadModule() {
         this.loaded = false;
 
-        this.saveHomes();
+        this.saveHomes().join();
         this.homesMenu = null;
 
         this.repository.clear();
@@ -165,18 +167,18 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
         });
     }
 
-    public void saveHomes() {
+    public CompletableFuture<Void> saveHomes() {
         Set<Home> homes = this.repository.getAll(Home::isDirty);
-        if (homes.isEmpty()) return;
+        if (homes.isEmpty())
+            return CompletableFuture.completedFuture(null);
 
-        try {
-            this.dataManager.saveHomes(homes);
-            homes.forEach(Home::markClean);
-        }
-        catch (Exception exception) {
-            this.error("Failed to save homes: " + exception.getMessage());
-            exception.printStackTrace();
-        }
+        return this.dataManager.saveHomes(homes)
+                .thenRun(() -> homes.forEach(Home::markClean))
+                .exceptionally(exception -> {
+                    this.error("Failed to save homes: " + exception.getMessage());
+                    exception.printStackTrace();
+                    return null;
+                });
     }
 
     public void deleteHome(Home home) {
@@ -436,12 +438,12 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
         if (currentHome == null) {
             boolean firstHome = this.countHomes(player) == 0;
             Home created = this.createHome(id, UserInfo.of(player), location);
-            if (created == null) return false;
+            if (created == null)
+                return false;
             if (chargeCreation) {
                 try {
                     EconomyUtils.withdraw(player, creationCost);
-                }
-                catch (Exception exception) {
+                } catch (Exception exception) {
                     this.deleteHome(created);
                     this.sendPrefixed(Lang.COST_ERROR_NOT_ENOUGH_FUNDS, player, builder -> builder
                             .with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(creationCost)));
@@ -469,14 +471,16 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
     }
 
     public Home createHome(String id, UserInfo owner, Location location) {
-        su.nightexpress.sunlight.api.event.HomeCreateEvent event = new su.nightexpress.sunlight.api.event.HomeCreateEvent(owner.id(), id, location);
+        su.nightexpress.sunlight.api.event.HomeCreateEvent event = new su.nightexpress.sunlight.api.event.HomeCreateEvent(
+                owner.id(), id, location);
         try {
             this.plugin.getPluginManager().callEvent(event);
         } catch (Exception exception) {
             exception.printStackTrace();
             return null;
         }
-        if (event.isCancelled()) return null;
+        if (event.isCancelled())
+            return null;
         Home home = Home.createDefault(id, owner, this.settings.getDefaultIconId(), location.getWorld(), ExactPos.from(
                 location));
         home.activate();
@@ -571,7 +575,9 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
         }
 
         this.sendPrefixed(HomesLang.HOME_INVITE_SUCCESS_FEEDBACK, player, builder -> builder
-                .with(CommonPlaceholders.PLAYER_NAME, () -> target == null ? profile.name() : target.getDisplayName() != null ? target.getDisplayName() : target.getName())
+                .with(CommonPlaceholders.PLAYER_NAME,
+                        () -> target == null ? profile.name()
+                                : target.getDisplayName() != null ? target.getDisplayName() : target.getName())
                 .with(home.placeholders()));
 
         return true;

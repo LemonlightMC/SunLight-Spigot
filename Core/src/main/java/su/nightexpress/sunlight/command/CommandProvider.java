@@ -15,7 +15,8 @@ import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.utils.Utils;
 
 /**
- * A provider for the commands of a single {@link Module}. Commands that belong to
+ * A provider for the commands of a single {@link Module}. Commands that belong
+ * to
  * the plugin itself use {@link AbstractCommandProvider} directly.
  */
 public abstract class CommandProvider<T extends Module> extends AbstractCommandProvider {
