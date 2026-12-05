@@ -199,8 +199,14 @@ public class EconomyService {
                     actor = UUID.fromString(actorId);
             } catch (final Exception ignored) {
             }
-            Bukkit.getPluginManager().callEvent(new EconomyTransactionEvent(false, type, actor, src, tgt,
-                    currency.getId(), gross, feeAmt, tax, net, reason));
+            EconomyTransactionEvent event = new EconomyTransactionEvent(false, type, actor, src, tgt,
+                    currency.getId(), gross, feeAmt, tax, net, reason);
+            if (Bukkit.isPrimaryThread()) {
+                Bukkit.getScheduler().runTaskAsynchronously(this.module.plugin(), () -> Bukkit.getPluginManager().callEvent(event));
+            }
+            else {
+                Bukkit.getPluginManager().callEvent(event);
+            }
         }
         return txId;
     }
