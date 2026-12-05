@@ -428,9 +428,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         return this.moduleManager.getByType(KitsModule.class);
     }
 
-    public Optional<? extends su.nightexpress.sunlight.api.economy.EconomyProvider> economyProvider() {
-        return this.moduleManager.getByType(EconomyModule.class);
-    }
+
 
     @Override
     public Optional<? extends su.nightexpress.sunlight.api.provider.BansProvider> bansProvider() {

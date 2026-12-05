@@ -1,0 +1,140 @@
+package su.nightexpress.sunlight.moduleImpl.economy;
+
+import org.bukkit.entity.Player;
+import su.nightexpress.sunlight.hook.placeholder.PlaceholderRegistry;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class EconomyPlaceholders {
+
+    public static void registerPlaceholders(final EconomyModule module, final PlaceholderRegistry registry) {
+        registry.register("balance", (player, payload) -> {
+            final Currency c = resolveCurrency(module, payload);
+            return c == null ? "0" : c.format(balanceOf(module, player, c.getId()));
+        });
+        registry.register("balance_raw", (player, payload) -> {
+            final Currency c = resolveCurrency(module, payload);
+            return c == null ? "0" : String.valueOf(balanceOf(module, player, c.getId()));
+        });
+
+        registry.register("bank_balance", (player, payload) -> {
+            final Currency c = resolveCurrency(module, payload);
+            return c == null ? "0" : c.format(bankBalanceOf(module, player, c.getId()));
+        });
+        registry.register("bank_balance_raw", (player, payload) -> {
+            final Currency c = resolveCurrency(module, payload);
+            return c == null ? "0" : String.valueOf(bankBalanceOf(module, player, c.getId()));
+        });
+
+        registry.register("bank_name", (player, payload) -> {
+            final BankAccount bank = primaryBank(module, player);
+            return bank == null ? "" : bank.getName();
+        });
+        registry.register("bank_id", (player, payload) -> {
+            final BankAccount bank = primaryBank(module, player);
+            return bank == null ? "" : bank.getId();
+        });
+        registry.register("bank_type", (player, payload) -> {
+            final BankAccount bank = primaryBank(module, player);
+            return bank == null ? "" : bank.getType().name().toLowerCase();
+        });
+        registry.register("bank_role", (player, payload) -> {
+            final BankAccount bank = primaryBank(module, player);
+            if (bank == null || player == null) return "";
+            final BankAccount.Role role = bank.getMembers().get(player.getUniqueId());
+            return role == null ? "" : role.name().toLowerCase();
+        });
+        registry.register("bank_members_count", (player, payload) -> {
+            final BankAccount bank = primaryBank(module, player);
+            return bank == null ? "0" : String.valueOf(bank.getMembers().size());
+        });
+
+        registry.register("pay_enabled", (player, payload) -> String.valueOf(account(module, player).map(EconomyAccount::isPayEnabled).orElse(true)));
+        registry.register("baltop_hidden", (player, payload) -> String.valueOf(account(module, player).map(EconomyAccount::isBaltopHidden).orElse(false)));
+        registry.register("trusted_only", (player, payload) -> String.valueOf(account(module, player).map(EconomyAccount::isTrustedOnly).orElse(false)));
+        registry.register("trusted_count", (player, payload) -> String.valueOf(account(module, player).map(a -> a.getTrusted().size()).orElse(0)));
+        registry.register("account_frozen", (player, payload) -> String.valueOf(account(module, player).map(EconomyAccount::isFrozen).orElse(false)));
+
+        registry.register("primary_currency_id", (player, payload) -> {
+            final Currency c = module.dataManager().getPrimaryCurrency();
+            return c == null ? "" : c.getId();
+        });
+        registry.register("primary_currency_name", (player, payload) -> {
+            final Currency c = module.dataManager().getPrimaryCurrency();
+            return c == null ? "" : c.getName();
+        });
+        registry.register("primary_currency_symbol", (player, payload) -> {
+            final Currency c = module.dataManager().getPrimaryCurrency();
+            return c == null ? "" : c.getSymbol();
+        });
+
+        registry.register("currency_count", (player, payload) -> String.valueOf(module.dataManager().getCurrencies().size()));
+
+        registry.register("baltop_position", (player, payload) -> {
+            final Currency c = resolveCurrency(module, payload);
+            if (c == null || player == null) return "0";
+            return String.valueOf(baltopPosition(module, c.getId(), player.getUniqueId()));
+        });
+        registry.register("baltop_size", (player, payload) -> {
+            final Currency c = resolveCurrency(module, payload);
+            return c == null ? "0" : String.valueOf(module.service().getBaltop(c.getId()).size());
+        });
+
+        for (final Currency currency : module.dataManager().getCurrencies().values()) {
+            final String id = currency.getId();
+            registry.register("balance_" + id, (player, payload) -> currency.format(balanceOf(module, player, id)));
+            registry.register("balance_raw_" + id, (player, payload) -> String.valueOf(balanceOf(module, player, id)));
+            registry.register("bank_balance_" + id, (player, payload) -> currency.format(bankBalanceOf(module, player, id)));
+            registry.register("bank_balance_raw_" + id, (player, payload) -> String.valueOf(bankBalanceOf(module, player, id)));
+            registry.register("currency_" + id + "_name", (player, payload) -> currency.getName());
+            registry.register("currency_" + id + "_symbol", (player, payload) -> currency.getSymbol());
+            registry.register("currency_" + id + "_id", (player, payload) -> currency.getId());
+            registry.register("baltop_position_" + id, (player, payload) -> {
+                if (player == null) return "0";
+                return String.valueOf(baltopPosition(module, id, player.getUniqueId()));
+            });
+            registry.register("baltop_size_" + id, (player, payload) -> String.valueOf(module.service().getBaltop(id).size()));
+        }
+    }
+
+    private static Currency resolveCurrency(final EconomyModule module, final String payload) {
+        if (payload == null || payload.isBlank()) {
+            return module.dataManager().getPrimaryCurrency();
+        }
+        final Currency currency = module.dataManager().getCurrency(payload);
+        return currency != null ? currency : module.dataManager().getPrimaryCurrency();
+    }
+
+    private static double balanceOf(final EconomyModule module, final Player player, final String currencyId) {
+        if (player == null) return 0D;
+        return module.service().getAccount(player.getUniqueId()).getBalance(currencyId);
+    }
+
+    private static double bankBalanceOf(final EconomyModule module, final Player player, final String currencyId) {
+        final BankAccount bank = primaryBank(module, player);
+        return bank == null ? 0D : bank.getBalance(currencyId);
+    }
+
+    private static BankAccount primaryBank(final EconomyModule module, final Player player) {
+        if (player == null) return null;
+        return module.primaryBank(player);
+    }
+
+    private static java.util.Optional<EconomyAccount> account(final EconomyModule module, final Player player) {
+        if (player == null) return java.util.Optional.empty();
+        return java.util.Optional.ofNullable(module.service().getAccount(player.getUniqueId()));
+    }
+
+    private static int baltopPosition(final EconomyModule module, final String currencyId, final UUID playerId) {
+        final List<Map.Entry<UUID, Double>> baltop = module.service().getBaltop(currencyId);
+        for (int i = 0; i < baltop.size(); i++) {
+            if (baltop.get(i).getKey().equals(playerId)) return i + 1;
+        }
+        return 0;
+    }
+}

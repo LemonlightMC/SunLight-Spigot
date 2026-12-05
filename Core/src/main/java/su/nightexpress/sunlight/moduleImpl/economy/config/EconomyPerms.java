@@ -16,9 +16,34 @@ public final class EconomyPerms {
     public static final String COMMAND_BALTOP_TOGGLE = COMMAND + ".baltop.toggle";
     public static final String COMMAND_HISTORY = COMMAND + ".history";
     public static final String COMMAND_HISTORY_OTHERS = COMMAND + ".history.others";
+    public static final String COMMAND_PAYREQUEST = COMMAND + ".payrequest";
+    public static final String COMMAND_FEES = COMMAND + ".fees";
+    public static final String COMMAND_LIMITS = COMMAND + ".limits";
 
+    // Bank commands
     public static final String COMMAND_BANK = COMMAND + ".bank";
     public static final String COMMAND_BANK_ADMIN = COMMAND + ".bank.admin";
+    public static final String COMMAND_BANK_INFO = COMMAND + ".bank.info";
+    public static final String COMMAND_BANK_BALANCE = COMMAND + ".bank.balance";
+    public static final String COMMAND_BANK_LIST = COMMAND + ".bank.list";
+    public static final String COMMAND_BANK_SELECT = COMMAND + ".bank.select";
+    public static final String COMMAND_BANK_CREATE = COMMAND + ".bank.create";
+    public static final String COMMAND_BANK_RENAME = COMMAND + ".bank.rename";
+    public static final String COMMAND_BANK_TYPE = COMMAND + ".bank.type";
+    public static final String COMMAND_BANK_APPROVAL = COMMAND + ".bank.approval";
+    public static final String COMMAND_BANK_MEMBERLIMIT = COMMAND + ".bank.memberlimit";
+    public static final String COMMAND_BANK_AUDIT = COMMAND + ".bank.audit";
+    public static final String COMMAND_BANK_LEAVE = COMMAND + ".bank.leave";
+    public static final String COMMAND_BANK_DISBAND = COMMAND + ".bank.disband";
+    public static final String COMMAND_BANK_INVITE = COMMAND + ".bank.invite";
+    public static final String COMMAND_BANK_DEPOSIT_ALL = COMMAND + ".bank.depositall";
+    public static final String COMMAND_BANK_WITHDRAW_ALL = COMMAND + ".bank.withdrawall";
+    public static final String COMMAND_BANK_SETTINGS = COMMAND + ".bank.settings";
+    public static final String COMMAND_BANK_MENU = COMMAND + ".bank.menu";
+    public static final String COMMAND_BANK_MEMBERS = COMMAND + ".bank.members";
+    public static final String COMMAND_BANK_ROLE = COMMAND + ".bank.role";
+    public static final String COMMAND_BANK_LIMITS = COMMAND + ".bank.limits";
+    public static final String COMMAND_BANK_PERM = COMMAND + ".bank.perm";
 
     public static final String COMMAND_ECO_ADMIN = COMMAND + ".admin";
     public static final String COMMAND_ECO_CURRENCY = COMMAND + ".currency";
@@ -32,6 +57,8 @@ public final class EconomyPerms {
     public static final String COMMAND_ECO_EXPORT = COMMAND + ".export";
     public static final String COMMAND_ECO_INTEGRITY = COMMAND + ".integrity";
     public static final String COMMAND_ECO_ACCOUNT = COMMAND + ".account";
+    public static final String COMMAND_ECO_BANK = COMMAND + ".eco.bank";
+    public static final String COMMAND_ECO_BALTOP_BANKS = COMMAND + ".baltop.banks";
 
     public static final String BYPASS_TAX = BYPASS + ".tax";
     public static final String BYPASS_FEE = BYPASS + ".fee";

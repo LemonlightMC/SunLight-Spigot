@@ -7,6 +7,9 @@ import su.nightexpress.nightcore.db.statement.template.SelectStatement;
 import su.nightexpress.nightcore.db.statement.template.UpdateStatement;
 import su.nightexpress.sunlight.data.DataHandler;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankInvite;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
@@ -22,6 +25,9 @@ public class EconomyQueries {
     private static final Type MAP_SD = new TypeToken<Map<String, Double>>(){}.getType();
     private static final Type MAP_SS = new TypeToken<Map<String, String>>(){}.getType();
     private static final Type MAP_SO = new TypeToken<Map<String, Object>>(){}.getType();
+    private static final Type LIST_INVITES = new TypeToken<List<BankInvite>>(){}.getType();
+    private static final Type LIST_REQUESTS = new TypeToken<List<BankWithdrawalRequest>>(){}.getType();
+    private static final Type MAP_MEMBER_PERMS = new TypeToken<Map<String, List<String>>>(){}.getType();
 
     private static Map<String, Object> meta(String json) {
         if (json == null || json.isBlank()) return new LinkedHashMap<>();
@@ -154,6 +160,7 @@ public class EconomyQueries {
                 for (Map.Entry<?,?> e : map.entrySet()) mm.put(String.valueOf(e.getKey()), l(e.getValue(), 0L));
                 acc.setCooldowns(mm);
             }
+            acc.setSelectedBankId(s(m.get("selectedBankId"), ""));
             acc.pruneOldDaily();
             acc.markClean();
             return acc;
@@ -169,6 +176,7 @@ public class EconomyQueries {
         m.put("dailyTotals", a.getDailyTotals());
         m.put("dailyCounts", a.getDailyCounts());
         m.put("cooldowns", a.getCooldowns());
+        m.put("selectedBankId", a.getSelectedBankId() == null ? "" : a.getSelectedBankId());
         return DataHandler.GSON.toJson(m);
     }
 
@@ -205,13 +213,45 @@ public class EconomyQueries {
             }
             Map<String, Object> m = meta(rs.getString(BANK_META.getName()));
             try { bank.setType(BankAccount.Type.valueOf(s(m.get("type"), "PERSONAL"))); } catch (Exception ignored) {}
+            bank.setFrozen(Boolean.parseBoolean(String.valueOf(m.getOrDefault("frozen", false))));
             bank.setDailyWithdrawLimit(d(m.get("dailyWithdrawLimit"), -1D));
+            bank.setDailyDepositLimit(d(m.get("dailyDepositLimit"), -1D));
             bank.setApprovalThreshold(d(m.get("approvalThreshold"), -1D));
             Object mlim = m.get("memberDailyWithdrawLimit");
             if (mlim instanceof Map<?,?> map) {
                 for (Map.Entry<?,?> e : map.entrySet()) {
                     try { bank.setMemberDailyWithdrawLimit(UUID.fromString(String.valueOf(e.getKey())), d(e.getValue(), -1D)); } catch (Exception ignored) {}
                 }
+            }
+            Object mperms = m.get("memberPerms");
+            if (mperms instanceof Map<?,?> map) {
+                for (Map.Entry<?,?> e : map.entrySet()) {
+                    try {
+                        UUID uid = UUID.fromString(String.valueOf(e.getKey()));
+                        if (e.getValue() instanceof List<?> list) {
+                            java.util.EnumSet<BankPerm> set = java.util.EnumSet.noneOf(BankPerm.class);
+                            for (Object o : list) {
+                                BankPerm p = BankPerm.fromInput(String.valueOf(o));
+                                if (p != null) set.add(p);
+                            }
+                            if (!set.isEmpty()) bank.setPerms(uid, set);
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+            Object invitesObj = m.get("invites");
+            if (invitesObj != null) {
+                try {
+                    List<BankInvite> invites = DataHandler.GSON.fromJson(DataHandler.GSON.toJson(invitesObj), LIST_INVITES);
+                    bank.setInvites(invites);
+                } catch (Exception ignored) {}
+            }
+            Object reqObj = m.get("withdrawalRequests");
+            if (reqObj != null) {
+                try {
+                    List<BankWithdrawalRequest> reqs = DataHandler.GSON.fromJson(DataHandler.GSON.toJson(reqObj), LIST_REQUESTS);
+                    bank.setWithdrawalRequests(reqs);
+                } catch (Exception ignored) {}
             }
             Object audit = m.get("auditLog");
             if (audit instanceof List<?> list) {
@@ -225,6 +265,12 @@ public class EconomyQueries {
                 for (Map.Entry<?,?> e : map.entrySet()) mm.put(String.valueOf(e.getKey()), d(e.getValue(), 0D));
                 bank.setDailyWithdrawTotals(mm);
             }
+            Object ddt = m.get("dailyDepositTotals");
+            if (ddt instanceof Map<?,?> map) {
+                Map<String, Double> mm = new LinkedHashMap<>();
+                for (Map.Entry<?,?> e : map.entrySet()) mm.put(String.valueOf(e.getKey()), d(e.getValue(), 0D));
+                bank.setDailyDepositTotals(mm);
+            }
             Object mdwt = m.get("memberDailyWithdrawTotals");
             if (mdwt instanceof Map<?,?> map) {
                 Map<String, Double> mm = new LinkedHashMap<>();
@@ -232,6 +278,7 @@ public class EconomyQueries {
                 bank.setMemberDailyWithdrawTotals(mm);
             }
             bank.pruneOldDaily();
+            bank.pruneExpired();
             bank.markClean();
             return bank;
         } catch (Exception e) { return null; }
@@ -240,15 +287,27 @@ public class EconomyQueries {
     private static String bankMeta(BankAccount b) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("type", b.getType().name());
+        m.put("frozen", b.isFrozen());
         m.put("dailyWithdrawLimit", b.getDailyWithdrawLimit());
+        m.put("dailyDepositLimit", b.getDailyDepositLimit());
         m.put("approvalThreshold", b.getApprovalThreshold());
         Map<String, Double> mlim = new LinkedHashMap<>();
         b.getMemberDailyWithdrawLimit().forEach((u,v)->mlim.put(u.toString(), v));
         m.put("memberDailyWithdrawLimit", mlim);
+        Map<String, List<String>> perms = new LinkedHashMap<>();
+        for (UUID memberId : b.getMembers().keySet()) {
+            java.util.EnumSet<BankPerm> set = b.getPerms(memberId);
+            perms.put(memberId.toString(), set.stream().map(BankPerm::name).toList());
+        }
+        m.put("memberPerms", perms);
         b.pruneOldDaily();
+        b.pruneExpired();
         m.put("auditLog", b.getAuditLog());
         m.put("dailyWithdrawTotals", b.getDailyWithdrawTotals());
+        m.put("dailyDepositTotals", b.getDailyDepositTotals());
         m.put("memberDailyWithdrawTotals", b.getMemberDailyWithdrawTotals());
+        m.put("invites", b.getInvites());
+        m.put("withdrawalRequests", b.getWithdrawalRequests());
         return DataHandler.GSON.toJson(m);
     }
 

@@ -18,9 +18,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.stream.IntStream;
 
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
@@ -31,7 +29,7 @@ public class WalletMenu extends AbstractMenu {
     private final EconomyModule module;
 
     public WalletMenu(SunLightPlugin plugin, EconomyModule module) {
-        super(MenuType.GENERIC_9X4, GOLD.wrap("Wallet"));
+        super(MenuType.GENERIC_9X5, GOLD.wrap("Wallet"));
         this.plugin = plugin;
         this.module = module;
     }
@@ -40,33 +38,16 @@ public class WalletMenu extends AbstractMenu {
         return this.show(this.plugin, player);
     }
 
-    @Override
-    public void registerActions() {
-    }
-
-    @Override
-    public void registerConditions() {
-    }
-
-    @Override
-    protected void onLoad(FileConfig config) {
-    }
-
-    @Override
-    protected void onClick(ViewerContext context, InventoryClickEvent event) {
-    }
-
-    @Override
-    protected void onDrag(ViewerContext context, InventoryDragEvent event) {
-    }
-
-    @Override
-    protected void onClose(ViewerContext context, InventoryCloseEvent event) {
-    }
+    @Override public void registerActions() {}
+    @Override public void registerConditions() {}
+    @Override protected void onLoad(FileConfig config) {}
+    @Override protected void onClick(ViewerContext context, InventoryClickEvent event) {}
+    @Override protected void onDrag(ViewerContext context, InventoryDragEvent event) {}
+    @Override protected void onClose(ViewerContext context, InventoryCloseEvent event) {}
 
     @Override
     public void defineDefaultLayout() {
-        this.addBackgroundItem(Material.BLACK_STAINED_GLASS_PANE, IntStream.range(27, 36).toArray());
+        this.addBackgroundItem(Material.BLACK_STAINED_GLASS_PANE, IntStream.range(36, 45).toArray());
     }
 
     @Override
@@ -76,34 +57,71 @@ public class WalletMenu extends AbstractMenu {
         List<Currency> currencies = module.dataManager().getCurrencies().values().stream()
                 .filter(Currency::isUsable).sorted(Comparator.comparing(Currency::getId)).toList();
 
-        int slot = 0;
+        List<String> headerLore = new ArrayList<>();
+        headerLore.add(GRAY.wrap("Owner: ") + WHITE.wrap(acc.getOwnerName()));
+        headerLore.add(GRAY.wrap("Frozen: ") + WHITE.wrap(String.valueOf(acc.isFrozen())));
+        headerLore.add(GRAY.wrap("Pay enabled: ") + WHITE.wrap(String.valueOf(acc.isPayEnabled())));
+        headerLore.add(GRAY.wrap("Baltop hidden: ") + WHITE.wrap(String.valueOf(acc.isBaltopHidden())));
+        headerLore.add("");
+        headerLore.add(YELLOW.wrap("Left-click: history"));
+        headerLore.add(YELLOW.wrap("Right-click: bank"));
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(Material.PLAYER_HEAD).setDisplayName(GOLD.wrap("Wallet Overview")).setLore(headerLore), e -> {
+            if (e.getEvent().isRightClick()) module.openBank(player);
+            else module.openHistory(player, player.getUniqueId(), 1);
+        }).slots(4).build());
+
+        int slot = 9;
         for (Currency c : currencies) {
-            if (slot >= 27)
-                break;
+            if (slot >= 36) break;
             double bal = acc.getBalance(c.getId());
             List<String> lore = new ArrayList<>();
             lore.add(GRAY.wrap("Balance: ") + GREEN.wrap(c.format(bal)));
             lore.add(GRAY.wrap("Rate: ") + WHITE.wrap(String.valueOf(c.getExchangeRate())));
-            if (c.getExchangeRate() != 1D)
-                lore.add(DARK_GRAY.wrap("Relative exchange value"));
+            lore.add(GRAY.wrap("Exchange: ") + WHITE.wrap(c.isExchangeAllowed() ? "yes" : "no"));
             lore.add("");
-            lore.add(YELLOW.wrap("Use /pay, /exchange, /eco itemwithdraw"));
+            lore.add(YELLOW.wrap("Left-click: /pay hint"));
+            lore.add(YELLOW.wrap("Right-click: /exchange hint"));
+            lore.add(YELLOW.wrap("Shift-click: withdraw to item"));
             NightItem item = NightItem.fromType(c.isPrimary() ? Material.GOLD_INGOT : Material.SUNFLOWER)
-                    .setDisplayName(GOLD.wrap(c.getName()) + DARK_GRAY.wrap(" (" + c.getId() + ")"))
-                    .setLore(lore);
+                    .setDisplayName(GOLD.wrap(c.getName()) + DARK_GRAY.wrap(" (" + c.getId() + ")")).setLore(lore);
+            int fSlot = slot;
             list.add(MenuItem.builder().defaultState(item, e -> {
-            }).slots(slot++).build());
+                if (e.getEvent().isShiftClick()) {
+                    player.sendMessage("§eUse: §f/eco itemwithdraw <amount> " + c.getId());
+                    return;
+                }
+                if (e.getEvent().isRightClick()) {
+                    player.sendMessage("§eUse: §f/eco exchange " + c.getId() + " <toCurrency> <amount>");
+                    return;
+                }
+                player.sendMessage("§eUse: §f/eco pay <player> <amount> " + c.getId());
+            }).slots(fSlot).build());
+            slot++;
         }
 
-        NightItem close = NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close"));
-        list.add(MenuItem.builder().defaultState(close, e -> e.getViewer().closeMenu()).slots(31).build());
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(acc.isPayEnabled() ? Material.LIME_DYE : Material.GRAY_DYE)
+                .setDisplayName(YELLOW.wrap("Pay: " + (acc.isPayEnabled() ? "ON" : "OFF"))).setLore(List.of(GRAY.wrap("Click to toggle receiving payments"))), e -> {
+            acc.setPayEnabled(!acc.isPayEnabled());
+            acc.markDirty();
+            module.dataManager().upsertAccount(acc);
+            this.plugin.runTask(() -> this.show(this.plugin, player));
+        }).slots(37).build());
+
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(acc.isBaltopHidden() ? Material.GRAY_DYE : Material.LIME_DYE)
+                .setDisplayName(YELLOW.wrap("Baltop: " + (acc.isBaltopHidden() ? "HIDDEN" : "VISIBLE"))).setLore(List.of(GRAY.wrap("Click to toggle baltop visibility"))), e -> {
+            acc.setBaltopHidden(!acc.isBaltopHidden());
+            acc.markDirty();
+            module.dataManager().upsertAccount(acc);
+            module.service().rebuildBaltop();
+            this.plugin.runTask(() -> this.show(this.plugin, player));
+        }).slots(38).build());
+
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(Material.EMERALD).setDisplayName(GREEN.wrap("Exchange")).setLore(List.of(GRAY.wrap("Open exchange menu"))), e -> module.openExchange(player)).slots(39).build());
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close")), e -> e.getViewer().closeMenu()).slots(40).build());
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(Material.CHEST).setDisplayName(AQUA.wrap("Bank")).setLore(List.of(GRAY.wrap("Open bank menu"), GRAY.wrap("Selected: ") + WHITE.wrap(acc.getSelectedBankId() == null || acc.getSelectedBankId().isBlank() ? "auto" : acc.getSelectedBankId()))), e -> module.openBank(player)).slots(41).build());
+        list.add(MenuItem.builder().defaultState(NightItem.fromType(Material.BOOK).setDisplayName(ORANGE.wrap("History")).setLore(List.of(GRAY.wrap("Open transaction history"))), e -> module.openHistory(player, player.getUniqueId(), 1)).slots(43).build());
     }
 
-    @Override
-    public void onReady(ViewerContext context, InventoryView view, Inventory inventory) {
-    }
-
-    @Override
-    public void onRender(ViewerContext context, InventoryView view, Inventory inventory) {
-    }
+    @Override public void onReady(ViewerContext context, InventoryView view, Inventory inventory) {}
+    @Override public void onRender(ViewerContext context, InventoryView view, Inventory inventory) {}
 }

@@ -19,6 +19,8 @@ public class EconomyAccount {
     private final Map<String, Integer> dailyCounts = new ConcurrentHashMap<>();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
 
+    private String selectedBankId = "";
+
     private boolean dirty;
 
     public EconomyAccount(UUID ownerId, String ownerName) {
@@ -122,6 +124,8 @@ public class EconomyAccount {
     public Map<String, Double> getDailyTotals() { return new HashMap<>(dailyTotals); }
     public Map<String, Integer> getDailyCounts() { return new HashMap<>(dailyCounts); }
     public Map<String, Long> getCooldowns() { return new HashMap<>(cooldowns); }
+    public String getSelectedBankId() { return selectedBankId == null || selectedBankId.isBlank() ? null : selectedBankId; }
+    public void setSelectedBankId(String selectedBankId) { this.selectedBankId = selectedBankId == null ? "" : selectedBankId.toLowerCase(Locale.ROOT); this.dirty = true; }
     public void setDailyTotals(Map<String, Double> map) { dailyTotals.clear(); if (map!=null) dailyTotals.putAll(map); }
     public void setDailyCounts(Map<String, Integer> map) { dailyCounts.clear(); if (map!=null) dailyCounts.putAll(map); }
     public void setCooldowns(Map<String, Long> map) { cooldowns.clear(); if (map!=null) cooldowns.putAll(map); }
