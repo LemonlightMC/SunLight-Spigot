@@ -108,18 +108,24 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
     }
 
     @Override
+    public void onEnable() {
+        CommandAPI.onEnable();
+        super.onEnable();
+    }
+
+    @Override
+    public void onDisable() {
+        super.onDisable();
+        try {
+            CommandAPI.onDisable();
+        } catch (Exception | NoClassDefFoundError ignored) {
+        }
+    }
+
+    @Override
     protected void onStartup() {
         this.commandRegistry = new CommandRegistry(this);
         this.moduleManager = new ModuleManager(this);
-    }
-
-    private void ensureCommandApiEnabled() {
-        try {
-            CommandAPI.onEnable();
-        }
-        catch (Exception | NoClassDefFoundError ignored) {
-            // May already be enabled or unavailable; registration will report real issues.
-        }
     }
 
     @Override
@@ -167,7 +173,6 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
 
         try {
             // Registered before the registry is set up, like the module providers.
-            this.ensureCommandApiEnabled();
             this.commandRegistry.addProvider(new SunlightCommandProvider(this));
             this.commandRegistry.setup();
         } catch (Exception exception) {
@@ -230,10 +235,6 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
                 this.commandRegistry.shutdown();
             } catch (Exception ignored) {
             }
-        }
-        try {
-            CommandAPI.onDisable();
-        } catch (Exception | NoClassDefFoundError ignored) {
         }
     }
 
