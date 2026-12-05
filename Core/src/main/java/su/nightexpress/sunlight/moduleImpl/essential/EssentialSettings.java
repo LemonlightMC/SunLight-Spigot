@@ -253,34 +253,6 @@ public class EssentialSettings extends AbstractConfig {
                         "PlaceholderAPI is supported here.",
                         "[*] Text Formation Guide: " + URL_WIKI_TEXT);
 
-        public final ConfigProperty<Map<String, Long>> timeAliases = this.addProperty(ConfigTypes.forMapWithLowerKeys(
-                        ConfigTypes.LONG), "Time.Aliases",
-                        Map.of(
-                                        "day", 1000L,
-                                        "noon", 6000L,
-                                        "sunset", 12000L,
-                                        "night", 13000L,
-                                        "midnight", 18000L,
-                                        "sunrise", 23000L));
-
-        public final ConfigProperty<List<String>> timeDisplayFormat = this.addProperty(ConfigTypes.STRING_LIST,
-                        "Time.Show.Format", List.of(
-                                        DARK_GRAY.and(STRIKETHROUGH).wrap("-".repeat(12)) + " " + GRAY.wrap("Time Info")
-                                                        + " "
-                                                        + DARK_GRAY.and(
-                                                                        STRIKETHROUGH).wrap("-".repeat(12)),
-                                        DARK_GRAY.wrap("» ") + GRAY.wrap("World: " + WHITE.wrap(GENERIC_WORLD)),
-                                        DARK_GRAY.wrap("» ") + GRAY
-                                                        .wrap("World Time: " + SOFT_YELLOW.wrap(GENERIC_TIME) + " ("
-                                                                        + WHITE.wrap(
-                                                                                        GENERIC_TICKS + " ticks")
-                                                                        + ")"),
-                                        DARK_GRAY.wrap("» ")
-                                                        + GRAY.wrap("Server Time: " + SOFT_BLUE.wrap(GENERIC_GLOBAL)),
-                                        DARK_GRAY.and(STRIKETHROUGH).wrap("-".repeat(32))));
-
-
-
         public boolean isInvulnerabilityEnabled() {
                 return this.invulnerabilityEnabled.get();
         }

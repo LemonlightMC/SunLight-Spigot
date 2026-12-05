@@ -72,7 +72,6 @@ public class EssentialModule extends Module implements EssentialProvider {
         this.commandRegistry.addProvider(new RenameCommandProvider(this));
         this.commandRegistry.addProvider(new SpeedCommandProvider(this));
         this.commandRegistry.addProvider(new TeleportCommandsProvider(this));
-        this.commandRegistry.addProvider(new TimeCommandProvider(this));
 
         if (this.settings.isGodEnabled()) {
             UserPropertyRegistry.register(GOD);

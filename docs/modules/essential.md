@@ -4,7 +4,7 @@ description: "Guide to the Essential module in SunLight for Minecraft servers, c
 
 # Essential
 
-A large utility module providing core server/player commands such as teleportation, gamemode, healing/feeding, flight/speed, time, XP, renaming/enchanting, player info, and more.
+A large utility module providing core server/player commands such as teleportation, gamemode, healing/feeding, flight/speed, XP, renaming/enchanting, player info, and more.
 
 * **Module ID:** `essential`
 * **Display name:** `Essential`
@@ -35,7 +35,6 @@ The Essential module is implemented as many command providers. Exact command nam
 | `RenameCommandProvider`          | Rename items (and possibly lore-related operations depending on implementation) | Item-in-hand based; permissions may vary.                      |
 | `SpeedCommandProvider`           | Walk/fly/general speed commands                                                 | Implementation-specific args and limits.                       |
 | `TeleportCommandsProvider`       | Teleport commands (tp/tphere/tppos and related variants)                        | Large command set; see provider for exact subcommands/aliases. |
-| `TimeCommandProvider`            | Time control commands (day/night/time/ptime variants)                           | Implementation-specific command names and scopes.              |
 
 ## Permissions
 
