@@ -5,6 +5,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
@@ -24,7 +25,7 @@ public class RoleplayCommands extends CommandProvider<ChatModule> {
 
     @Override
     public void setup() {
-        this.register("me", command -> command
+        register(new CommandAPICommand("me")
                 .withFullDescription(ChatLang.COMMAND_ME_DESC.text())
                 .withPermission(ChatPerms.COMMAND_ME)
                 .withRequirement(sender -> sender instanceof Player)

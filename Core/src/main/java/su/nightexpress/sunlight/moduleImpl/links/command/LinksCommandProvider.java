@@ -4,6 +4,7 @@ package su.nightexpress.sunlight.moduleImpl.links.command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.sunlight.SLPlaceholders;
@@ -28,43 +29,39 @@ public class LinksCommandProvider extends CommandProvider<LinksModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_ALL, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_LINKS_ALL_DESC.text())
-                .withPermission(LinksPerms.COMMAND_LINKS_ALL)
-                .executes(this::showAllLinks))
-            .under("links");
-
-        // Reached by ID, so it also works for links created after startup, which have no command of
-        // their own yet.
-        this.register(COMMAND_GET, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_LINKS_GET_DESC.text())
-                .withPermission(LinksPerms.COMMAND_LINK)
-                .withArguments(this.linkArgument())
-                .executes(this::getLink))
-            .under("links");
-
-        this.register(COMMAND_STATS, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_LINKS_STATS_DESC.text())
-                .withPermission(LinksPerms.COMMAND_LINKS_STATS)
-                .executes(this::showStats))
-            .under("links");
-
         // One node per link that existed when the module was loaded. Bukkit cannot register a command
         // after startup, so a link created later gets its own command on the next reload.
         // Always registered: the link's enabled state is enforced at execution time by the access
         // checks, so toggling a link never desyncs from the command config. No framework permission
         // either: access is 'generic OR per-link OR custom', which a single permission node cannot
         // express, so openLink() enforces it manually and stays the single gate for every path.
-        this.module.getLinks().keySet().forEach(id -> this.register(COMMAND_PREFIX + id, builder -> builder
+        this.module.getLinks().keySet().forEach(id -> this.register(new CommandAPICommand(COMMAND_PREFIX + id)
                 .withFullDescription(LinksLang.COMMAND_LINKS_LINK_DESC.text())
                 .executes((sender, arguments) -> {
                     return this.openLink(sender, id);
                 })));
 
-        this.registerRoot("links", builder -> builder
+        this.register(new CommandAPICommand("links")
                 .withFullDescription(LinksLang.COMMAND_LINKS_ROOT_DESC.text())
                 .withPermission(LinksPerms.COMMAND_LINKS_ROOT)
-                .executes(this::showAllLinks)).aliases("link");
+                .withAliases("link")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_ALL)
+                                .withFullDescription(LinksLang.COMMAND_LINKS_ALL_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_LINKS_ALL)
+                                .executes(this::showAllLinks),
+                        // Reached by ID, so it also works for links created after startup, which have no command of
+                        // their own yet.
+                        new CommandAPICommand(COMMAND_GET)
+                                .withFullDescription(LinksLang.COMMAND_LINKS_GET_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_LINK)
+                                .withArguments(this.linkArgument())
+                                .executes(this::getLink),
+                        new CommandAPICommand(COMMAND_STATS)
+                                .withFullDescription(LinksLang.COMMAND_LINKS_STATS_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_LINKS_STATS)
+                                .executes(this::showStats))
+                .executes(this::showAllLinks));
     }
 
     private Argument<String> linkArgument() {

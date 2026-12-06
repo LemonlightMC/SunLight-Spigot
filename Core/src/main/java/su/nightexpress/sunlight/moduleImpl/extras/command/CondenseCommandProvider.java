@@ -13,6 +13,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.inventory.ShapedRecipe;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -54,7 +55,7 @@ public class CondenseCommandProvider extends CommandProvider<ExtrasModule> {
 
     @Override
     public void setup() {
-        this.register("condense", command -> command
+        register(new CommandAPICommand("condense")
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)
                 .withRequirement(sender -> sender instanceof Player)

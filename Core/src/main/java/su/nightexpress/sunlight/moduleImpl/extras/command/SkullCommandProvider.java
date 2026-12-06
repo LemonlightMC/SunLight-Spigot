@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -71,7 +72,7 @@ public class SkullCommandProvider extends CommandProvider<ExtrasModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_SKULL, command -> command
+        register(new CommandAPICommand(COMMAND_SKULL)
                 .withRequirement(sender -> sender instanceof Player)
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)

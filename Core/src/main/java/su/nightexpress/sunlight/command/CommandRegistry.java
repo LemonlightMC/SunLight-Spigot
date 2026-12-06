@@ -50,19 +50,22 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
     protected void onLoad() {
         this.settings.load(this.plugin.getConfig());
 
-        final List<FileConfig> configs = new ArrayList<>();
         for (final AbstractCommandProvider provider : providers) {
             final String providerId = provider.id();
             final FileConfig config = FileConfig.load(this.plugin.getDataFolder() + "/commands/",
                     FileConfig.withExtension(providerId));
-            configs.add(config);
 
             this.plugin.injectLang(provider);
             provider.setup();
 
             for (final CommandAPICommand cmd : provider.commands()) {
-                register(this.buildCommand(provider, cmd, config));
+                final CommandAPICommand built = this.buildCommand(provider, cmd, config);
+                if (built != null) {
+                    this.register(built);
+                }
             }
+
+            config.saveChanges();
         }
     }
 
@@ -86,6 +89,10 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
     private CommandAPICommand buildCommand(final AbstractCommandProvider provider, final CommandAPICommand command,
             final FileConfig config) {
+        if (command == null) {
+            return null;
+        }
+
         final String nodeId = command.getName();
         if (!config.contains(nodeId)) {
             config.set(nodeId + ".enabled", true);
@@ -105,11 +112,17 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         }
         config.setStringArray(nodeId + ".aliases", aliases);
 
-        final List<CommandAPICommand> subCmds = command.getSubcommands();
-        for (int i = 0; i < subCmds.size(); i++) {
-            subCmds.set(i, buildCommand(provider, subCmds.get(i), config));
+        final List<CommandAPICommand> subCmds = new ArrayList<>(command.getSubcommands());
+        if (!subCmds.isEmpty()) {
+            final List<CommandAPICommand> builtSubs = new ArrayList<>(subCmds.size());
+            for (final CommandAPICommand subCmd : subCmds) {
+                final CommandAPICommand built = this.buildCommand(provider, subCmd, config);
+                if (built != null) {
+                    builtSubs.add(built);
+                }
+            }
+            command.withSubcommands(builtSubs.toArray(new CommandAPICommand[0]));
         }
-        command.setSubcommands(subCmds);
 
         final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>> original = command
                 .getExecutor();
@@ -124,6 +137,10 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
     }
 
     private void register(final CommandAPICommand command) {
+        if (command == null) {
+            return;
+        }
+
         final String name = command.getName();
         try {
             command.register("sunlight");

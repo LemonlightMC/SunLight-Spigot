@@ -72,107 +72,94 @@ public class SunlightCommandProvider extends AbstractCommandProvider {
     public void setup() {
         this.plugin.dialogRegistry().register(SunlightCleanupDialog.KEY, SunlightCleanupDialog::new);
 
-        this.registerRoot("sunlight", command -> {
-            this.root = command;
-            command
-                    .withAliases("sl")
-                    .withFullDescription(Lang.COMMAND_ROOT_DESC.text())
-                    .withPermission("sunlight.admin")
-                    .executes((sender, arguments) -> {
-                        this.sendHelp(sender);
-                        return 1;
-                    });
-        });
+        this.root = new CommandAPICommand("sunlight")
+                .withAliases("sl")
+                .withFullDescription(Lang.COMMAND_ROOT_DESC.text())
+                .withPermission("sunlight.admin")
+                .withSubcommands(
+                        new CommandAPICommand("help")
+                                .withFullDescription(CoreLang.COMMAND_HELP_DESC.text())
+                                .executes((sender, arguments) -> {
+                                    this.sendHelp(sender);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("reload")
+                                .withFullDescription(CoreLang.COMMAND_RELOAD_DESC.text())
+                                .executes((sender, arguments) -> {
+                                    this.plugin.doReload(sender);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("reloadmodule")
+                                .withFullDescription(Lang.COMMAND_RELOAD_MODULE_DESC.text())
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME, info -> this.moduleIds()))
+                                .executes((sender, arguments) -> {
+                                    final String moduleId = argument(arguments);
+                                    if (moduleId == null) {
+                                        sender.sendMessage("Usage: /sunlight reloadmodule <id>");
+                                        return 0;
+                                    }
 
-        this.register("help", command -> command
-                .withFullDescription(CoreLang.COMMAND_HELP_DESC.text())
+                                    final boolean reloaded = this.plugin.moduleManager().reloadSingle(Utils.lowercase(moduleId));
+                                    sender.sendMessage("Reload module '%s': %s".formatted(moduleId, reloaded ? "OK" : "NOT FOUND"));
+                                    return reloaded ? 1 : 0;
+                                }),
+                        new CommandAPICommand("dump")
+                                .withFullDescription(Lang.COMMAND_DUMP_DESC.text())
+                                .executes((sender, arguments) -> {
+                                    final StringBuilder builder = new StringBuilder();
+                                    builder.append("SunLight ").append(this.plugin.getDescription().getVersion());
+                                    builder.append(" | Server ").append(this.plugin.getServer().getVersion());
+                                    builder.append(" | Java ").append(System.getProperty("java.version"));
+                                    builder.append(" | Online ").append(this.plugin.getServer().getOnlinePlayers().size());
+                                    builder.append(" | NMS ").append(this.plugin.internals().map(nms -> nms.getClass().getSimpleName())
+                                            .orElse("none"));
+                                    builder.append(" | Modules ");
+                                    this.moduleIds().forEach(moduleId -> builder.append(moduleId).append(','));
+                                    sender.sendMessage(builder.toString());
+                                    this.plugin.info("[SunLight dump] " + builder);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("export")
+                                .withFullDescription(Lang.COMMAND_EXPORT_DESC.text())
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.NAME, info -> List.of()))
+                                .executes((sender, arguments) -> {
+                                    final String name = argument(arguments);
+                                    this.plugin.runTaskAsync(() -> this.exportData(sender, name));
+                                    return 1;
+                                }),
+                        new CommandAPICommand("import")
+                                .withFullDescription(Lang.COMMAND_IMPORT_DESC.text())
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.exportNames()))
+                                .executes((sender, arguments) -> {
+                                    String name = argument(arguments);
+                                    if (name == null) {
+                                        name = this.latestExportName();
+                                    }
+                                    if (name == null) {
+                                        sender.sendMessage("No exports found. Usage: /sunlight import <name>.");
+                                        return 0;
+                                    }
+                                    final String fileName = name;
+                                    this.plugin.runTaskAsync(() -> this.importData(sender, fileName));
+                                    return 1;
+                                }),
+                        new CommandAPICommand("cleanup")
+                                .withFullDescription(Lang.COMMAND_CLEANUP_DESC.text())
+                                .withPermission("sunlight.admin.cleanup")
+                                .withOptionalArguments(CommandArgumentConstants.greedy("flags",
+                                        info -> List.of("--dry-run", "--include-safe")))
+                                .executes((sender, arguments) -> {
+                                    return this.executeCleanup(sender, arguments);
+                                })
+                )
                 .executes((sender, arguments) -> {
                     this.sendHelp(sender);
                     return 1;
-                }))
-                .under("sunlight");
+                });
 
-        this.register("reload", command -> command
-                .withFullDescription(CoreLang.COMMAND_RELOAD_DESC.text())
-                .executes((sender, arguments) -> {
-                    this.plugin.doReload(sender);
-                    return 1;
-                }))
-                .under("sunlight");
-
-        this.register("reloadmodule", command -> command
-                .withFullDescription(Lang.COMMAND_RELOAD_MODULE_DESC.text())
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME, info -> this.moduleIds()))
-                .executes((sender, arguments) -> {
-                    final String moduleId = argument(arguments);
-                    if (moduleId == null) {
-                        sender.sendMessage("Usage: /sunlight reloadmodule <id>");
-                        return 0;
-                    }
-
-                    final boolean reloaded = this.plugin.moduleManager().reloadSingle(Utils.lowercase(moduleId));
-                    sender.sendMessage("Reload module '%s': %s".formatted(moduleId, reloaded ? "OK" : "NOT FOUND"));
-                    return reloaded ? 1 : 0;
-                }))
-                .under("sunlight");
-
-        this.register("dump", command -> command
-                .withFullDescription(Lang.COMMAND_DUMP_DESC.text())
-                .executes((sender, arguments) -> {
-                    final StringBuilder builder = new StringBuilder();
-                    builder.append("SunLight ").append(this.plugin.getDescription().getVersion());
-                    builder.append(" | Server ").append(this.plugin.getServer().getVersion());
-                    builder.append(" | Java ").append(System.getProperty("java.version"));
-                    builder.append(" | Online ").append(this.plugin.getServer().getOnlinePlayers().size());
-                    builder.append(" | NMS ").append(this.plugin.internals().map(nms -> nms.getClass().getSimpleName())
-                            .orElse("none"));
-                    builder.append(" | Modules ");
-                    this.moduleIds().forEach(moduleId -> builder.append(moduleId).append(','));
-                    sender.sendMessage(builder.toString());
-                    this.plugin.info("[SunLight dump] " + builder);
-                    return 1;
-                }))
-                .under("sunlight");
-
-        this.register("export", command -> command
-                .withFullDescription(Lang.COMMAND_EXPORT_DESC.text())
-                .withOptionalArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.NAME, info -> List.of()))
-                .executes((sender, arguments) -> {
-                    final String name = argument(arguments);
-                    this.plugin.runTaskAsync(() -> this.exportData(sender, name));
-                    return 1;
-                }))
-                .under("sunlight");
-
-        this.register("import", command -> command
-                .withFullDescription(Lang.COMMAND_IMPORT_DESC.text())
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.exportNames()))
-                .executes((sender, arguments) -> {
-                    String name = argument(arguments);
-                    if (name == null) {
-                        name = this.latestExportName();
-                    }
-                    if (name == null) {
-                        sender.sendMessage("No exports found. Usage: /sunlight import <name>.");
-                        return 0;
-                    }
-                    final String fileName = name;
-                    this.plugin.runTaskAsync(() -> this.importData(sender, fileName));
-                    return 1;
-                }))
-                .under("sunlight");
-
-        this.register("cleanup", command -> command
-                .withFullDescription(Lang.COMMAND_CLEANUP_DESC.text())
-                .withPermission("sunlight.admin.cleanup")
-                .withOptionalArguments(CommandArgumentConstants.greedy("flags",
-                        info -> List.of("--dry-run", "--include-safe")))
-                .executes((sender, arguments) -> {
-                    return this.executeCleanup(sender, arguments);
-                }))
-                .under("sunlight");
+        register(this.root);
     }
 
     /**

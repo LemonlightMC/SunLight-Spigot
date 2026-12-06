@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.extras.command;
 import org.bukkit.command.CommandSender;
 
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -30,7 +31,7 @@ public class BroadcastCommandProvider extends CommandProvider<ExtrasModule> {
 
     @Override
     public void setup() {
-        this.register("broadcast", command -> command
+        register(new CommandAPICommand("broadcast")
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)
                 .withArguments(new GreedyStringArgument(CommandArgumentConstants.TEXT))

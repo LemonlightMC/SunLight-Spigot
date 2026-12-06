@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
@@ -40,48 +41,41 @@ public class FriendsAdminCommandProvider extends CommandProvider<FriendsModule> 
 
     @Override
     public void setup() {
-        this.register(COMMAND_INFO, command -> command
-                .withFullDescription(FriendsLang.COMMAND_ADMIN_INFO_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
-                .withArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::info))
-                .aliases("list", "show")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_ADD, command -> command
-                .withFullDescription(FriendsLang.COMMAND_ADMIN_ADD_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.module.getKnownNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.TARGET,
-                                info -> this.module.getKnownNames()))
-                .executes(this::add))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_REMOVE, command -> command
-                .withFullDescription(FriendsLang.COMMAND_ADMIN_REMOVE_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.module.getKnownNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.TARGET,
-                                info -> this.module.getKnownNames()))
-                .executes(this::remove))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_UNBLOCK, command -> command
-                .withFullDescription(FriendsLang.COMMAND_ADMIN_UNBLOCK_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.module.getKnownNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.TARGET,
-                                info -> this.module.getKnownNames()))
-                .executes(this::unblock))
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
+        this.register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(FriendsLang.COMMAND_ADMIN_ROOT_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT))
-                .aliases("fadmin");
+                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
+                .withAliases("fadmin")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_INFO)
+                                .withFullDescription(FriendsLang.COMMAND_ADMIN_INFO_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
+                                .withArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::info)
+                                .withAliases("list", "show"),
+                        new CommandAPICommand(COMMAND_ADD)
+                                .withFullDescription(FriendsLang.COMMAND_ADMIN_ADD_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.module.getKnownNames()),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.TARGET,
+                                                info -> this.module.getKnownNames()))
+                                .executes(this::add),
+                        new CommandAPICommand(COMMAND_REMOVE)
+                                .withFullDescription(FriendsLang.COMMAND_ADMIN_REMOVE_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.module.getKnownNames()),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.TARGET,
+                                                info -> this.module.getKnownNames()))
+                                .executes(this::remove),
+                        new CommandAPICommand(COMMAND_UNBLOCK)
+                                .withFullDescription(FriendsLang.COMMAND_ADMIN_UNBLOCK_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.module.getKnownNames()),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.TARGET,
+                                                info -> this.module.getKnownNames()))
+                                .executes(this::unblock)));
     }
 
     private int info(final CommandSender sender, final CommandArguments arguments) {

@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.user.UserInfo;
@@ -32,31 +33,29 @@ public class HomeAdminCommandProvider extends CommandProvider<HomesModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_DELETE, command -> command
-                .withFullDescription(HomesLang.COMMAND_ADMIN_DELETE_HOME_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_DELETE_OTHERS)
-                .withArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                                info -> this.allHomeIdSuggestions()))
-                .executes(this::deleteHome))
-            .under("homesadmin");
-
-        this.register(COMMAND_CREATE, command -> command
-                .withFullDescription(HomesLang.COMMAND_ADMIN_CREATE_HOME_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_SET_OTHERS)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.allHomeIdSuggestions()))
-                .executes(this::createHome))
-            .under("homesadmin");
-
-        this.registerRoot("homesadmin", command -> command
+        this.register(new CommandAPICommand("homesadmin")
                 .withFullDescription(HomesLang.COMMAND_ADMIN_ROOT_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_ADMIN_ROOT)).aliases("homes-admin");
+                .withPermission(HomesPerms.COMMAND_HOMES_ADMIN_ROOT)
+                .withAliases("homes-admin")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_DELETE)
+                                .withFullDescription(HomesLang.COMMAND_ADMIN_DELETE_HOME_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_DELETE_OTHERS)
+                                .withArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                info -> CommandArgumentConstants.onlinePlayerNames()),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                                info -> this.allHomeIdSuggestions()))
+                                .executes(this::deleteHome),
+                        new CommandAPICommand(COMMAND_CREATE)
+                                .withFullDescription(HomesLang.COMMAND_ADMIN_CREATE_HOME_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_SET_OTHERS)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.allHomeIdSuggestions()))
+                                .executes(this::createHome)));
     }
 
     private List<String> allHomeIdSuggestions() {

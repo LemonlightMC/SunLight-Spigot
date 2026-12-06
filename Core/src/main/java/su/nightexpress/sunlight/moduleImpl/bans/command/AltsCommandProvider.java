@@ -4,6 +4,7 @@ import java.util.concurrent.CompletableFuture;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
@@ -21,7 +22,7 @@ public class AltsCommandProvider extends CommandProvider<BansModule> {
 
     @Override
     public void setup() {
-        this.register("alts", command -> command
+        register(new CommandAPICommand("alts")
                 .withFullDescription(BansLang.COMMAND_ALTS_DESC.text())
                 .withPermission(BansPerms.COMMAND_ALTS)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,

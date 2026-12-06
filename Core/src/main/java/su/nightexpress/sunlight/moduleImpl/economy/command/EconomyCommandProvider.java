@@ -1,7 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.command;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
-import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -32,21 +32,18 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
     @Override
     public void setup() {
-        this.registerRoot("economy", cmd -> cmd
-                .withFullDescription(EconomyLang.COMMAND_ECO_DESC.text())
-                .withPermission(EconomyPerms.COMMAND))
-                .aliases("eco");
+        // The "economy" root (alias "eco") and its admin subcommands are registered by AdminCommandProvider.
 
-        this.register("balance", cmd -> cmd
+        register(new CommandAPICommand("balance")
                 .withFullDescription(EconomyLang.COMMAND_BALANCE_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_BALANCE)
+                .withAliases("bal", "money")
                 .withOptionalArguments(
                         CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)),
                         CommandArgumentConstants.targetArgument(info -> CommandArgumentConstants.onlinePlayerNames()))
-                .executes(this::balance))
-                .aliases("bal", "money");
+                .executes(this::balance));
 
-        this.register("wallet", cmd -> cmd
+        register(new CommandAPICommand("wallet")
                 .withFullDescription(EconomyLang.COMMAND_WALLET_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_WALLET)
                 .withRequirement(s -> s instanceof Player)
@@ -55,7 +52,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        this.register("pay", cmd -> cmd
+        register(new CommandAPICommand("pay")
                 .withFullDescription(EconomyLang.COMMAND_PAY_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_PAY)
                 .withRequirement(s -> s instanceof Player)
@@ -66,7 +63,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
                 .executes(this::pay));
 
-        this.register("paytoggle", cmd -> cmd
+        register(new CommandAPICommand("paytoggle")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
                 .withRequirement(s -> s instanceof Player)
                 .executes((sender, args) -> {
@@ -78,7 +75,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        this.register("baltoptoggle", cmd -> cmd
+        register(new CommandAPICommand("baltoptoggle")
                 .withPermission(EconomyPerms.COMMAND_BALTOP_TOGGLE)
                 .withRequirement(s -> s instanceof Player)
                 .executes((sender, args) -> {
@@ -92,7 +89,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        this.register("trust", cmd -> cmd
+        register(new CommandAPICommand("trust")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
                 .withRequirement(s -> s instanceof Player)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
@@ -116,7 +113,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        this.register("trustedmode", cmd -> cmd
+        register(new CommandAPICommand("trustedmode")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
                 .withRequirement(s -> s instanceof Player)
                 .executes((sender, args) -> {
@@ -128,14 +125,14 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        this.register("baltop", cmd -> cmd
+        register(new CommandAPICommand("baltop")
                 .withFullDescription(EconomyLang.COMMAND_BALTOP_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_BALTOP)
+                .withAliases("balancetop")
                 .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::baltop))
-                .aliases("balancetop");
+                .executes(this::baltop));
 
-        this.register("exchange", cmd -> cmd
+        register(new CommandAPICommand("exchange")
                 .withFullDescription(EconomyLang.COMMAND_EXCHANGE_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_EXCHANGE)
                 .withRequirement(s -> s instanceof Player)
@@ -145,7 +142,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                         new DoubleArgument(ARG_AMOUNT, 0.01D))
                 .executes(this::exchange));
 
-        this.register("confirm", cmd -> cmd
+        register(new CommandAPICommand("confirm")
                 .withRequirement(s -> s instanceof Player)
                 .executes((sender, args) -> {
                     final boolean ok = service.getConfirmations().confirm(((Player) sender).getUniqueId());
@@ -154,14 +151,14 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return ok ? 1 : 0;
                 }));
 
-        this.register("history", cmd -> cmd
+        register(new CommandAPICommand("history")
                 .withFullDescription(EconomyLang.COMMAND_HISTORY_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_HISTORY)
+                .withAliases("transactions")
                 .withOptionalArguments(new dev.jorel.commandapi.arguments.GreedyStringArgument(ARG_FILTERS))
-                .executes(this::history))
-                .aliases("transactions");
+                .executes(this::history));
 
-        this.register("payrequest", cmd -> cmd
+        register(new CommandAPICommand("payrequest")
                 .withPermission(EconomyPerms.COMMAND_PAYREQUEST)
                 .withRequirement(s -> s instanceof Player)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
@@ -169,15 +166,15 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
                 .executes(this::payRequest));
 
-        this.register("fees", cmd -> cmd
+        register(new CommandAPICommand("fees")
                 .withPermission(EconomyPerms.COMMAND_FEES)
                 .executes(this::fees));
 
-        this.register("limits", cmd -> cmd
+        register(new CommandAPICommand("limits")
                 .withPermission(EconomyPerms.COMMAND_LIMITS)
                 .executes(this::limitsInfo));
 
-        this.register("itemwithdraw", cmd -> cmd
+        register(new CommandAPICommand("itemwithdraw")
                 .withPermission(EconomyPerms.COMMAND_ECO_ITEM_WITHDRAW)
                 .withRequirement(s -> s instanceof Player)
                 .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))

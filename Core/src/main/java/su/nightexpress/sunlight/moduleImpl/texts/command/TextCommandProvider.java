@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.texts.command;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
@@ -20,7 +21,7 @@ public class TextCommandProvider extends CommandProvider<TextsModule> {
 
     @Override
     public void setup() {
-        this.register("customtext", command -> command
+        register(new CommandAPICommand("customtext")
                 .withFullDescription(TextsLang.COMMAND_TEXT_DESC.text())
                 .withPermission(TextsPerms.COMMAND_TEXT)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,

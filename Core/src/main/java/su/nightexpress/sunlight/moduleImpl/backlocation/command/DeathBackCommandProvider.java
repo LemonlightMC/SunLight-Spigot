@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.backlocation.command;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.SLPlaceholders;
@@ -21,7 +22,7 @@ public class DeathBackCommandProvider extends CommandProvider<BackLocationModule
 
     @Override
     public void setup() {
-        this.register("deathback", command -> command
+        register(new CommandAPICommand("deathback")
                 .withFullDescription(BackLocationLang.COMMAND_DEATH_BACK_DESC.text())
                 .withPermission(BackLocationPerms.COMMAND_DEATHBACK)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())

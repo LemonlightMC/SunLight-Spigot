@@ -86,120 +86,109 @@ public class VotingStaffCommandProvider extends CommandProvider<VotingModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_CREATE, builder -> builder
+        // The "voting" root is assembled by VotingCastCommandProvider.
+    }
+
+    public List<CommandAPICommand> buildSubcommands() {
+        CommandAPICommand create = new CommandAPICommand(COMMAND_CREATE)
                 .withFullDescription(VotingLang.COMMAND_CREATE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_CREATE)
                 // Suggests nothing that already exists: every listed name would be rejected as a
                 // duplicate key, so examples are more useful than the open polls here.
                 .withArguments(
-                        CommandArgumentConstants.string(ARGUMENT_NAME, info -> List.of()),
-                        CommandArgumentConstants.string(ARGUMENT_DURATION, info -> List.of("1h", "30m", "7d")))
+                        CommandArgumentConstants.string(ARGUMENT_NAME, ctx -> List.of()),
+                        CommandArgumentConstants.string(ARGUMENT_DURATION, ctx -> List.of("1h", "30m", "7d")))
                 .withOptionalArguments(
-                        CommandArgumentConstants.string(ARGUMENT_DELAY, info -> List.of("0", "10m", "1h")),
-                        CommandArgumentConstants.greedy(ARGUMENT_TEXT, info -> List.of()))
-                .executes(this::create))
-                .under(COMMAND_ROOT);
+                        CommandArgumentConstants.string(ARGUMENT_DELAY, ctx -> List.of("0", "10m", "1h")),
+                        CommandArgumentConstants.greedy(ARGUMENT_TEXT, ctx -> List.of()))
+                .executes(this::create);
 
-        this.register(COMMAND_OPTION, builder -> builder
+        CommandAPICommand option = new CommandAPICommand(COMMAND_OPTION)
                 .withFullDescription(VotingLang.COMMAND_OPTION_ADD_DESC.text())
                 .withPermission(VotingPerms.COMMAND_OPTION_ADD)
                 .executes((sender, arguments) -> {
                     this.module.sendPrefixed(CoreLang.COMMAND_SYNTAX_GENERIC_ERROR, sender);
                     return 0;
                 })
-                .withSubcommand(this.optionAdd())
-                .withSubcommand(this.optionRemove())
-                .withSubcommand(this.optionList())
-                .withSubcommand(this.optionGate()))
-                .under(COMMAND_ROOT);
+                .withSubcommands(this.optionAdd(), this.optionRemove(), this.optionList(), this.optionGate());
 
-        this.register(COMMAND_RULES, builder -> builder
+        CommandAPICommand rules = new CommandAPICommand(COMMAND_RULES)
                 .withFullDescription(VotingLang.COMMAND_RULES_DESC.text())
                 .withPermission(VotingPerms.COMMAND_RULES)
                 .withArguments(this.voteArgument(), this.settingArgument(), this.valueArgument())
-                .executes(this::rules))
-                .under(COMMAND_ROOT);
+                .executes(this::rules);
 
-        this.register(COMMAND_INFO, builder -> builder
+        CommandAPICommand info = new CommandAPICommand(COMMAND_INFO)
                 .withFullDescription(VotingLang.COMMAND_INFO_DESC.text())
                 .withPermission(VotingPerms.COMMAND_INFO)
                 .withArguments(this.voteArgument())
-                .executes(this::info))
-                .under(COMMAND_ROOT);
+                .executes(this::info);
 
-        this.register(COMMAND_CLOSE, builder -> builder
+        CommandAPICommand close = new CommandAPICommand(COMMAND_CLOSE)
                 .withFullDescription(VotingLang.COMMAND_CLOSE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_CLOSE)
                 .withArguments(this.voteArgument())
-                .executes(this::close))
-                .under(COMMAND_ROOT);
+                .executes(this::close);
 
-        this.register(COMMAND_CANCEL, builder -> builder
+        CommandAPICommand cancel = new CommandAPICommand(COMMAND_CANCEL)
                 .withFullDescription(VotingLang.COMMAND_CANCEL_DESC.text())
                 .withPermission(VotingPerms.COMMAND_CANCEL)
                 .withArguments(this.voteArgument())
-                .executes(this::cancel))
-                .under(COMMAND_ROOT);
+                .executes(this::cancel);
 
-        this.register(COMMAND_DELETE, builder -> builder
+        CommandAPICommand delete = new CommandAPICommand(COMMAND_DELETE)
                 .withFullDescription(VotingLang.COMMAND_DELETE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_DELETE)
                 .withArguments(this.voteArgument())
-                .executes(this::delete))
-                .under(COMMAND_ROOT);
+                .executes(this::delete);
 
-        this.register(COMMAND_EXTEND, builder -> builder
+        CommandAPICommand extend = new CommandAPICommand(COMMAND_EXTEND)
                 .withFullDescription(VotingLang.COMMAND_EXTEND_DESC.text())
                 .withPermission(VotingPerms.COMMAND_EXTEND)
                 .withArguments(this.voteArgument(),
-                        CommandArgumentConstants.string(ARGUMENT_DURATION, info -> List.of("1h", "10m", "1d")))
-                .executes(this::extend))
-                .under(COMMAND_ROOT);
+                        CommandArgumentConstants.string(ARGUMENT_DURATION, ctx -> List.of("1h", "10m", "1d")))
+                .executes(this::extend);
 
-        this.register(COMMAND_ALL, builder -> builder
+        CommandAPICommand all = new CommandAPICommand(COMMAND_ALL)
                 .withFullDescription(VotingLang.COMMAND_ALL_DESC.text())
                 .withPermission(VotingPerms.COMMAND_ALL)
-                .executes(this::all))
-                .under(COMMAND_ROOT);
+                .executes(this::all);
 
-        this.register(COMMAND_BROADCAST, builder -> builder
+        CommandAPICommand broadcast = new CommandAPICommand(COMMAND_BROADCAST)
                 .withFullDescription(VotingLang.COMMAND_BROADCAST_DESC.text())
                 .withPermission(VotingPerms.COMMAND_BROADCAST)
                 .withArguments(this.voteArgument())
-                .executes(this::broadcast))
-                .under(COMMAND_ROOT);
+                .executes(this::broadcast);
 
-        this.register(COMMAND_CLONE, builder -> builder
+        CommandAPICommand clone = new CommandAPICommand(COMMAND_CLONE)
                 .withFullDescription(VotingLang.COMMAND_CLONE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_CLONE)
                 .withArguments(this.voteArgument(),
-                        CommandArgumentConstants.string(ARGUMENT_NAME, info -> List.of()))
-                .executes(this::clonePoll))
-                .under(COMMAND_ROOT);
+                        CommandArgumentConstants.string(ARGUMENT_NAME, ctx -> List.of()))
+                .executes(this::clonePoll);
 
-        this.register(COMMAND_RENAME, builder -> builder
+        CommandAPICommand rename = new CommandAPICommand(COMMAND_RENAME)
                 .withFullDescription(VotingLang.COMMAND_RENAME_DESC.text())
                 .withPermission(VotingPerms.COMMAND_RENAME)
                 .withArguments(this.voteArgument(),
-                        CommandArgumentConstants.greedy(ARGUMENT_DISPLAY, info -> List.of()))
-                .executes(this::renamePoll))
-                .under(COMMAND_ROOT);
+                        CommandArgumentConstants.greedy(ARGUMENT_DISPLAY, ctx -> List.of()))
+                .executes(this::renamePoll);
 
-        this.register(COMMAND_DESCRIBE, builder -> builder
+        CommandAPICommand describe = new CommandAPICommand(COMMAND_DESCRIBE)
                 .withFullDescription(VotingLang.COMMAND_DESCRIBE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_DESCRIBE)
                 .withArguments(this.voteArgument())
                 .withOptionalArguments(
-                        CommandArgumentConstants.greedy(ARGUMENT_TEXT, info -> List.of()))
-                .executes(this::describePoll))
-                .under(COMMAND_ROOT);
+                        CommandArgumentConstants.greedy(ARGUMENT_TEXT, ctx -> List.of()))
+                .executes(this::describePoll);
 
-        this.register(COMMAND_START, builder -> builder
+        CommandAPICommand start = new CommandAPICommand(COMMAND_START)
                 .withFullDescription(VotingLang.COMMAND_START_DESC.text())
                 .withPermission(VotingPerms.COMMAND_START)
                 .withArguments(this.voteArgument())
-                .executes(this::startPoll))
-                .under(COMMAND_ROOT);
+                .executes(this::startPoll);
+
+        return List.of(create, option, rules, info, close, cancel, delete, extend, all, broadcast, clone, rename, describe, start);
     }
 
     // -- Option sub-commands ----------------------------------------------------------------------
@@ -216,9 +205,9 @@ public class VotingStaffCommandProvider extends CommandProvider<VotingModule> {
                 .withFullDescription(VotingLang.COMMAND_OPTION_ADD_DESC.text())
                 .withPermission(VotingPerms.COMMAND_OPTION_ADD)
                 .withArguments(this.voteArgument(),
-                        CommandArgumentConstants.string(ARGUMENT_OPTION, info -> List.of()),
-                        CommandArgumentConstants.string(ARGUMENT_DISPLAY, info -> List.of()),
-                        CommandArgumentConstants.string(ARGUMENT_ICON, info -> List.of()))
+                        CommandArgumentConstants.string(ARGUMENT_OPTION, ctx -> List.of()),
+                        CommandArgumentConstants.string(ARGUMENT_DISPLAY, ctx -> List.of()),
+                        CommandArgumentConstants.string(ARGUMENT_ICON, ctx -> List.of()))
                 .executes((sender, arguments) -> {
                             return this.optionAdd(sender, arguments);
                         });
@@ -229,7 +218,7 @@ public class VotingStaffCommandProvider extends CommandProvider<VotingModule> {
                 .withFullDescription(VotingLang.COMMAND_OPTION_REMOVE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_OPTION_REMOVE)
                 .withArguments(this.voteArgument(),
-                        CommandArgumentConstants.greedy(ARGUMENT_OPTION, info -> List.of()))
+                        CommandArgumentConstants.greedy(ARGUMENT_OPTION, ctx -> List.of()))
                 .executes((sender, arguments) -> {
                             return this.optionRemove(sender, arguments);
                         });
@@ -250,10 +239,10 @@ public class VotingStaffCommandProvider extends CommandProvider<VotingModule> {
                 .withFullDescription(VotingLang.COMMAND_OPTION_GATE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_OPTION_GATE)
                 .withArguments(this.voteArgument(),
-                        CommandArgumentConstants.string(ARGUMENT_OPTION, info -> List.of()),
+                        CommandArgumentConstants.string(ARGUMENT_OPTION, ctx -> List.of()),
                         new StringArgument(ARGUMENT_GATE)
                                 .replaceSuggestions(ArgumentSuggestions
-                                        .strings(info -> Utils.getEnumNamesArray(GateType.class))))
+                                        .strings(ctx -> Utils.getEnumNamesArray(GateType.class))))
                 .executes((sender, arguments) -> {
                             return this.optionGate(sender, arguments);
                         });
@@ -263,17 +252,17 @@ public class VotingStaffCommandProvider extends CommandProvider<VotingModule> {
 
     private Argument<String> voteArgument() {
         return CommandArgumentConstants.string(ARGUMENT_POLL,
-                info -> this.module.getRepository().getVotes().stream().map(Vote::getKey).toList());
+                ctx -> this.module.getRepository().getVotes().stream().map(Vote::getKey).toList());
     }
 
     private Argument<String> settingArgument() {
         return new StringArgument(ARGUMENT_SETTING)
-                .replaceSuggestions(ArgumentSuggestions.strings(info -> SETTINGS.toArray(new String[0])));
+                .replaceSuggestions(ArgumentSuggestions.strings(ctx -> SETTINGS.toArray(new String[0])));
     }
 
     private Argument<String> valueArgument() {
         // Greedy so multi-word values survive: "worlds a, b" would otherwise arrive as just "a,".
-        return CommandArgumentConstants.greedy(ARGUMENT_VALUE, info -> List.of());
+        return CommandArgumentConstants.greedy(ARGUMENT_VALUE, ctx -> List.of());
     }
 
     private static final List<String> SETTINGS = List.of(

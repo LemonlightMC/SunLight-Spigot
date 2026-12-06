@@ -54,93 +54,82 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
 
     @Override
     public void setup() {
-        this.register("color", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_COLOR_DESC.text())
-                .withPermission(PERM_COLOR)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.module.settings().getEffectsKeys()))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::setGlow))
-                .under("glow");
-
-        this.register("clear", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_CLEAR_DESC.text())
-                .withPermission(PERM_CLEAR)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::clearGlow))
-                .aliases("unglow")
-                .under("glow");
-
-        this.register("list", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_LIST_DESC.text())
-                .withPermission(PERM_LIST)
-                .executes(this::listGlows))
-                .aliases("glowlist")
-                .under("glow");
-
-        this.register("on", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_ON_DESC.text())
-                .withPermission(PERM_ON)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::glowOn))
-                .aliases("glow-on")
-                .under("glow");
-
-        this.register("off", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_OFF_DESC.text())
-                .withPermission(PERM_OFF)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::glowOff))
-                .aliases("glow-off")
-                .under("glow");
-
-        this.register("phase", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_PHASE_DESC.text())
-                .withPermission(PERM_PHASE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withSubcommand(new CommandAPICommand("create")
-                        .executes(this::phaseCreate))
-                .withSubcommand(new CommandAPICommand("add").withArguments(new GreedyStringArgument("tokens"))
-                        .executes(this::phaseAdd))
-                .withSubcommand(new CommandAPICommand("remove").withArguments(new IntegerArgument("index"))
-                        .executes(this::phaseRemove))
-                .withSubcommand(new CommandAPICommand("duration")
-                        .executes(this::phaseDuration))
-                .withSubcommand(new CommandAPICommand("clear")
-                        .executes(this::phaseClear))
-                .withSubcommand(new CommandAPICommand("list").executes(this::phaseList))
-                .executes((executor, arguments) -> {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PHASE_USAGE, executor);
-                    return 1;
-                }))
-                .under("glow");
-
-        this.register("preset", command -> command
-                .withFullDescription(GlowLang.COMMAND_GLOW_PRESET_DESC.text())
-                .withPermission(PERM_PRESET)
-                .withRequirement(sender -> sender instanceof Player)
-                .withSubcommand(new CommandAPICommand("load")
-                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
-                                info -> this.presetSuggestions((Player) info.sender())))
-                        .executes(this::presetLoad))
-                .withSubcommand(new CommandAPICommand("save")
-                        .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
-                                info -> this.presetSuggestions((Player) info.sender())))
-                        .executes(this::presetSave))
-                .withSubcommand(new CommandAPICommand("delete")
-                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
-                                info -> this.presetSuggestions((Player) info.sender())))
-                        .executes(this::presetDelete))
-                .withSubcommand(new CommandAPICommand("list").executes(this::presetList))
-                .executes((executor, arguments) -> {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_USAGE, executor);
-                    return 1;
-                }))
-                .under("glow");
-
-        this.registerRoot("glow", command -> command
+        register(new CommandAPICommand("glow")
                 .withFullDescription(GlowLang.COMMAND_GLOW_ROOT_DESC.text())
                 .withPermission(PERM_ROOT)
+                .withSubcommands(
+                        new CommandAPICommand("color")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_COLOR_DESC.text())
+                                .withPermission(PERM_COLOR)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.module.settings().getEffectsKeys()))
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::setGlow),
+                        new CommandAPICommand("clear")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_CLEAR_DESC.text())
+                                .withPermission(PERM_CLEAR)
+                                .withAliases("unglow")
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::clearGlow),
+                        new CommandAPICommand("list")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_LIST_DESC.text())
+                                .withPermission(PERM_LIST)
+                                .withAliases("glowlist")
+                                .executes(this::listGlows),
+                        new CommandAPICommand("on")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_ON_DESC.text())
+                                .withPermission(PERM_ON)
+                                .withAliases("glow-on")
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::glowOn),
+                        new CommandAPICommand("off")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_OFF_DESC.text())
+                                .withPermission(PERM_OFF)
+                                .withAliases("glow-off")
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::glowOff),
+                        new CommandAPICommand("phase")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_PHASE_DESC.text())
+                                .withPermission(PERM_PHASE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withSubcommand(new CommandAPICommand("create")
+                                        .executes(this::phaseCreate))
+                                .withSubcommand(new CommandAPICommand("add")
+                                        .withArguments(new GreedyStringArgument("tokens"))
+                                        .executes(this::phaseAdd))
+                                .withSubcommand(new CommandAPICommand("remove")
+                                        .withArguments(new IntegerArgument("index"))
+                                        .executes(this::phaseRemove))
+                                .withSubcommand(new CommandAPICommand("duration")
+                                        .executes(this::phaseDuration))
+                                .withSubcommand(new CommandAPICommand("clear")
+                                        .executes(this::phaseClear))
+                                .withSubcommand(new CommandAPICommand("list").executes(this::phaseList))
+                                .executes((executor, arguments) -> {
+                                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PHASE_USAGE, executor);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("preset")
+                                .withFullDescription(GlowLang.COMMAND_GLOW_PRESET_DESC.text())
+                                .withPermission(PERM_PRESET)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withSubcommand(new CommandAPICommand("load")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
+                                                info -> this.presetSuggestions((Player) info.sender())))
+                                        .executes(this::presetLoad))
+                                .withSubcommand(new CommandAPICommand("save")
+                                        .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
+                                                info -> this.presetSuggestions((Player) info.sender())))
+                                        .executes(this::presetSave))
+                                .withSubcommand(new CommandAPICommand("delete")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
+                                                info -> this.presetSuggestions((Player) info.sender())))
+                                        .executes(this::presetDelete))
+                                .withSubcommand(new CommandAPICommand("list").executes(this::presetList))
+                                .executes((executor, arguments) -> {
+                                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_USAGE, executor);
+                                    return 1;
+                                }))
                 .executes((sender, arguments) -> {
                     if (!(sender instanceof final Player player)) {
                         this.module.sendPrefixed(

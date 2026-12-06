@@ -35,20 +35,14 @@ public class PunishmentCommandsProvider extends CommandProvider<BansModule> {
 
         @Override
         public void setup() {
-                this.register("ban",
-                                builder -> this.buildPunishment(builder, PunishmentType.BAN, true));
-                this.register("mute",
-                                builder -> this.buildPunishment(builder, PunishmentType.MUTE, true));
-                this.register("warn",
-                                builder -> this.buildPunishment(builder, PunishmentType.WARN, true));
-                this.register("tempban",
-                                builder -> this.buildPunishment(builder, PunishmentType.BAN, false));
-                this.register("tempmute",
-                                builder -> this.buildPunishment(builder, PunishmentType.MUTE, false));
-                this.register("tempwarn",
-                                builder -> this.buildPunishment(builder, PunishmentType.WARN, false));
+                register(this.buildPunishment("ban", PunishmentType.BAN, true));
+                register(this.buildPunishment("mute", PunishmentType.MUTE, true));
+                register(this.buildPunishment("warn", PunishmentType.WARN, true));
+                register(this.buildPunishment("tempban", PunishmentType.BAN, false));
+                register(this.buildPunishment("tempmute", PunishmentType.MUTE, false));
+                register(this.buildPunishment("tempwarn", PunishmentType.WARN, false));
 
-                this.register("banip", command -> command
+                register(new CommandAPICommand("banip")
                                 .withFullDescription(BansLang.COMMAND_BAN_IP_DESC.text())
                                 .withPermission(BansPerms.COMMAND_BAN_IP)
                                 .withArguments(CommandArgumentConstants.string(
@@ -59,7 +53,7 @@ public class PunishmentCommandsProvider extends CommandProvider<BansModule> {
                                                                                 info -> this.module.getReasonIds())))
                                 .executes(this::banInet));
 
-                this.register("kick", command -> command
+                register(new CommandAPICommand("kick")
                                 .withFullDescription(BansLang.COMMAND_KICK_DESC.text())
                                 .withPermission(BansPerms.COMMAND_KICK)
                                 .withArguments(CommandArgumentConstants.string(
@@ -72,20 +66,20 @@ public class PunishmentCommandsProvider extends CommandProvider<BansModule> {
                                 .executes(this::kick));
         }
 
-        private void buildPunishment(CommandAPICommand builder, PunishmentType type, boolean isPermanent) {
-                String description = switch (type) {
+        private CommandAPICommand buildPunishment(final String name, final PunishmentType type, final boolean isPermanent) {
+                final String description = switch (type) {
                         case BAN -> BansLang.COMMAND_BAN_DESC.text();
                         case MUTE -> BansLang.COMMAND_MUTE_DESC.text();
                         case WARN -> BansLang.COMMAND_WARN_DESC.text();
                 };
 
-                String permission = switch (type) {
+                final String permission = switch (type) {
                         case BAN -> BansPerms.COMMAND_BAN;
                         case MUTE -> BansPerms.COMMAND_MUTE;
                         case WARN -> BansPerms.COMMAND_WARN;
                 };
 
-                builder
+                final CommandAPICommand builder = new CommandAPICommand(name)
                                 .withFullDescription(description)
                                 .withPermission(permission)
                                 .executes((sender, arguments) -> {
@@ -117,6 +111,8 @@ public class PunishmentCommandsProvider extends CommandProvider<BansModule> {
                                                                                         info -> this.module
                                                                                                         .getReasonIds())));
                 }
+
+                return builder;
         }
 
         private int punishPlayer(CommandSender sender, CommandArguments arguments, PunishmentType type,

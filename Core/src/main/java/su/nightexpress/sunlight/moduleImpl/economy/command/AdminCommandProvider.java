@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.command;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.Bukkit;
@@ -34,158 +35,166 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
 
     @Override
     public void setup() {
-        this.register("give", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_GIVE)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new DoubleArgument(ARG_AMOUNT, 0.01D))
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::giveCmd)).under("economy");
+        register(new CommandAPICommand("economy")
+                .withFullDescription(EconomyLang.COMMAND_ECO_DESC.text())
+                .withPermission(EconomyPerms.COMMAND)
+                .withAliases("eco")
+                .withSubcommands(buildAdminSubcommands().toArray(new CommandAPICommand[0])));
+    }
 
-        this.register("take", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_TAKE)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new DoubleArgument(ARG_AMOUNT, 0.01D))
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::takeCmd)).under("economy");
-
-        this.register("set", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_SET)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new DoubleArgument(ARG_AMOUNT, 0D))
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::setCmd)).under("economy");
-
-        this.register("reset", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_RESET)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+    public List<CommandAPICommand> buildAdminSubcommands() {
+        return List.of(
+                new CommandAPICommand("give")
+                        .withPermission(EconomyPerms.COMMAND_ECO_GIVE)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                new DoubleArgument(ARG_AMOUNT, 0.01D))
+                        .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                        .executes(this::giveCmd),
+                new CommandAPICommand("take")
+                        .withPermission(EconomyPerms.COMMAND_ECO_TAKE)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                new DoubleArgument(ARG_AMOUNT, 0.01D))
+                        .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                        .executes(this::takeCmd),
+                new CommandAPICommand("set")
+                        .withPermission(EconomyPerms.COMMAND_ECO_SET)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                new DoubleArgument(ARG_AMOUNT, 0D))
+                        .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                        .executes(this::setCmd),
+                new CommandAPICommand("reset")
+                        .withPermission(EconomyPerms.COMMAND_ECO_RESET)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                        .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                        .executes(this::resetCmd),
+                new CommandAPICommand("freeze")
+                        .withPermission(EconomyPerms.COMMAND_ECO_ACCOUNT)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
                                 info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::resetCmd)).under("economy");
-
-        this.register("freeze", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_ACCOUNT)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> toggleFreeze(s, a, true)))
-                .under("economy");
-
-        this.register("unfreeze", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_ACCOUNT)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> toggleFreeze(s, a, false)))
-                .under("economy");
-
-        this.register("reload", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_ADMIN)
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
-                    module.reloadEconomy();
-                    s.sendMessage("§aEconomy module reloaded.");
-                    return 1;
-                })).under("economy");
-
-        this.register("report", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_REPORT)
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
-                    final var report = service.moneySupplyReport();
-                    module.sendPrefixed(EconomyLang.REPORT_HEADER, s, b -> b
-                            .with("%accounts%", () -> String.valueOf(report.get("accounts")))
-                            .with("%banks%", () -> String.valueOf(report.get("banks"))));
-                    final Object cur = report.get("currencies");
-                    if (cur instanceof final Map<?, ?> m) {
-                        for (final var e : m.entrySet()) {
-                            s.sendMessage(" §e" + e.getKey() + ": §a" + e.getValue());
-                        }
-                    }
-                    return 1;
-                })).under("economy");
-
-        this.register("export", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_EXPORT)
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
-                    try {
-                        final String file = service.exportHistoryCsv(r -> true);
-                        module.sendPrefixed(EconomyLang.EXPORT_DONE, s, b -> b.with("%file%", () -> file));
-                        return 1;
-                    }
-                    catch (final Exception e) {
-                        s.sendMessage("§cExport failed: " + e.getMessage());
-                        return 0;
-                    }
-                })).under("economy");
-
-        this.register("integrity", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_INTEGRITY)
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
-                    for (final String line : service.integrityCheck()) {
-                        s.sendMessage("§7- §f" + line);
-                    }
-                    return 1;
-                })).under("economy");
-
-        this.register("item", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_ITEM)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new DoubleArgument(ARG_AMOUNT, 0.01D))
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::giveItem)).under("economy");
-
-        this.register("currency", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_CURRENCY)
-                .withSubcommands(
-                        new dev.jorel.commandapi.CommandAPICommand("create")
-                                .withArguments(CommandArgumentConstants.string(ARG_ID, i -> List.of("gold", "gems", "tokens")))
-                                .withOptionalArguments(CommandArgumentConstants.string("name", i -> List.of()), CommandArgumentConstants.string("symbol", i -> List.of("$","€","G")))
-                                .executes(this::currencyCreate),
-                        new dev.jorel.commandapi.CommandAPICommand("delete")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                                .executes(this::currencyDelete),
-                        new dev.jorel.commandapi.CommandAPICommand("edit")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)),
-                                        CommandArgumentConstants.string("field", info -> List.of("name","symbol","format","decimals","enabled","exchange","primary","start","min","max","rate","spread","pay_fee_percent","pay_fee_fixed","pay_tax_percent","exchange_fee_percent","deposit_fee_percent","withdraw_fee_percent")),
-                                        CommandArgumentConstants.string(ARG_VALUE, info -> List.of("true","false","0","1")))
-                                .executes(this::currencyEdit),
-                        new dev.jorel.commandapi.CommandAPICommand("info")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                                .executes(this::currencyInfo),
-                        new dev.jorel.commandapi.CommandAPICommand("enable")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a) -> setCurrencyEnabled(s,a,true)),
-                        new dev.jorel.commandapi.CommandAPICommand("disable")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a) -> setCurrencyEnabled(s,a,false)),
-                        new dev.jorel.commandapi.CommandAPICommand("rate")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)), new DoubleArgument(ARG_RATE, 0.000001D))
-                                .executes(this::currencyRate),
-                        new dev.jorel.commandapi.CommandAPICommand("primary")
-                                .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                                .executes(this::currencyPrimary)
-                )
-                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
-                    s.sendMessage("§6Currencies: §f" + String.join(", ", currencyIds(module)));
-                    return 1;
-                })).under("economy");
-
-        this.register("banks", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_BANK)
-                .withSubcommands(
-                        new dev.jorel.commandapi.CommandAPICommand("info")
-                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()))
-                                .withOptionalArguments(CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksInfo(s,a)),
-                        new dev.jorel.commandapi.CommandAPICommand("freeze")
-                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
-                                        CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksFreeze(s,a, true)),
-                        new dev.jorel.commandapi.CommandAPICommand("unfreeze")
-                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
-                                        CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksFreeze(s,a, false)),
-                        new dev.jorel.commandapi.CommandAPICommand("disband")
-                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
-                                        CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksDisband(s,a)),
-                        new dev.jorel.commandapi.CommandAPICommand("list")
-                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()))
-                                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksList(s,a))
-                )
-                .executes((s,a) -> { s.sendMessage("§cUsage: /eco banks <info|freeze|unfreeze|disband|list> ..."); return 0; })
-        ).under("economy");
-
-        this.register("baltopbanks", cmd -> cmd.withPermission(EconomyPerms.COMMAND_ECO_BALTOP_BANKS)
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
-                .executes(this::baltopBanks)).under("economy");
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> toggleFreeze(s, a, true)),
+                new CommandAPICommand("unfreeze")
+                        .withPermission(EconomyPerms.COMMAND_ECO_ACCOUNT)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                info -> CommandArgumentConstants.onlinePlayerNames()))
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> toggleFreeze(s, a, false)),
+                new CommandAPICommand("reload")
+                        .withPermission(EconomyPerms.COMMAND_ECO_ADMIN)
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
+                            module.reloadEconomy();
+                            s.sendMessage("§aEconomy module reloaded.");
+                            return 1;
+                        }),
+                new CommandAPICommand("report")
+                        .withPermission(EconomyPerms.COMMAND_ECO_REPORT)
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
+                            final var report = service.moneySupplyReport();
+                            module.sendPrefixed(EconomyLang.REPORT_HEADER, s, b -> b
+                                    .with("%accounts%", () -> String.valueOf(report.get("accounts")))
+                                    .with("%banks%", () -> String.valueOf(report.get("banks"))));
+                            final Object cur = report.get("currencies");
+                            if (cur instanceof final Map<?, ?> m) {
+                                for (final var e : m.entrySet()) {
+                                    s.sendMessage(" §e" + e.getKey() + ": §a" + e.getValue());
+                                }
+                            }
+                            return 1;
+                        }),
+                new CommandAPICommand("export")
+                        .withPermission(EconomyPerms.COMMAND_ECO_EXPORT)
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
+                            try {
+                                final String file = service.exportHistoryCsv(r -> true);
+                                module.sendPrefixed(EconomyLang.EXPORT_DONE, s, b -> b.with("%file%", () -> file));
+                                return 1;
+                            }
+                            catch (final Exception e) {
+                                s.sendMessage("§cExport failed: " + e.getMessage());
+                                return 0;
+                            }
+                        }),
+                new CommandAPICommand("integrity")
+                        .withPermission(EconomyPerms.COMMAND_ECO_INTEGRITY)
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
+                            for (final String line : service.integrityCheck()) {
+                                s.sendMessage("§7- §f" + line);
+                            }
+                            return 1;
+                        }),
+                new CommandAPICommand("item")
+                        .withPermission(EconomyPerms.COMMAND_ECO_ITEM)
+                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                new DoubleArgument(ARG_AMOUNT, 0.01D))
+                        .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                        .executes(this::giveItem),
+                new CommandAPICommand("currency")
+                        .withPermission(EconomyPerms.COMMAND_ECO_CURRENCY)
+                        .withSubcommands(
+                                new CommandAPICommand("create")
+                                        .withArguments(CommandArgumentConstants.string(ARG_ID, i -> List.of("gold", "gems", "tokens")))
+                                        .withOptionalArguments(CommandArgumentConstants.string("name", i -> List.of()), CommandArgumentConstants.string("symbol", i -> List.of("$","€","G")))
+                                        .executes(this::currencyCreate),
+                                new CommandAPICommand("delete")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                                        .executes(this::currencyDelete),
+                                new CommandAPICommand("edit")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)),
+                                                CommandArgumentConstants.string("field", info -> List.of("name","symbol","format","decimals","enabled","exchange","primary","start","min","max","rate","spread","pay_fee_percent","pay_fee_fixed","pay_tax_percent","exchange_fee_percent","deposit_fee_percent","withdraw_fee_percent")),
+                                                CommandArgumentConstants.string(ARG_VALUE, info -> List.of("true","false","0","1")))
+                                        .executes(this::currencyEdit),
+                                new CommandAPICommand("info")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                                        .executes(this::currencyInfo),
+                                new CommandAPICommand("enable")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a) -> setCurrencyEnabled(s,a,true)),
+                                new CommandAPICommand("disable")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a) -> setCurrencyEnabled(s,a,false)),
+                                new CommandAPICommand("rate")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)), new DoubleArgument(ARG_RATE, 0.000001D))
+                                        .executes(this::currencyRate),
+                                new CommandAPICommand("primary")
+                                        .withArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                                        .executes(this::currencyPrimary)
+                        )
+                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> {
+                            s.sendMessage("§6Currencies: §f" + String.join(", ", currencyIds(module)));
+                            return 1;
+                        }),
+                new CommandAPICommand("banks")
+                        .withPermission(EconomyPerms.COMMAND_ECO_BANK)
+                        .withSubcommands(
+                                new CommandAPICommand("info")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()))
+                                        .withOptionalArguments(CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksInfo(s,a)),
+                                new CommandAPICommand("freeze")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
+                                                CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksFreeze(s,a, true)),
+                                new CommandAPICommand("unfreeze")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
+                                                CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksFreeze(s,a, false)),
+                                new CommandAPICommand("disband")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
+                                                CommandArgumentConstants.string(ARG_BANK, info -> new java.util.ArrayList<>(module.dataManager().getBanks().keySet())))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksDisband(s,a)),
+                                new CommandAPICommand("list")
+                                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()))
+                                        .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s,a)-> banksList(s,a))
+                        )
+                        .executes((s,a) -> { s.sendMessage("§cUsage: /eco banks <info|freeze|unfreeze|disband|list> ..."); return 0; }),
+                new CommandAPICommand("baltopbanks")
+                        .withPermission(EconomyPerms.COMMAND_ECO_BALTOP_BANKS)
+                        .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
+                        .executes(this::baltopBanks)
+        );
     }
 
     private int giveCmd(final CommandSender sender, final CommandArguments args) {

@@ -14,6 +14,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.EnchantmentArgument;
 import dev.jorel.commandapi.arguments.IntegerArgument;
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -123,7 +124,7 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_ENCHANT, command -> command
+        register(new CommandAPICommand(COMMAND_ENCHANT)
                 .withFullDescription(DESCRIPTION_ENCHANT.text())
                 .withPermission(PERMISSION_ENCHANT)
                 .withArguments(CommandArgumentConstants.string(ARG_SLOT, info -> this.slotSuggestions()),
@@ -136,7 +137,7 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
                     return this.enchantSlot(sender, arguments);
                 }));
 
-        this.register(COMMAND_DISENCHANT, command -> command
+        register(new CommandAPICommand(COMMAND_DISENCHANT)
                 .withFullDescription(DESCRIPTION_DISENCHANT.text())
                 .withPermission(PERMISSION_DISENCHANT)
                 .withArguments(CommandArgumentConstants.string(ARG_SLOT, info -> this.slotSuggestions()))

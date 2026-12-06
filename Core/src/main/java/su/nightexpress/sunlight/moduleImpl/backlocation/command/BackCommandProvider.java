@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.backlocation.command;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.SLPlaceholders;
@@ -21,7 +22,7 @@ public class BackCommandProvider extends CommandProvider<BackLocationModule> {
 
     @Override
     public void setup() {
-        this.register("back", command -> command
+        register(new CommandAPICommand("back")
                 .withFullDescription(BackLocationLang.COMMAND_BACK_DESC.text())
                 .withPermission(BackLocationPerms.COMMAND_BACK)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())

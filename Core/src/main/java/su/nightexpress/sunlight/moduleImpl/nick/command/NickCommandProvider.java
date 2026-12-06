@@ -4,6 +4,7 @@ package su.nightexpress.sunlight.moduleImpl.nick.command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
@@ -33,34 +34,30 @@ public class NickCommandProvider extends CommandProvider<NickModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_CHANGE, builder -> builder
-                .withFullDescription(NickLang.COMMAND_NICK_CHANGE_DESC.text())
-                .withPermission(NickPerms.COMMAND_NICK_CHANGE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(new GreedyStringArgument(CommandArgumentConstants.NAME))
-                .executes(this::changeNick))
-            .under("nickname");
-
-        this.register(COMMAND_CLEAR, builder -> builder
-                .withFullDescription(NickLang.COMMAND_NICK_CLEAR_DESC.text())
-                .withPermission(NickPerms.COMMAND_NICK_CLEAR)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::clearNick))
-            .under("nickname");
-
-        this.register(COMMAND_SET, builder -> builder
-                .withFullDescription(NickLang.COMMAND_NICK_SET_DESC.text())
-                .withPermission(NickPerms.COMMAND_NICK_SET)
-                .withArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new GreedyStringArgument(CommandArgumentConstants.NAME))
-                .executes(this::setNickForPlayer))
-            .under("nickname");
-
-        this.registerRoot("nickname", builder -> builder
+        register(new CommandAPICommand("nickname")
                 .withFullDescription(NickLang.COMMAND_NICK_ROOT_DESC.text())
-                .withPermission(NickPerms.COMMAND_NICK_ROOT)).aliases("nick");
+                .withPermission(NickPerms.COMMAND_NICK_ROOT)
+                .withAliases("nick")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_CHANGE)
+                                .withFullDescription(NickLang.COMMAND_NICK_CHANGE_DESC.text())
+                                .withPermission(NickPerms.COMMAND_NICK_CHANGE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(new GreedyStringArgument(CommandArgumentConstants.NAME))
+                                .executes(this::changeNick),
+                        new CommandAPICommand(COMMAND_CLEAR)
+                                .withFullDescription(NickLang.COMMAND_NICK_CLEAR_DESC.text())
+                                .withPermission(NickPerms.COMMAND_NICK_CLEAR)
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::clearNick),
+                        new CommandAPICommand(COMMAND_SET)
+                                .withFullDescription(NickLang.COMMAND_NICK_SET_DESC.text())
+                                .withPermission(NickPerms.COMMAND_NICK_SET)
+                                .withArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                info -> CommandArgumentConstants.onlinePlayerNames()),
+                                        new GreedyStringArgument(CommandArgumentConstants.NAME))
+                                .executes(this::setNickForPlayer)));
     }
 
     private int changeNick(final CommandSender sender, final CommandArguments arguments) {

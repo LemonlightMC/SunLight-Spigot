@@ -4,6 +4,7 @@ package su.nightexpress.sunlight.moduleImpl.chat.command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.SLUtils;
@@ -23,7 +24,7 @@ public class ClearChatCommandProvider extends CommandProvider<ChatModule> {
 
     @Override
     public void setup() {
-        this.register("clearchat", command -> command
+        register(new CommandAPICommand("clearchat")
                 .withFullDescription(ChatLang.COMMAND_CLEAR_CHAT_DESC.text())
                 .withPermission(ChatPerms.COMMAND_CLEARCHAT)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())

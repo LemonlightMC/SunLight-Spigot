@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
@@ -33,33 +34,31 @@ public class SpyCommandProvider extends CommandProvider<ChatModule> {
 
     @Override
     public void setup() {
-        // /spy logger <type> <target> [on/off]
-        this.register("logger", command -> command
-                .withFullDescription(ChatLang.COMMAND_SPY_LOGGER_DESC.text())
-                .withPermission(ChatPerms.COMMAND_SPY_LOGGER)
-                .withArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.TYPE,
-                                info -> TYPE_SUGGESTIONS),
-                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.STATE,
-                                info -> STATE_SUGGESTIONS))
-                .executes((sender, arguments) -> {
-                    return this.toggleLogger(sender, arguments);
-                }))
-                .aliases("logger")
-                .under(COMMAND_ROOT);
-
-        // /spy chat|command|social|all <target> [on/off]
-        this.registerTypeSubcommand("chat", SpyType.CHAT, ChatPerms.COMMAND_SPY_CHAT);
-        this.registerTypeSubcommand("command", SpyType.COMMAND, ChatPerms.COMMAND_SPY_COMMAND);
-        this.registerTypeSubcommand("social", SpyType.SOCIAL, ChatPerms.COMMAND_SPY_SOCIAL);
-        this.registerAllSubcommand();
-
-        this.registerRoot(COMMAND_ROOT, command -> command
+        register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(ChatLang.COMMAND_SPY_ROOT_DESC.text())
                 .withPermission(ChatPerms.COMMAND_SPY_ROOT)
+                .withSubcommands(
+                        // /spy logger <type> <target> [on/off]
+                        new CommandAPICommand("logger")
+                                .withFullDescription(ChatLang.COMMAND_SPY_LOGGER_DESC.text())
+                                .withPermission(ChatPerms.COMMAND_SPY_LOGGER)
+                                .withAliases("logger")
+                                .withArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.TYPE,
+                                                info -> TYPE_SUGGESTIONS),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.STATE,
+                                                info -> STATE_SUGGESTIONS))
+                                .executes((sender, arguments) -> {
+                                    return this.toggleLogger(sender, arguments);
+                                }),
+                        // /spy chat|command|social <target> [on/off]
+                        this.buildTypeSubcommand("chat", SpyType.CHAT, ChatPerms.COMMAND_SPY_CHAT),
+                        this.buildTypeSubcommand("command", SpyType.COMMAND, ChatPerms.COMMAND_SPY_COMMAND),
+                        this.buildTypeSubcommand("social", SpyType.SOCIAL, ChatPerms.COMMAND_SPY_SOCIAL),
+                        this.buildAllSubcommand())
                 .executes((sender, arguments) -> {
                     if (sender instanceof org.bukkit.entity.Player player) {
                         this.module.openSpyDialog(player);
@@ -69,8 +68,8 @@ public class SpyCommandProvider extends CommandProvider<ChatModule> {
                 }));
     }
 
-    private void registerTypeSubcommand(String id, SpyType spyType, String permission) {
-        this.register(id, command -> command
+    private CommandAPICommand buildTypeSubcommand(String id, SpyType spyType, String permission) {
+        return new CommandAPICommand(id)
                 .withFullDescription(ChatLang.COMMAND_SPY_MODE_TOGGLE_DESC.text().replace(
                         SLPlaceholders.GENERIC_TYPE, ChatLang.SPY_TYPE.getLocalized(spyType)))
                 .withPermission(permission)
@@ -83,12 +82,11 @@ public class SpyCommandProvider extends CommandProvider<ChatModule> {
                 .executes((sender, arguments) -> {
                     ToggleMode mode = this.parseMode((String) arguments.get(CommandArgumentConstants.STATE));
                     return this.toggleTypes(sender, arguments, List.of(spyType), mode);
-                }))
-                .under(COMMAND_ROOT);
+                });
     }
 
-    private void registerAllSubcommand() {
-        this.register("all", command -> command
+    private CommandAPICommand buildAllSubcommand() {
+        return new CommandAPICommand("all")
                 .withFullDescription(ChatLang.COMMAND_SPY_MODE_TOGGLE_DESC.text().replace(
                         SLPlaceholders.GENERIC_TYPE, "all"))
                 .withPermission(ChatPerms.COMMAND_SPY_ROOT)
@@ -102,8 +100,7 @@ public class SpyCommandProvider extends CommandProvider<ChatModule> {
                     ToggleMode mode = this.parseMode((String) arguments.get(CommandArgumentConstants.STATE));
                     return this.toggleTypes(sender, arguments,
                             Arrays.asList(SpyType.CHAT, SpyType.COMMAND, SpyType.SOCIAL), mode);
-                }))
-                .under(COMMAND_ROOT);
+                });
     }
 
     private ToggleMode parseMode(String raw) {

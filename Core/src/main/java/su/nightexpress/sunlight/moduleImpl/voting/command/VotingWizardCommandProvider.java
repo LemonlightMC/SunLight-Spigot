@@ -1,8 +1,11 @@
 package su.nightexpress.sunlight.moduleImpl.voting.command;
 
+import java.util.List;
+
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.command.CommandProvider;
@@ -24,12 +27,15 @@ public class VotingWizardCommandProvider extends CommandProvider<VotingModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_WIZARD, builder -> builder
+        // The "voting" root is assembled by VotingCastCommandProvider.
+    }
+
+    public List<CommandAPICommand> buildSubcommands() {
+        return List.of(new CommandAPICommand(COMMAND_WIZARD)
                 .withFullDescription(VotingLang.COMMAND_WIZARD_DESC.text())
                 .withPermission(VotingPerms.COMMAND_WIZARD)
                 .withRequirement(sender -> sender instanceof Player)
-                .executes(this::wizard))
-                .under(VotingCommands.ROOT_NAME);
+                .executes(this::wizard));
     }
 
     private int wizard(final CommandSender sender, final CommandArguments arguments) {

@@ -24,18 +24,14 @@ public class PardonCommandsProvider extends CommandProvider<BansModule> {
 
     @Override
     public void setup() {
-        this.register("unban",
-                builder -> this.builderPlayer(builder, PunishmentType.BAN));
-        this.register("unmute",
-                builder -> this.builderPlayer(builder, PunishmentType.MUTE));
-        this.register("unwarn",
-                builder -> this.builderPlayer(builder, PunishmentType.WARN));
-
-        this.register("unbanip", this::builderInet);
+        register(this.buildPlayer("unban", PunishmentType.BAN));
+        register(this.buildPlayer("unmute", PunishmentType.MUTE));
+        register(this.buildPlayer("unwarn", PunishmentType.WARN));
+        register(this.buildInet());
     }
 
-    private void builderInet(dev.jorel.commandapi.CommandAPICommand builder) {
-        builder
+    private dev.jorel.commandapi.CommandAPICommand buildInet() {
+        return new dev.jorel.commandapi.CommandAPICommand("unbanip")
                 .withFullDescription(BansLang.COMMAND_UNBAN_IP_DESC.text())
                 .withPermission(BansPerms.COMMAND_UNBAN_IP)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.INET_ADDRESS,
@@ -45,20 +41,20 @@ public class PardonCommandsProvider extends CommandProvider<BansModule> {
                 .executes(this::pardonInet);
     }
 
-    private void builderPlayer(dev.jorel.commandapi.CommandAPICommand builder, PunishmentType type) {
-        String description = switch (type) {
+    private dev.jorel.commandapi.CommandAPICommand buildPlayer(final String name, final PunishmentType type) {
+        final String description = switch (type) {
             case BAN -> BansLang.COMMAND_UNBAN_DESC.text();
             case MUTE -> BansLang.COMMAND_UNMUTE_DESC.text();
             case WARN -> BansLang.COMMAND_UNWARN_DESC.text();
         };
 
-        String permission = switch (type) {
+        final String permission = switch (type) {
             case BAN -> BansPerms.COMMAND_UNBAN;
             case MUTE -> BansPerms.COMMAND_UNMUTE;
             case WARN -> BansPerms.COMMAND_UNWARN;
         };
 
-        builder
+        return new dev.jorel.commandapi.CommandAPICommand(name)
                 .withFullDescription(description)
                 .withPermission(permission)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,

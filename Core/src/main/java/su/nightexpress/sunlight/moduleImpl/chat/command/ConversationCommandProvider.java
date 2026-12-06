@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -35,47 +36,34 @@ public class ConversationCommandProvider extends CommandProvider<ChatModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_MESSAGE, command -> command
-                .withFullDescription(ChatLang.COMMAND_TELL_DESC.text())
-                .withPermission(ChatPerms.COMMAND_TELL)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new GreedyStringArgument(CommandArgumentConstants.TEXT))
-                .executes(this::sendConversationMessage)).aliases("msg", "tell")
-            .under("conversations");
-
-        this.register(COMMAND_REPLY, command -> command
-                .withFullDescription(ChatLang.COMMAND_REPLY_DESC.text())
-                .withPermission(ChatPerms.COMMAND_REPLY)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(new GreedyStringArgument(CommandArgumentConstants.TEXT))
-                .executes(this::replyToConversation))
-            .under("conversations");
-
-        this.register(COMMAND_TOGGLE, command -> {
-            this.buildToggleCommand(command, ChatLang.COMMAND_CONVERSATIONS_TOGGLE_DESC.text(), ToggleMode.TOGGLE);
-        })
-            .under("conversations");
-
-        this.register(COMMAND_ON, command -> {
-            this.buildToggleCommand(command, ChatLang.COMMAND_CONVERSATIONS_ON_DESC.text(), ToggleMode.ON);
-        })
-            .under("conversations");
-
-        this.register(COMMAND_OFF, command -> {
-            this.buildToggleCommand(command, ChatLang.COMMAND_CONVERSATIONS_OFF_DESC.text(), ToggleMode.OFF);
-        })
-            .under("conversations");
-
-        this.registerRoot("conversations", command -> command
+        register(new CommandAPICommand("conversations")
                 .withFullDescription(ChatLang.COMMAND_CONVERSATIONS_ROOT_DESC.text())
-                .withPermission(ChatPerms.COMMAND_CONVERSATIONS_ROOT)).aliases("convos");
+                .withPermission(ChatPerms.COMMAND_CONVERSATIONS_ROOT)
+                .withAliases("convos")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_MESSAGE)
+                                .withFullDescription(ChatLang.COMMAND_TELL_DESC.text())
+                                .withPermission(ChatPerms.COMMAND_TELL)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withAliases("msg", "tell")
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                        new GreedyStringArgument(CommandArgumentConstants.TEXT))
+                                .executes(this::sendConversationMessage),
+                        new CommandAPICommand(COMMAND_REPLY)
+                                .withFullDescription(ChatLang.COMMAND_REPLY_DESC.text())
+                                .withPermission(ChatPerms.COMMAND_REPLY)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(new GreedyStringArgument(CommandArgumentConstants.TEXT))
+                                .executes(this::replyToConversation),
+                        this.buildToggleCommand(COMMAND_TOGGLE, ChatLang.COMMAND_CONVERSATIONS_TOGGLE_DESC.text(), ToggleMode.TOGGLE),
+                        this.buildToggleCommand(COMMAND_ON, ChatLang.COMMAND_CONVERSATIONS_ON_DESC.text(), ToggleMode.ON),
+                        this.buildToggleCommand(COMMAND_OFF, ChatLang.COMMAND_CONVERSATIONS_OFF_DESC.text(), ToggleMode.OFF)));
     }
 
-    private void buildToggleCommand(dev.jorel.commandapi.CommandAPICommand builder, String description,
+    private CommandAPICommand buildToggleCommand(String name, String description,
             ToggleMode mode) {
-        builder
+        return new CommandAPICommand(name)
                 .withFullDescription(description)
                 .withPermission(ChatPerms.COMMAND_CONVERSATIONS_TOGGLE)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())

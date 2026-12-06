@@ -7,6 +7,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
@@ -38,71 +39,58 @@ public class SignsCommandsProvider extends CommandProvider<ExtrasModule> {
 
     @Override
     public void setup() {
-        this.register("delete", command -> command
-                .withFullDescription(SignsLang.COMMAND_DELETE_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_DELETE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.signatureSuggestions(info.sender())))
-                .executes(this::deleteSignatures))
-                .under(COMMAND_ROOT);
-
-        this.register("lock", command -> command
-                .withFullDescription(SignsLang.COMMAND_LOCK_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_LOCK)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes((sender, arguments) -> {
-                    return this.setLocked(sender, true);
-                }))
-                .under(COMMAND_ROOT);
-
-        this.register("unlock", command -> command
-                .withFullDescription(SignsLang.COMMAND_UNLOCK_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_UNLOCK)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes((sender, arguments) -> {
-                    return this.setLocked(sender, false);
-                }))
-                .under(COMMAND_ROOT);
-
-        this.register("info", command -> command
-                .withFullDescription(SignsLang.COMMAND_INFO_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_INFO)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::showSignatures))
-                .under(COMMAND_ROOT);
-
-        this.register("edit", command -> command
-                .withFullDescription(SignsLang.COMMAND_EDIT_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_EDIT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(new IntegerArgument("index"),
-                        new GreedyStringArgument(CommandArgumentConstants.TEXT))
-                .executes(this::editSignature))
-                .under(COMMAND_ROOT);
-
-        this.register("move", command -> command
-                .withFullDescription(SignsLang.COMMAND_MOVE_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_MOVE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(new IntegerArgument("from"), new IntegerArgument("to"))
-                .executes(this::moveSignatures))
-                .under(COMMAND_ROOT);
-
-        this.register("wipe", command -> command
-                .withFullDescription(SignsLang.COMMAND_WIPE_DESC.text())
-                .withPermission(ExtrasPerms.SIGN_COMMAND_WIPE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .executes(this::wipeSignatures))
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
+        register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(SignsLang.COMMAND_SIGN_DESC.text())
                 .withPermission(ExtrasPerms.SIGN_COMMAND_SIGN)
                 .withRequirement(sender -> sender instanceof Player)
                 .withOptionalArguments(new GreedyStringArgument(CommandArgumentConstants.TEXT))
+                .withSubcommands(
+                        new CommandAPICommand("delete")
+                                .withFullDescription(SignsLang.COMMAND_DELETE_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_DELETE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.signatureSuggestions(info.sender())))
+                                .executes(this::deleteSignatures),
+                        new CommandAPICommand("lock")
+                                .withFullDescription(SignsLang.COMMAND_LOCK_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_LOCK)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes((sender, arguments) -> {
+                                    return this.setLocked(sender, true);
+                                }),
+                        new CommandAPICommand("unlock")
+                                .withFullDescription(SignsLang.COMMAND_UNLOCK_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_UNLOCK)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes((sender, arguments) -> {
+                                    return this.setLocked(sender, false);
+                                }),
+                        new CommandAPICommand("info")
+                                .withFullDescription(SignsLang.COMMAND_INFO_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_INFO)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::showSignatures),
+                        new CommandAPICommand("edit")
+                                .withFullDescription(SignsLang.COMMAND_EDIT_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_EDIT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(new IntegerArgument("index"),
+                                        new GreedyStringArgument(CommandArgumentConstants.TEXT))
+                                .executes(this::editSignature),
+                        new CommandAPICommand("move")
+                                .withFullDescription(SignsLang.COMMAND_MOVE_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_MOVE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(new IntegerArgument("from"), new IntegerArgument("to"))
+                                .executes(this::moveSignatures),
+                        new CommandAPICommand("wipe")
+                                .withFullDescription(SignsLang.COMMAND_WIPE_DESC.text())
+                                .withPermission(ExtrasPerms.SIGN_COMMAND_WIPE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .executes(this::wipeSignatures))
                 .executes(this::signItem));
     }
 

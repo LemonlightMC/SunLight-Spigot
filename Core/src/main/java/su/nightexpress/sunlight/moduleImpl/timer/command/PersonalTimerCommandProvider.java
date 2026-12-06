@@ -33,21 +33,67 @@ public class PersonalTimerCommandProvider extends CommandProvider<TimerModule> {
 
     @Override
     public void setup() {
-        this.register("list", c -> c.withPermission(TimerPerms.PTIMER_LIST).executes((ResultingCommandExecutor)(s,a)->this.list(s))).under("ptimer");
-        this.register("info", c -> c.withPermission(TimerPerms.PTIMER_INFO).withArguments(this.personalIdArg()).executes(this::info)).under("ptimer");
-        this.register("create", c -> c.withPermission(TimerPerms.PTIMER_CREATE).withArguments(new StringArgument("kind").replaceSuggestions(ArgumentSuggestions.strings("countdown","stopwatch")), new StringArgument("duration"), new StringArgument("id")).executes(this::create)).under("ptimer");
-        for (String action : new String[]{"start","pause","resume","reset","stop"}) {
-            String perm = switch (action) { case "start"->TimerPerms.PTIMER_START; case "pause"->TimerPerms.PTIMER_PAUSE; case "resume"->TimerPerms.PTIMER_RESUME; case "reset"->TimerPerms.PTIMER_RESET; default->TimerPerms.PTIMER_STOP; };
-            this.register(action, c -> c.withPermission(perm).withArguments(this.personalIdArg()).executes((ResultingCommandExecutor)(s,a)->this.control(s,a,action))).under("ptimer");
-        }
-        this.register("set", c -> c.withPermission(TimerPerms.PTIMER_SET).withArguments(this.personalIdArg(), new StringArgument("time")).executes((ResultingCommandExecutor)(s,a)->this.adjust(s,a,"set"))).under("ptimer");
-        this.register("add", c -> c.withPermission(TimerPerms.PTIMER_ADD).withArguments(this.personalIdArg(), new StringArgument("time")).executes((ResultingCommandExecutor)(s,a)->this.adjust(s,a,"add"))).under("ptimer");
-        this.register("remove", c -> c.withPermission(TimerPerms.PTIMER_REMOVE).withArguments(this.personalIdArg(), new StringArgument("time")).executes((ResultingCommandExecutor)(s,a)->this.adjust(s,a,"remove"))).under("ptimer");
-        this.register("delete", c -> c.withPermission(TimerPerms.PTIMER_DELETE).withArguments(this.personalIdArg()).withOptionalArguments(new StringArgument("confirm").replaceSuggestions(ArgumentSuggestions.strings("confirm"))).executes(this::delete)).under("ptimer");
-        this.register("editor", c -> c.withPermission(TimerPerms.PTIMER_EDITOR).withOptionalArguments(this.personalIdArg()).executes(this::editor)).under("ptimer");
-
-        this.registerRoot("ptimer", c -> c.withFullDescription(TimerLang.COMMAND_PTIMER_DESC.text()).withPermission(TimerPerms.COMMAND_PTIMER)
-                .executes((sender, args) -> { if (sender instanceof Player player) this.module.openPersonalList(player); else this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender); return 1; }));
+        this.register(new CommandAPICommand("ptimer")
+                .withFullDescription(TimerLang.COMMAND_PTIMER_DESC.text())
+                .withPermission(TimerPerms.COMMAND_PTIMER)
+                .withSubcommands(
+                        new CommandAPICommand("list")
+                                .withPermission(TimerPerms.PTIMER_LIST)
+                                .executes((ResultingCommandExecutor) (s, a) -> this.list(s)),
+                        new CommandAPICommand("info")
+                                .withPermission(TimerPerms.PTIMER_INFO)
+                                .withArguments(this.personalIdArg())
+                                .executes(this::info),
+                        new CommandAPICommand("create")
+                                .withPermission(TimerPerms.PTIMER_CREATE)
+                                .withArguments(new StringArgument("kind").replaceSuggestions(ArgumentSuggestions.strings("countdown", "stopwatch")), new StringArgument("duration"), new StringArgument("id"))
+                                .executes(this::create),
+                        new CommandAPICommand("start")
+                                .withPermission(TimerPerms.PTIMER_START)
+                                .withArguments(this.personalIdArg())
+                                .executes((ResultingCommandExecutor) (s, a) -> this.control(s, a, "start")),
+                        new CommandAPICommand("pause")
+                                .withPermission(TimerPerms.PTIMER_PAUSE)
+                                .withArguments(this.personalIdArg())
+                                .executes((ResultingCommandExecutor) (s, a) -> this.control(s, a, "pause")),
+                        new CommandAPICommand("resume")
+                                .withPermission(TimerPerms.PTIMER_RESUME)
+                                .withArguments(this.personalIdArg())
+                                .executes((ResultingCommandExecutor) (s, a) -> this.control(s, a, "resume")),
+                        new CommandAPICommand("reset")
+                                .withPermission(TimerPerms.PTIMER_RESET)
+                                .withArguments(this.personalIdArg())
+                                .executes((ResultingCommandExecutor) (s, a) -> this.control(s, a, "reset")),
+                        new CommandAPICommand("stop")
+                                .withPermission(TimerPerms.PTIMER_STOP)
+                                .withArguments(this.personalIdArg())
+                                .executes((ResultingCommandExecutor) (s, a) -> this.control(s, a, "stop")),
+                        new CommandAPICommand("set")
+                                .withPermission(TimerPerms.PTIMER_SET)
+                                .withArguments(this.personalIdArg(), new StringArgument("time"))
+                                .executes((ResultingCommandExecutor) (s, a) -> this.adjust(s, a, "set")),
+                        new CommandAPICommand("add")
+                                .withPermission(TimerPerms.PTIMER_ADD)
+                                .withArguments(this.personalIdArg(), new StringArgument("time"))
+                                .executes((ResultingCommandExecutor) (s, a) -> this.adjust(s, a, "add")),
+                        new CommandAPICommand("remove")
+                                .withPermission(TimerPerms.PTIMER_REMOVE)
+                                .withArguments(this.personalIdArg(), new StringArgument("time"))
+                                .executes((ResultingCommandExecutor) (s, a) -> this.adjust(s, a, "remove")),
+                        new CommandAPICommand("delete")
+                                .withPermission(TimerPerms.PTIMER_DELETE)
+                                .withArguments(this.personalIdArg())
+                                .withOptionalArguments(new StringArgument("confirm").replaceSuggestions(ArgumentSuggestions.strings("confirm")))
+                                .executes(this::delete),
+                        new CommandAPICommand("editor")
+                                .withPermission(TimerPerms.PTIMER_EDITOR)
+                                .withOptionalArguments(this.personalIdArg())
+                                .executes(this::editor))
+                .executes((sender, args) -> {
+                    if (sender instanceof Player player) this.module.openPersonalList(player);
+                    else this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+                    return 1;
+                }));
     }
 
     private StringArgument personalIdArg() {

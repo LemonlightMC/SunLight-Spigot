@@ -4,6 +4,7 @@ package su.nightexpress.sunlight.moduleImpl.chat.command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
@@ -25,29 +26,27 @@ public class ChannelCommandsProvider extends CommandProvider<ChatModule> {
 
         @Override
         public void setup() {
-                this.register(COMMAND_JOIN, command -> command
-                                .withFullDescription(ChatLang.COMMAND_CHANNEL_JOIN_DESC.text())
-                                .withPermission(ChatPerms.COMMAND_CHANNEL_JOIN)
-                                .withRequirement(sender -> sender instanceof Player)
-                                .withArguments(CommandArgumentConstants.string(ARG_CHANNEL,
-                                                info -> this.module.getChannelRepository().getChannels().stream()
-                                                                .map(ChatChannel::getId).sorted().toList()))
-                                .executes(this::joinChannel))
-                    .under("channel");
-
-                this.register(COMMAND_LEAVE, command -> command
-                                .withFullDescription(ChatLang.COMMAND_CHANNEL_LEAVE_DESC.text())
-                                .withPermission(ChatPerms.COMMAND_CHANNEL_LEAVE)
-                                .withRequirement(sender -> sender instanceof Player)
-                                .withArguments(CommandArgumentConstants.string(ARG_CHANNEL,
-                                                info -> this.module.getChannelRepository().getChannels().stream()
-                                                                .map(ChatChannel::getId).sorted().toList()))
-                                .executes(this::leaveChannel))
-                    .under("channel");
-
-                this.registerRoot("channel", command -> command
+                register(new CommandAPICommand("channel")
                                 .withFullDescription(ChatLang.COMMAND_CHANNEL_ROOT_DESC.text())
-                                .withPermission(ChatPerms.COMMAND_CHANNEL_ROOT)).aliases("ch");
+                                .withPermission(ChatPerms.COMMAND_CHANNEL_ROOT)
+                                .withAliases("ch")
+                                .withSubcommands(
+                                                new CommandAPICommand(COMMAND_JOIN)
+                                                                .withFullDescription(ChatLang.COMMAND_CHANNEL_JOIN_DESC.text())
+                                                                .withPermission(ChatPerms.COMMAND_CHANNEL_JOIN)
+                                                                .withRequirement(sender -> sender instanceof Player)
+                                                                .withArguments(CommandArgumentConstants.string(ARG_CHANNEL,
+                                                                                info -> this.module.getChannelRepository().getChannels().stream()
+                                                                                                .map(ChatChannel::getId).sorted().toList()))
+                                                                .executes(this::joinChannel),
+                                                new CommandAPICommand(COMMAND_LEAVE)
+                                                                .withFullDescription(ChatLang.COMMAND_CHANNEL_LEAVE_DESC.text())
+                                                                .withPermission(ChatPerms.COMMAND_CHANNEL_LEAVE)
+                                                                .withRequirement(sender -> sender instanceof Player)
+                                                                .withArguments(CommandArgumentConstants.string(ARG_CHANNEL,
+                                                                                info -> this.module.getChannelRepository().getChannels().stream()
+                                                                                                .map(ChatChannel::getId).sorted().toList()))
+                                                                .executes(this::leaveChannel)));
         }
 
         private int joinChannel(CommandSender sender, CommandArguments arguments) {

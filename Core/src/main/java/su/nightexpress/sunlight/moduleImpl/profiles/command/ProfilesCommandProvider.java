@@ -5,6 +5,7 @@ import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -33,93 +34,73 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
 
     @Override
     public void setup() {
-        this.register("switch", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_SWITCH_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_SWITCH)
-                .withArguments(this.profileArgument())
-                .executes(this::switchProfile))
-                .under("profile");
-
-        this.register("list", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_LIST_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_LIST)
-                .executes(this::listProfiles))
-                .under("profile");
-
-        this.register("create", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_CREATE_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_CREATE)
-                .withArguments(CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
-                .executes(this::createProfile))
-                .under("profile");
-
-        this.register("rename", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_RENAME_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_RENAME)
-                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
-                .executes(this::renameProfile))
-                .under("profile");
-
-        this.register("delete", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_DELETE_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_DELETE)
-                .withArguments(this.profileArgument())
-                .executes(this::deleteProfile))
-                .under("profile");
-
-        this.register("info", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_INFO_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_INFO)
-                .withOptionalArguments(this.profileArgument())
-                .executes(this::infoProfile))
-                .under("profile");
-
-        this.register("clone", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_CLONE_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_CLONE)
-                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
-                .executes(this::cloneProfile))
-                .under("profile");
-
-        this.register("copy", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_CLONE_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_CLONE)
-                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
-                .executes(this::cloneProfile))
-                .under("profile");
-
-        this.register("icon", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_ICON_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_ICON)
-                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_MATERIAL,
-                    info -> java.util.Arrays.stream(org.bukkit.Material.values())
-                        .map(org.bukkit.Material::name).sorted().toList()))
-                .executes(this::iconProfile))
-                .under("profile");
-
-        this.register("describe", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_DESCRIBE_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_DESCRIBE)
-                .withArguments(this.profileArgument())
-                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_TEXT, info -> List.of()))
-                .executes(this::describeProfile))
-                .under("profile");
-
-        this.register("admin", command -> command
-                .withFullDescription(ProfilesLang.COMMAND_ADMIN_DESC.text())
-                .withPermission(ProfilesPerms.COMMAND_ADMIN)
-                .withArguments(CommandArgumentConstants.string(ARG_ACTION,
-                        info -> List.of("list", "switch", "delete", "reset")),
-                    CommandArgumentConstants.string(ARG_PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(this.profileArgument())
-                .executes(this::adminProfiles))
-                .under("profile");
-
-        this.registerRoot("profile", command -> command
+        register(new CommandAPICommand("profile")
                 .withFullDescription(ProfilesLang.COMMAND_PROFILE_DESC.text())
                 .withPermission(ProfilesPerms.COMMAND_PROFILE)
-                .executes(this::openMenu))
-                .aliases("profiles");
+                .withAliases("profiles")
+                .executes(this::openMenu)
+                .withSubcommands(
+                        new CommandAPICommand("switch")
+                                .withFullDescription(ProfilesLang.COMMAND_SWITCH_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_SWITCH)
+                                .withArguments(this.profileArgument())
+                                .executes(this::switchProfile),
+                        new CommandAPICommand("list")
+                                .withFullDescription(ProfilesLang.COMMAND_LIST_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_LIST)
+                                .executes(this::listProfiles),
+                        new CommandAPICommand("create")
+                                .withFullDescription(ProfilesLang.COMMAND_CREATE_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_CREATE)
+                                .withArguments(CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
+                                .executes(this::createProfile),
+                        new CommandAPICommand("rename")
+                                .withFullDescription(ProfilesLang.COMMAND_RENAME_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_RENAME)
+                                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
+                                .executes(this::renameProfile),
+                        new CommandAPICommand("delete")
+                                .withFullDescription(ProfilesLang.COMMAND_DELETE_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_DELETE)
+                                .withArguments(this.profileArgument())
+                                .executes(this::deleteProfile),
+                        new CommandAPICommand("info")
+                                .withFullDescription(ProfilesLang.COMMAND_INFO_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_INFO)
+                                .withOptionalArguments(this.profileArgument())
+                                .executes(this::infoProfile),
+                        new CommandAPICommand("clone")
+                                .withFullDescription(ProfilesLang.COMMAND_CLONE_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_CLONE)
+                                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
+                                .executes(this::cloneProfile),
+                        new CommandAPICommand("copy")
+                                .withFullDescription(ProfilesLang.COMMAND_CLONE_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_CLONE)
+                                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_NAME, info -> List.of()))
+                                .executes(this::cloneProfile),
+                        new CommandAPICommand("icon")
+                                .withFullDescription(ProfilesLang.COMMAND_ICON_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_ICON)
+                                .withArguments(this.profileArgument(), CommandArgumentConstants.string(ARG_MATERIAL,
+                                        info -> java.util.Arrays.stream(org.bukkit.Material.values())
+                                                .map(org.bukkit.Material::name).sorted().toList()))
+                                .executes(this::iconProfile),
+                        new CommandAPICommand("describe")
+                                .withFullDescription(ProfilesLang.COMMAND_DESCRIBE_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_DESCRIBE)
+                                .withArguments(this.profileArgument())
+                                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_TEXT, info -> List.of()))
+                                .executes(this::describeProfile),
+                        new CommandAPICommand("admin")
+                                .withFullDescription(ProfilesLang.COMMAND_ADMIN_DESC.text())
+                                .withPermission(ProfilesPerms.COMMAND_ADMIN)
+                                .withArguments(CommandArgumentConstants.string(ARG_ACTION,
+                                                info -> List.of("list", "switch", "delete", "reset")),
+                                        CommandArgumentConstants.string(ARG_PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .withOptionalArguments(this.profileArgument())
+                                .executes(this::adminProfiles)
+                ));
     }
 
     private Argument<String> profileArgument() {

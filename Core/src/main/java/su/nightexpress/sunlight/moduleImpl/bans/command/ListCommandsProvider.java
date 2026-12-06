@@ -23,28 +23,25 @@ public class ListCommandsProvider extends CommandProvider<BansModule> {
 
     @Override
     public void setup() {
-        this.register("banlist",
-                builder -> this.build(builder, PunishmentType.BAN));
-        this.register("mutelist",
-                builder -> this.build(builder, PunishmentType.MUTE));
-        this.register("warnlist",
-                builder -> this.build(builder, PunishmentType.WARN));
+        register(this.build("banlist", PunishmentType.BAN));
+        register(this.build("mutelist", PunishmentType.MUTE));
+        register(this.build("warnlist", PunishmentType.WARN));
     }
 
-    private void build(dev.jorel.commandapi.CommandAPICommand builder, PunishmentType type) {
-        String description = switch (type) {
+    private dev.jorel.commandapi.CommandAPICommand build(final String name, final PunishmentType type) {
+        final String description = switch (type) {
             case BAN -> BansLang.COMMAND_BAN_LIST_DESC.text();
             case MUTE -> BansLang.COMMAND_MUTE_LIST_DESC.text();
             case WARN -> BansLang.COMMAND_WARN_LIST_DESC.text();
         };
 
-        String permission = switch (type) {
+        final String permission = switch (type) {
             case BAN -> BansPerms.COMMAND_BAN_LIST;
             case MUTE -> BansPerms.COMMAND_MUTE_LIST;
             case WARN -> BansPerms.COMMAND_WARN_LIST;
         };
 
-        builder
+        return new dev.jorel.commandapi.CommandAPICommand(name)
                 .withFullDescription(description)
                 .withPermission(permission)
                 .withRequirement(sender -> sender instanceof Player)

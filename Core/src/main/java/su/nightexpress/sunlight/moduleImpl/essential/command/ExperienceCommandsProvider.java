@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.essential.command;
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -180,46 +181,37 @@ public class ExperienceCommandsProvider extends CommandProvider<EssentialModule>
 
         @Override
         public void setup() {
-                this.register("levels_add", command -> this.buildLevelCommand(command,
-                                DESCRIPTION_LEVEL_ADD, ModifyMode.ADD))
-                                .under("experience");
-                this.register("levels_set", command -> this.buildLevelCommand(command,
-                                DESCRIPTION_LEVEL_SET, ModifyMode.SET))
-                                .under("experience");
-                this.register("levels_remove", command -> this.buildLevelCommand(command,
-                                DESCRIPTION_LEVEL_REMOVE, ModifyMode.REMOVE))
-                                .under("experience");
-                this.register("levels_reset", command -> command.withFullDescription(DESCRIPTION_LEVEL_RESET.text())
-                                .withPermission(PERMISSION_LEVEL)
-                                .executes((sender, arguments) -> {
-                                        return this.changeLevels(sender, arguments, ModifyMode.RESET);
-                                }))
-                                .under("experience");
-
-                this.register("xp_add", command -> this.buildXPCommand(command,
-                                DESCRIPTION_XP_ADD, ModifyMode.ADD))
-                                .under("experience");
-                this.register("xp_set", command -> this.buildXPCommand(command,
-                                DESCRIPTION_XP_SET, ModifyMode.SET))
-                                .under("experience");
-                this.register("xp_remove", command -> this.buildXPCommand(command,
-                                DESCRIPTION_XP_REMOVE, ModifyMode.REMOVE))
-                                .under("experience");
-                this.register("xp_reset", command -> command.withFullDescription(DESCRIPTION_XP_RESET.text())
-                                .withPermission(PERMISSION_XP)
-                                .executes((sender, arguments) -> {
-                                        return this.changeXP(sender, arguments, ModifyMode.RESET);
-                                }))
-                                .under("experience");
-
-                this.registerRoot("experience", command -> command
+                register(new CommandAPICommand("experience")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission(PERMISSION_ROOT)).aliases("xp");
+                                .withPermission(PERMISSION_ROOT)
+                                .withAliases("xp")
+                                .withSubcommands(
+                                                buildLevelCommand("levels_add", DESCRIPTION_LEVEL_ADD, ModifyMode.ADD),
+                                                buildLevelCommand("levels_set", DESCRIPTION_LEVEL_SET, ModifyMode.SET),
+                                                buildLevelCommand("levels_remove", DESCRIPTION_LEVEL_REMOVE,
+                                                                ModifyMode.REMOVE),
+                                                new CommandAPICommand("levels_reset")
+                                                                .withFullDescription(DESCRIPTION_LEVEL_RESET.text())
+                                                                .withPermission(PERMISSION_LEVEL)
+                                                                .executes((sender, arguments) -> {
+                                                                        return this.changeLevels(sender, arguments,
+                                                                                        ModifyMode.RESET);
+                                                                }),
+                                                buildXPCommand("xp_add", DESCRIPTION_XP_ADD, ModifyMode.ADD),
+                                                buildXPCommand("xp_set", DESCRIPTION_XP_SET, ModifyMode.SET),
+                                                buildXPCommand("xp_remove", DESCRIPTION_XP_REMOVE, ModifyMode.REMOVE),
+                                                new CommandAPICommand("xp_reset")
+                                                                .withFullDescription(DESCRIPTION_XP_RESET.text())
+                                                                .withPermission(PERMISSION_XP)
+                                                                .executes((sender, arguments) -> {
+                                                                        return this.changeXP(sender, arguments,
+                                                                                        ModifyMode.RESET);
+                                                                })));
         }
 
-        private void buildLevelCommand(final dev.jorel.commandapi.CommandAPICommand command,
-                        final TextLocale description, final ModifyMode mode) {
-                command
+        private CommandAPICommand buildLevelCommand(final String name, final TextLocale description,
+                        final ModifyMode mode) {
+                return new CommandAPICommand(name)
                                 .withFullDescription(description.text())
                                 .withPermission(PERMISSION_LEVEL)
                                 .withArguments(new IntegerArgument(CommandArgumentConstants.AMOUNT))
@@ -229,9 +221,9 @@ public class ExperienceCommandsProvider extends CommandProvider<EssentialModule>
                                 });
         }
 
-        private void buildXPCommand(final dev.jorel.commandapi.CommandAPICommand command,
-                        final TextLocale description, final ModifyMode mode) {
-                command
+        private CommandAPICommand buildXPCommand(final String name, final TextLocale description,
+                        final ModifyMode mode) {
+                return new CommandAPICommand(name)
                                 .withFullDescription(description.text())
                                 .withPermission(PERMISSION_XP)
                                 .withArguments(new IntegerArgument(CommandArgumentConstants.AMOUNT))

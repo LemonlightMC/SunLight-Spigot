@@ -29,25 +29,25 @@ public class FreezeCommand extends CommandProvider<FreezeModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_TOGGLE, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                .under(COMMAND_ROOT);
-        this.register(COMMAND_ON, command -> this.buildCommand(command, ToggleMode.ON))
-                .under(COMMAND_ROOT);
-        this.register(COMMAND_OFF, command -> this.buildCommand(command, ToggleMode.OFF))
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                .aliases("freezes");
+        register(new CommandAPICommand(COMMAND_ROOT)
+                .withFullDescription(FreezeLang.COMMAND_FREEZE_DESC.text())
+                .withPermission(FreezePerms.COMMAND_FREEZE)
+                .withAliases("freezes")
+                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                .executes((sender, arguments) -> { return this.toggleFreeze(sender, arguments, ToggleMode.TOGGLE); })
+                .withSubcommands(
+                        this.buildCommand(COMMAND_TOGGLE, ToggleMode.TOGGLE),
+                        this.buildCommand(COMMAND_ON, ToggleMode.ON),
+                        this.buildCommand(COMMAND_OFF, ToggleMode.OFF)
+                ));
     }
 
-    private void buildCommand(final CommandAPICommand command, final ToggleMode mode) {
-        command
+    private CommandAPICommand buildCommand(final String name, final ToggleMode mode) {
+        return new CommandAPICommand(name)
                 .withFullDescription(FreezeLang.COMMAND_FREEZE_DESC.text())
                 .withPermission(FreezePerms.COMMAND_FREEZE)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.toggleFreeze(sender, arguments, mode);
-                });
+                .executes((sender, arguments) -> { return this.toggleFreeze(sender, arguments, mode); });
     }
 
     private int toggleFreeze(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {

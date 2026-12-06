@@ -5,6 +5,7 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 
 import dev.jorel.commandapi.arguments.WorldArgument;
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
@@ -22,7 +23,7 @@ public class RTPCommandProvider extends CommandProvider<RTPModule> {
 
     @Override
     public void setup() {
-        this.register("rtp", command -> command
+        register(new CommandAPICommand("rtp")
                 .withFullDescription(RTPLang.COMMAND_RTP_DESC.text())
                 .withPermission(RTPPerms.COMMAND_RTP)
                 .withOptionalArguments(new WorldArgument(CommandArgumentConstants.WORLD))

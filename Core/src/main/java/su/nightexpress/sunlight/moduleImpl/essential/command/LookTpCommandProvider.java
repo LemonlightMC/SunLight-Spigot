@@ -5,6 +5,7 @@ import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -29,7 +30,7 @@ public class LookTpCommandProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        this.register("looktp", command -> command
+        register(new CommandAPICommand("looktp")
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)
                 .withRequirement(sender -> sender instanceof Player)

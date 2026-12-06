@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
@@ -40,7 +41,7 @@ public class StaffCommandProvider extends CommandProvider<ExtrasModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_STAFF, command -> command
+        register(new CommandAPICommand(COMMAND_STAFF)
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(STAFF)
                 .executes((sender, arguments) -> {

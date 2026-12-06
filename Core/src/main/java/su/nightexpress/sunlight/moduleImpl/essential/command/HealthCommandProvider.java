@@ -139,33 +139,25 @@ public class HealthCommandProvider extends CommandProvider<EssentialModule> {
 
         @Override
         public void setup() {
-                this.register(COMMAND_ADD,
-                                command -> this.buildMode(command, DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD))
-                                .under("health");
-                this.register(COMMAND_SET,
-                                command -> this.buildMode(command, DESCRIPTION_SET, PERM_SET, ModifyMode.SET))
-                                .under("health");
-                this.register(COMMAND_REMOVE,
-                                command -> this.buildMode(command, DESCRIPTION_REMOVE, PERM_REMOVE, ModifyMode.REMOVE))
-                                .under("health");
-
-                this.register(COMMAND_RESTORE, command -> command
-                                .withFullDescription(DESCRIPTION_RESTORE.text())
-                                .withPermission(PERM_RESTORE)
-                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                        return this.restoreHealth(sender, arguments);
-                                }))
-                                .under("health");
-
-                this.registerRoot("health", command -> command
+                register(new CommandAPICommand("health")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission(PERM_ROOT)).aliases("hp");
+                                .withPermission(PERM_ROOT)
+                                .withAliases("hp")
+                                .withSubcommands(
+                                                this.buildMode(COMMAND_ADD, DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD),
+                                                this.buildMode(COMMAND_SET, DESCRIPTION_SET, PERM_SET, ModifyMode.SET),
+                                                this.buildMode(COMMAND_REMOVE, DESCRIPTION_REMOVE, PERM_REMOVE, ModifyMode.REMOVE),
+                                                new CommandAPICommand(COMMAND_RESTORE)
+                                                                .withFullDescription(DESCRIPTION_RESTORE.text())
+                                                                .withPermission(PERM_RESTORE)
+                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                                .executes((sender, arguments) -> { return this.restoreHealth(sender, arguments); })
+                                ));
         }
 
-        private void buildMode(final CommandAPICommand builder, final TextLocale description,
+        private CommandAPICommand buildMode(final String name, final TextLocale description,
                         final String permission, final ModifyMode mode) {
-                builder
+                return new CommandAPICommand(name)
                                 .withFullDescription(description.text())
                                 .withPermission(permission)
                                 .withArguments(new DoubleArgument(CommandArgumentConstants.AMOUNT, 0D)

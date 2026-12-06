@@ -8,6 +8,7 @@ import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
@@ -34,92 +35,76 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
 
     @Override
     public void setup() {
-        this.register("stats", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_STATS_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_STATS)
-                .withArguments(CommandArgumentConstants.periodArgument())
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(PlaytimePerms.COMMAND_STATS_OTHERS))
-                .executes(this::showStats))
-                .under("playtime");
-
-        this.register("top", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_TOP_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_TOP)
-                .withOptionalArguments(
-                        CommandArgumentConstants.periodArgument(),
-                        new IntegerArgument("page"))
-                .executes(this::showTop))
-                .aliases("playtop")
-                .under("playtime");
-
-        this.register("goal", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_GOAL_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_GOAL)
-                .withOptionalArguments(
-                        CommandArgumentConstants.periodArgument(),
-                        new IntegerArgument("minutes"))
-                .executes(this::goal))
-                .under("playtime");
-
-        this.register("menu", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_MENU_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_MENU)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(PlaytimePerms.COMMAND_MENU_OTHERS))
-                .executes(this::showMenu))
-                .aliases("gui")
-                .under("playtime");
-
-        this.register("calendar", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_CALENDAR_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_CALENDAR)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument()
-                                .withPermission(PlaytimePerms.COMMAND_CALENDAR_OTHERS))
-                .executes(this::showCalendar))
-                .under("playtime");
-
-        this.register("add", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_ADD_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_ADMIN_ADD)
-                .withArguments(new IntegerArgument("minutes", 1))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::addPlaytime))
-                .under("playtime");
-
-        this.register("set", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_SET_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_ADMIN_SET)
-                .withArguments(new IntegerArgument("minutes", 0))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::setPlaytime))
-                .under("playtime");
-
-        this.register("reset", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_RESET_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_ADMIN_RESET)
-                .withArguments(this.resetScopeArgument())
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::resetPlaytime))
-                .under("playtime");
-
-        this.register("reload", command -> command
-                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_RELOAD_DESC.text())
-                .withPermission(PlaytimePerms.COMMAND_ADMIN_RELOAD)
-                .executes((sender, arguments) -> {
-                    this.module.reloadModule();
-                    this.module.sendPrefixed(PlaytimeLang.ADMIN_RELOADED, sender);
-                    return 1;
-                }))
-                .under("playtime");
-
-        this.registerRoot("playtime", command -> command
+        register(new CommandAPICommand("playtime")
                 .withFullDescription(PlaytimeLang.COMMAND_PLAYTIME_DESC.text())
                 .withPermission(PlaytimePerms.COMMAND_PLAYTIME)
                 .withOptionalArguments(
                         CommandArgumentConstants.targetArgument().withPermission(PlaytimePerms.COMMAND_STATS_OTHERS))
-                .executes(this::showOwnStats));
+                .executes(this::showOwnStats)
+                .withSubcommands(
+                        new CommandAPICommand("stats")
+                                .withFullDescription(PlaytimeLang.COMMAND_STATS_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_STATS)
+                                .withArguments(CommandArgumentConstants.periodArgument())
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument().withPermission(PlaytimePerms.COMMAND_STATS_OTHERS))
+                                .executes(this::showStats),
+                        new CommandAPICommand("top")
+                                .withFullDescription(PlaytimeLang.COMMAND_TOP_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_TOP)
+                                .withAliases("playtop")
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.periodArgument(),
+                                        new IntegerArgument("page"))
+                                .executes(this::showTop),
+                        new CommandAPICommand("goal")
+                                .withFullDescription(PlaytimeLang.COMMAND_GOAL_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_GOAL)
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.periodArgument(),
+                                        new IntegerArgument("minutes"))
+                                .executes(this::goal),
+                        new CommandAPICommand("menu")
+                                .withFullDescription(PlaytimeLang.COMMAND_MENU_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_MENU)
+                                .withAliases("gui")
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument().withPermission(PlaytimePerms.COMMAND_MENU_OTHERS))
+                                .executes(this::showMenu),
+                        new CommandAPICommand("calendar")
+                                .withFullDescription(PlaytimeLang.COMMAND_CALENDAR_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_CALENDAR)
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument()
+                                                .withPermission(PlaytimePerms.COMMAND_CALENDAR_OTHERS))
+                                .executes(this::showCalendar),
+                        new CommandAPICommand("add")
+                                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_ADD_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_ADMIN_ADD)
+                                .withArguments(new IntegerArgument("minutes", 1))
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::addPlaytime),
+                        new CommandAPICommand("set")
+                                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_SET_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_ADMIN_SET)
+                                .withArguments(new IntegerArgument("minutes", 0))
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::setPlaytime),
+                        new CommandAPICommand("reset")
+                                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_RESET_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_ADMIN_RESET)
+                                .withArguments(this.resetScopeArgument())
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::resetPlaytime),
+                        new CommandAPICommand("reload")
+                                .withFullDescription(PlaytimeLang.COMMAND_ADMIN_RELOAD_DESC.text())
+                                .withPermission(PlaytimePerms.COMMAND_ADMIN_RELOAD)
+                                .executes((sender, arguments) -> {
+                                    this.module.reloadModule();
+                                    this.module.sendPrefixed(PlaytimeLang.ADMIN_RELOADED, sender);
+                                    return 1;
+                                })
+                ));
     }
 
     private Argument<String> resetScopeArgument() {

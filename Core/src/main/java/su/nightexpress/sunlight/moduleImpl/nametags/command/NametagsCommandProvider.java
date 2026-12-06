@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
@@ -37,77 +38,63 @@ public class NametagsCommandProvider extends CommandProvider<NametagsModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_TAGS, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_TAGS_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_TAGS)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::openTagsMenu))
-            .under("nametag");
-
-        this.register(COMMAND_TAG, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_TAG_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_TAG_SELECT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.tagSuggestions()))
-                .executes(this::selectTag))
-            .under("nametag");
-
-        this.register(COMMAND_PROFILES, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_PROFILES_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_PROFILES)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::openProfilesMenu))
-            .under("nametag");
-
-        this.register(COMMAND_PROFILE, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_PROFILE_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_PROFILE_SELECT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.profileSuggestions()))
-                .executes(this::selectProfile))
-            .under("nametag");
-
-        this.register(COMMAND_SET, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_SET_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_NAMETAG_SET)
-                .withArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                                info -> this.tagSuggestions()))
-                .executes(this::setTag))
-            .under("nametag");
-
-        this.register(COMMAND_GRANT, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_GRANT_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_GRANT)
-                .withArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> CommandArgumentConstants.onlinePlayerNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                                info -> this.tagSuggestions()))
-                .executes(this::grantTag))
-            .under("nametag");
-
-        this.register(COMMAND_ADMIN, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_ADMIN_DESC.text())
-                .withPermission(NametagsPerms.ADMIN)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::openAdminMenu))
-            .under("nametag");
-
-        this.register(COMMAND_RELOAD, builder -> builder
-                .withFullDescription(NametagsLang.COMMAND_RELOAD_DESC.text())
-                .withPermission(NametagsPerms.COMMAND_RELOAD)
-                .executes(this::reloadModule))
-            .under("nametag");
-
-        this.registerRoot("nametag", builder -> builder
+        register(new CommandAPICommand("nametag")
                 .withFullDescription(NametagsLang.COMMAND_NAMETAG_DESC.text())
                 .withPermission(NametagsPerms.COMMAND_TAGS)
-                .executes(this::openTagsMenu)).aliases("nametags");
+                .withAliases("nametags")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_TAGS)
+                                .withFullDescription(NametagsLang.COMMAND_TAGS_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_TAGS)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::openTagsMenu),
+                        new CommandAPICommand(COMMAND_TAG)
+                                .withFullDescription(NametagsLang.COMMAND_TAG_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_TAG_SELECT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.tagSuggestions()))
+                                .executes(this::selectTag),
+                        new CommandAPICommand(COMMAND_PROFILES)
+                                .withFullDescription(NametagsLang.COMMAND_PROFILES_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_PROFILES)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::openProfilesMenu),
+                        new CommandAPICommand(COMMAND_PROFILE)
+                                .withFullDescription(NametagsLang.COMMAND_PROFILE_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_PROFILE_SELECT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.profileSuggestions()))
+                                .executes(this::selectProfile),
+                        new CommandAPICommand(COMMAND_SET)
+                                .withFullDescription(NametagsLang.COMMAND_SET_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_NAMETAG_SET)
+                                .withArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                info -> CommandArgumentConstants.onlinePlayerNames()),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                                info -> this.tagSuggestions()))
+                                .executes(this::setTag),
+                        new CommandAPICommand(COMMAND_GRANT)
+                                .withFullDescription(NametagsLang.COMMAND_GRANT_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_GRANT)
+                                .withArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                info -> CommandArgumentConstants.onlinePlayerNames()),
+                                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                                info -> this.tagSuggestions()))
+                                .executes(this::grantTag),
+                        new CommandAPICommand(COMMAND_ADMIN)
+                                .withFullDescription(NametagsLang.COMMAND_ADMIN_DESC.text())
+                                .withPermission(NametagsPerms.ADMIN)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::openAdminMenu),
+                        new CommandAPICommand(COMMAND_RELOAD)
+                                .withFullDescription(NametagsLang.COMMAND_RELOAD_DESC.text())
+                                .withPermission(NametagsPerms.COMMAND_RELOAD)
+                                .executes(this::reloadModule))
+                .executes(this::openTagsMenu));
     }
 
     private @NotNull List<String> tagSuggestions() {

@@ -28,21 +28,21 @@ public class GodCommandProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        this.register("toggle", command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                .aliases("godmode");
+        register(new CommandAPICommand(COMMAND_ROOT)
+                .withFullDescription(EssentialLang.COMMAND_GOD_DESC.text())
+                .withPermission(EssentialPerms.COMMAND_GOD)
+                .withAliases("godmode")
+                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                .executes((sender, arguments) -> { return this.toggleGod(sender, arguments, ToggleMode.TOGGLE); })
+                .withSubcommands(this.buildCommand("toggle", ToggleMode.TOGGLE)));
     }
 
-    private void buildCommand(final CommandAPICommand command, final ToggleMode mode) {
-        command
+    private CommandAPICommand buildCommand(final String name, final ToggleMode mode) {
+        return new CommandAPICommand(name)
                 .withFullDescription(EssentialLang.COMMAND_GOD_DESC.text())
                 .withPermission(EssentialPerms.COMMAND_GOD)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.toggleGod(sender, arguments, mode);
-                });
+                .executes((sender, arguments) -> { return this.toggleGod(sender, arguments, mode); });
     }
 
     private int toggleGod(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {

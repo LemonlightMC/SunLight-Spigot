@@ -57,142 +57,117 @@ public class FriendsCommandProvider extends CommandProvider<FriendsModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_ADD, command -> command
-                .withFullDescription(FriendsLang.COMMAND_ADD_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADD)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.friendSuggestions(info.sender())))
-                .executes(this::addFriend))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_REMOVE, command -> command
-                .withFullDescription(FriendsLang.COMMAND_REMOVE_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_REMOVE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.friendSuggestions(info.sender())))
-                .executes(this::removeFriend))
-                .aliases("delete", "rm")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_ACCEPT, command -> command
-                .withFullDescription(FriendsLang.COMMAND_ACCEPT_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_ACCEPT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.incomingSuggestions(info.sender())))
-                .executes(this::acceptRequest))
-                .aliases("yes")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_DECLINE, command -> command
-                .withFullDescription(FriendsLang.COMMAND_DECLINE_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_DECLINE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.incomingSuggestions(info.sender())))
-                .executes(this::declineRequest))
-                .aliases("no", "deny")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_CANCEL, command -> command
-                .withFullDescription(FriendsLang.COMMAND_CANCEL_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_CANCEL)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.outgoingSuggestions(info.sender())))
-                .executes(this::cancelRequest))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_LIST, command -> command
-                .withFullDescription(FriendsLang.COMMAND_LIST_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_LIST)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::listFriends))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_PENDING, command -> command
-                .withFullDescription(FriendsLang.COMMAND_PENDING_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_PENDING)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes((sender, arguments) -> {
-                    this.module.openPending((Player) sender);
-                    return 1;
-                }))
-                .aliases("requests")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_BLOCKED, command -> command
-                .withFullDescription(FriendsLang.COMMAND_BLOCKED_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_BLOCKED)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes((sender, arguments) -> {
-                    this.module.openBlocked((Player) sender);
-                    return 1;
-                }))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_BLOCK, command -> command
-                .withFullDescription(FriendsLang.COMMAND_BLOCK_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_BLOCK)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.friendSuggestions(info.sender())))
-                .executes(this::blockPlayer))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_UNBLOCK, command -> command
-                .withFullDescription(FriendsLang.COMMAND_UNBLOCK_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_UNBLOCK)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.blockedSuggestions(info.sender())))
-                .executes(this::unblockPlayer))
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_FAVORITE, command -> command
-                .withFullDescription(FriendsLang.COMMAND_FAVORITE_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_FAVORITE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.friendSuggestions(info.sender())))
-                .executes(this::toggleFavorite))
-                .aliases("favourite", "pin")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_TOGGLE, command -> this.buildToggle(command, ToggleMode.TOGGLE,
-                FriendsLang.COMMAND_TOGGLE_DESC)).under(COMMAND_ROOT);
-        this.register(COMMAND_ON, command -> this.buildToggle(command, ToggleMode.ON,
-                FriendsLang.COMMAND_TOGGLE_ON_DESC)).under(COMMAND_ROOT);
-        this.register(COMMAND_OFF, command -> this.buildToggle(command, ToggleMode.OFF,
-                FriendsLang.COMMAND_TOGGLE_OFF_DESC)).under(COMMAND_ROOT);
-
-        this.register(COMMAND_JUMP, command -> command
-                .withFullDescription(FriendsLang.COMMAND_JUMP_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_JUMP)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.onlineFriendSuggestions(info.sender())))
-                .executes(this::jumpToFriend))
-                .aliases("tp", "warp")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_MESSAGE, command -> command
-                .withFullDescription(FriendsLang.COMMAND_MESSAGE_DESC.text())
-                .withPermission(FriendsPerms.COMMAND_FRIENDS_MESSAGE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> this.onlineFriendSuggestions(info.sender())),
-                        CommandArgumentConstants.greedy(CommandArgumentConstants.TEXT, info -> List.of()))
-                .executes(this::messageFriend))
-                .aliases("msg", "tell", "whisper", "w")
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
+        this.register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(FriendsLang.COMMAND_ROOT_DESC.text())
                 .withPermission(FriendsPerms.COMMAND_FRIENDS_ROOT)
+                .withAliases("friends", "f", "buddy", "bff")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_ADD)
+                                .withFullDescription(FriendsLang.COMMAND_ADD_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_ADD)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.friendSuggestions(info.sender())))
+                                .executes(this::addFriend),
+                        new CommandAPICommand(COMMAND_REMOVE)
+                                .withFullDescription(FriendsLang.COMMAND_REMOVE_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_REMOVE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.friendSuggestions(info.sender())))
+                                .executes(this::removeFriend)
+                                .withAliases("delete", "rm"),
+                        new CommandAPICommand(COMMAND_ACCEPT)
+                                .withFullDescription(FriendsLang.COMMAND_ACCEPT_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_ACCEPT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.incomingSuggestions(info.sender())))
+                                .executes(this::acceptRequest)
+                                .withAliases("yes"),
+                        new CommandAPICommand(COMMAND_DECLINE)
+                                .withFullDescription(FriendsLang.COMMAND_DECLINE_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_DECLINE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.incomingSuggestions(info.sender())))
+                                .executes(this::declineRequest)
+                                .withAliases("no", "deny"),
+                        new CommandAPICommand(COMMAND_CANCEL)
+                                .withFullDescription(FriendsLang.COMMAND_CANCEL_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_CANCEL)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.outgoingSuggestions(info.sender())))
+                                .executes(this::cancelRequest),
+                        new CommandAPICommand(COMMAND_LIST)
+                                .withFullDescription(FriendsLang.COMMAND_LIST_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_LIST)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::listFriends),
+                        new CommandAPICommand(COMMAND_PENDING)
+                                .withFullDescription(FriendsLang.COMMAND_PENDING_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_PENDING)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes((sender, arguments) -> {
+                                    this.module.openPending((Player) sender);
+                                    return 1;
+                                })
+                                .withAliases("requests"),
+                        new CommandAPICommand(COMMAND_BLOCKED)
+                                .withFullDescription(FriendsLang.COMMAND_BLOCKED_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_BLOCKED)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes((sender, arguments) -> {
+                                    this.module.openBlocked((Player) sender);
+                                    return 1;
+                                }),
+                        new CommandAPICommand(COMMAND_BLOCK)
+                                .withFullDescription(FriendsLang.COMMAND_BLOCK_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_BLOCK)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.friendSuggestions(info.sender())))
+                                .executes(this::blockPlayer),
+                        new CommandAPICommand(COMMAND_UNBLOCK)
+                                .withFullDescription(FriendsLang.COMMAND_UNBLOCK_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_UNBLOCK)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.blockedSuggestions(info.sender())))
+                                .executes(this::unblockPlayer),
+                        new CommandAPICommand(COMMAND_FAVORITE)
+                                .withFullDescription(FriendsLang.COMMAND_FAVORITE_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_FAVORITE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.friendSuggestions(info.sender())))
+                                .executes(this::toggleFavorite)
+                                .withAliases("favourite", "pin"),
+                        this.buildToggle(new CommandAPICommand(COMMAND_TOGGLE), ToggleMode.TOGGLE,
+                                FriendsLang.COMMAND_TOGGLE_DESC),
+                        this.buildToggle(new CommandAPICommand(COMMAND_ON), ToggleMode.ON,
+                                FriendsLang.COMMAND_TOGGLE_ON_DESC),
+                        this.buildToggle(new CommandAPICommand(COMMAND_OFF), ToggleMode.OFF,
+                                FriendsLang.COMMAND_TOGGLE_OFF_DESC),
+                        new CommandAPICommand(COMMAND_JUMP)
+                                .withFullDescription(FriendsLang.COMMAND_JUMP_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_JUMP)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.onlineFriendSuggestions(info.sender())))
+                                .executes(this::jumpToFriend)
+                                .withAliases("tp", "warp"),
+                        new CommandAPICommand(COMMAND_MESSAGE)
+                                .withFullDescription(FriendsLang.COMMAND_MESSAGE_DESC.text())
+                                .withPermission(FriendsPerms.COMMAND_FRIENDS_MESSAGE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.onlineFriendSuggestions(info.sender())),
+                                        CommandArgumentConstants.greedy(CommandArgumentConstants.TEXT, info -> List.of()))
+                                .executes(this::messageFriend)
+                                .withAliases("msg", "tell", "whisper", "w"))
                 .executes((sender, arguments) -> {
                     if (!(sender instanceof final Player player)) {
                         this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
@@ -204,12 +179,11 @@ public class FriendsCommandProvider extends CommandProvider<FriendsModule> {
                     }
                     this.module.openFriends(player);
                     return 1;
-                }))
-                .aliases("friends", "f", "buddy", "bff");
+                }));
     }
 
-    private void buildToggle(final CommandAPICommand command, final ToggleMode mode, final TextLocale description) {
-        command.withFullDescription(description.text())
+    private CommandAPICommand buildToggle(final CommandAPICommand command, final ToggleMode mode, final TextLocale description) {
+        return command.withFullDescription(description.text())
                 .withPermission(FriendsPerms.COMMAND_FRIENDS_TOGGLE)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
                         info -> FriendToggle.ids()),

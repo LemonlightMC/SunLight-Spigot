@@ -20,13 +20,13 @@ public class SettingsCommand extends CommandProvider<SettingsModule> {
 
     @Override
     public void setup() {
-        this.registerRoot("settings", command -> command
+                register(new CommandAPICommand("settings")
                 .withFullDescription(SettingsLang.COMMAND_SETTINGS_DESC.text())
-                .withPermission(SettingsPerms.COMMAND_SETTINGS)
-                .executes((sender, arguments) -> {
-                    return this.open(sender);
-                })
-        ).aliases("setting", "preferences", "prefs");
+                                .withPermission(SettingsPerms.COMMAND_SETTINGS)
+                                .executes((sender, arguments) -> {
+                                    return this.open(sender);
+                                })
+                .withAliases("setting", "preferences", "prefs"));
     }
 
     private int open(final CommandSender sender) {

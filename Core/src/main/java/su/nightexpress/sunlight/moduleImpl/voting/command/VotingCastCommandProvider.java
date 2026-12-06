@@ -1,11 +1,13 @@
 package su.nightexpress.sunlight.moduleImpl.voting.command;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.executors.CommandArguments;
 
@@ -46,68 +48,70 @@ public class VotingCastCommandProvider extends CommandProvider<VotingModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_VOTE, builder -> builder
+        CommandAPICommand vote = new CommandAPICommand(COMMAND_VOTE)
                 .withFullDescription(VotingLang.COMMAND_VOTE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_VOTE)
                 .withRequirement(sender -> sender instanceof Player)
                 .withOptionalArguments(this.voteArgument(), this.optionArgument())
-                .executes(this::vote))
-                .aliases("v")
-                .under(COMMAND_ROOT);
+                .executes(this::vote);
 
-        this.register(COMMAND_YES, builder -> builder
+        CommandAPICommand yes = new CommandAPICommand(COMMAND_YES)
                 .withFullDescription(VotingLang.COMMAND_YES_DESC.text())
                 .withPermission(VotingPerms.COMMAND_VOTE)
                 .withRequirement(sender -> sender instanceof Player)
                 .executes((sender, arguments) -> {
                     return this.castBuiltIn(sender, VoteOption.YES);
-                }))
-                .under(COMMAND_ROOT);
+                });
 
-        this.register(COMMAND_NO, builder -> builder
+        CommandAPICommand no = new CommandAPICommand(COMMAND_NO)
                 .withFullDescription(VotingLang.COMMAND_NO_DESC.text())
                 .withPermission(VotingPerms.COMMAND_VOTE)
                 .withRequirement(sender -> sender instanceof Player)
                 .executes((sender, arguments) -> {
                     return this.castBuiltIn(sender, VoteOption.NO);
-                }))
-                .under(COMMAND_ROOT);
+                });
 
-        this.register(COMMAND_NEUTRAL, builder -> builder
+        CommandAPICommand neutral = new CommandAPICommand(COMMAND_NEUTRAL)
                 .withFullDescription(VotingLang.COMMAND_NEUTRAL_DESC.text())
                 .withPermission(VotingPerms.COMMAND_VOTE)
                 .withRequirement(sender -> sender instanceof Player)
                 .executes((sender, arguments) -> {
                     return this.castBuiltIn(sender, VoteOption.NEUTRAL);
-                }))
-                .under(COMMAND_ROOT);
+                });
 
-        this.register(COMMAND_MY_VOTES, builder -> builder
+        CommandAPICommand myVotes = new CommandAPICommand(COMMAND_MY_VOTES)
                 .withFullDescription(VotingLang.COMMAND_MY_DESC.text())
                 .withPermission(VotingPerms.COMMAND_MY)
                 .withRequirement(sender -> sender instanceof Player)
-                .executes((sender, arguments) -> this.module.openMyVotes((Player) sender) ? 1 : 0))
-                .under(COMMAND_ROOT);
+                .executes((sender, arguments) -> {
+                    return this.module.openMyVotes((Player) sender) ? 1 : 0;
+                });
 
-        this.register(COMMAND_HISTORY, builder -> builder
+        CommandAPICommand history = new CommandAPICommand(COMMAND_HISTORY)
                 .withFullDescription(VotingLang.COMMAND_HISTORY_DESC.text())
                 .withPermission(VotingPerms.COMMAND_HISTORY)
                 .withRequirement(sender -> sender instanceof Player)
-                .executes((sender, arguments) -> this.module.openHistory((Player) sender) ? 1 : 0))
-                .under(COMMAND_ROOT);
+                .executes((sender, arguments) -> {
+                    return this.module.openHistory((Player) sender) ? 1 : 0;
+                });
 
-        this.register(COMMAND_NOTIFY, builder -> builder
+        CommandAPICommand notify = new CommandAPICommand(COMMAND_NOTIFY)
                 .withFullDescription(VotingLang.COMMAND_NOTIFY_DESC.text())
                 .withPermission(VotingPerms.COMMAND_NOTIFY)
                 .withRequirement(sender -> sender instanceof Player)
                 .withOptionalArguments(CommandArgumentConstants.string(ARGUMENT_STATE, info -> List.of("on", "off")))
-                .executes(this::handleNotify))
-                .under(COMMAND_ROOT);
+                .executes(this::handleNotify);
 
-        this.registerRoot(COMMAND_ROOT, builder -> builder
+        List<CommandAPICommand> subcommands = new ArrayList<>(List.of(vote, yes, no, neutral, myVotes, history, notify));
+        subcommands.addAll(new VotingStaffCommandProvider(this.module).buildSubcommands());
+        subcommands.addAll(new VotingTemplateCommandProvider(this.module).buildSubcommands());
+        subcommands.addAll(new VotingWizardCommandProvider(this.module).buildSubcommands());
+
+        register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(VotingLang.COMMAND_VOTING_DESC.text())
                 .withPermission(VotingPerms.COMMAND_LIST)
                 .withOptionalArguments(this.voteArgument())
+                .withSubcommands(subcommands.toArray(new CommandAPICommand[0]))
                 .executes(this::root));
     }
 

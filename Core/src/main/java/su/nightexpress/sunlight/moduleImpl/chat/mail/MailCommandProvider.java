@@ -5,6 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -27,33 +28,28 @@ public class MailCommandProvider extends CommandProvider<ChatModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_SEND, command -> command
-                .withFullDescription(ChatLang.COMMAND_MAIL_SEND_DESC.text())
-                .withPermission(ChatPerms.COMMAND_MAIL_SEND)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()),
-                        new GreedyStringArgument(CommandArgumentConstants.TEXT))
-                .executes(this::sendMail))
-                .under("mail");
-
-        this.register(COMMAND_READ, command -> command
-                .withFullDescription(ChatLang.COMMAND_MAIL_READ_DESC.text())
-                .withPermission(ChatPerms.COMMAND_MAIL_READ)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::readMails))
-                .under("mail");
-
-        this.register(COMMAND_CLEAR, command -> command
-                .withFullDescription(ChatLang.COMMAND_MAIL_CLEAR_DESC.text())
-                .withPermission(ChatPerms.COMMAND_MAIL_CLEAR)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::clearMails))
-                .under("mail");
-
-        this.registerRoot("mail", command -> command
+        register(new CommandAPICommand("mail")
                 .withFullDescription(ChatLang.COMMAND_MAIL_ROOT_DESC.text())
-                .withPermission(ChatPerms.COMMAND_MAIL_ROOT));
+                .withPermission(ChatPerms.COMMAND_MAIL_ROOT)
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_SEND)
+                                .withFullDescription(ChatLang.COMMAND_MAIL_SEND_DESC.text())
+                                .withPermission(ChatPerms.COMMAND_MAIL_SEND)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                        new GreedyStringArgument(CommandArgumentConstants.TEXT))
+                                .executes(this::sendMail),
+                        new CommandAPICommand(COMMAND_READ)
+                                .withFullDescription(ChatLang.COMMAND_MAIL_READ_DESC.text())
+                                .withPermission(ChatPerms.COMMAND_MAIL_READ)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::readMails),
+                        new CommandAPICommand(COMMAND_CLEAR)
+                                .withFullDescription(ChatLang.COMMAND_MAIL_CLEAR_DESC.text())
+                                .withPermission(ChatPerms.COMMAND_MAIL_CLEAR)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::clearMails)));
     }
 
     private int sendMail(CommandSender sender, CommandArguments arguments) {

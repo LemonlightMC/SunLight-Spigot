@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.essential.command;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -44,13 +45,14 @@ public class PlayerInfoCommandProvider extends CommandProvider<EssentialModule> 
 
         @Override
         public void setup() {
-                this.register("playerinfo", command -> command
+                register(new CommandAPICommand("playerinfo")
                                 .withFullDescription(DESCRIPTION.text())
                                 .withPermission(PERMISSION)
+                                .withAliases("seen", "whois")
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
                                 .executes((sender, arguments) -> {
                                         return this.showPlayerInfo(sender, arguments);
-                                })).aliases("seen", "whois");
+                                }));
         }
 
         private int showPlayerInfo(final CommandSender sender, final CommandArguments arguments) {

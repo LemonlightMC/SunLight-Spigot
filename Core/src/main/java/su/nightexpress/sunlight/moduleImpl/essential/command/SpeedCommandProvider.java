@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender;
 
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.IntegerArgument;
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -57,7 +58,7 @@ public class SpeedCommandProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_SPEED, command -> command
+        register(new CommandAPICommand(COMMAND_SPEED)
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)
                 .withArguments(new IntegerArgument(CommandArgumentConstants.VALUE, 1)

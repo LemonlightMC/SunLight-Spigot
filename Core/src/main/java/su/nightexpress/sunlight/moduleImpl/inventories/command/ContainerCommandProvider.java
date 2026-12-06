@@ -1,10 +1,13 @@
 package su.nightexpress.sunlight.moduleImpl.inventories.command;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.EnumLocale;
@@ -87,24 +90,26 @@ public class ContainerCommandProvider extends CommandProvider<InventoriesModule>
 
         @Override
         public void setup() {
+                List<CommandAPICommand> subcommands = new ArrayList<>();
                 Stream.of(PortableContainer.values()).forEach(container -> {
                         String permission = this.getPermission(container);
                         String label = container.label();
 
-                        this.register(label, command -> command
+                        subcommands.add(new CommandAPICommand(label)
                                         .withFullDescription(DESCRIPTION_TYPE.text().replace(SLPlaceholders.GENERIC_TYPE,
                                                         CONTAINER_LOCALE.getLocalized(container)))
                                         .withPermission(permission)
                                         .withOptionalArguments(CommandArgumentConstants.targetArgument())
                                         .executes((sender, arguments) -> {
-                                            return this.open(sender, arguments, container);
-                                        }))
-                            .under("container");
+                                                return this.open(sender, arguments, container);
+                                        }));
                 });
 
-                this.registerRoot("container", command -> command
+                register(new CommandAPICommand("container")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission(PERMISSION_ROOT)).aliases("containers", "portablecontainers");
+                                .withPermission(PERMISSION_ROOT)
+                                .withAliases("containers", "portablecontainers")
+                                .withSubcommands(subcommands.toArray(new CommandAPICommand[0])));
         }
 
         private int open(CommandSender sender, CommandArguments arguments, PortableContainer container) {

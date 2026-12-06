@@ -42,245 +42,247 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
 
     @Override
     public void setup() {
-        this.registerRoot("bank", cmd -> cmd
+                register(new CommandAPICommand("bank")
                 .withFullDescription(EconomyLang.COMMAND_BANK_DESC.text())
-                .withPermission(EconomyPerms.COMMAND_BANK)
-                .withRequirement(s -> s instanceof Player)
-                .executes((sender, args) -> {
-                    module.openBank((Player) sender);
-                    return 1;
-                }))
-                .aliases("banks");
-
-        this.register("info", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_INFO)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> info((Player) s, a)))
-                .under("bank");
-
-        this.register("balance", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_BALANCE)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(currencyArg(), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> balance((Player) s, a)))
-                .under("bank");
-
-        this.register("list", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_LIST)
-                .withRequirement(s -> s instanceof Player)
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> list((Player) s)))
-                .under("bank");
-
-        this.register("select", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_SELECT)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(bankArgRequired())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> select((Player) s, a)))
-                .under("bank");
-
-        this.register("create", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_CREATE)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new StringArgument(ARG_NAME))
-                .withOptionalArguments(new StringArgument(ARG_TYPE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(
-                        Arrays.stream(BankAccount.Type.values()).map(t -> t.name().toLowerCase(Locale.ROOT)).toList())))
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> create((Player) s, a)))
-                .under("bank");
-
-        this.register("rename", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_RENAME)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new GreedyStringArgument(ARG_NAME))
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> rename((Player) s, a)))
-                .under("bank");
-
-        this.register("type", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_TYPE)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new StringArgument(ARG_TYPE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(
-                        Arrays.stream(BankAccount.Type.values()).map(t -> t.name().toLowerCase(Locale.ROOT)).toList())))
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> setType((Player) s, a)))
-                .under("bank");
-
-        this.register("approval", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> approval((Player) s, a)))
-                .under("bank");
-
-        this.register("memberlimit", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_MEMBERLIMIT)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(memberArg())
-                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberLimit((Player) s, a)))
-                .under("bank");
-
-        this.register("audit", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_AUDIT)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(new GreedyStringArgument(ARG_FILTERS))
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> audit((Player) s, a)))
-                .under("bank");
-
-        this.register("leave", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_LEAVE)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> leave((Player) s, a)))
-                .under("bank");
-
-        this.register("disband", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_DISBAND)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> disband((Player) s, a)))
-                .under("bank");
-
-        this.register("invite", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(memberArg())
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> invite((Player) s, a)))
-                .under("bank");
-
-        this.register("accept", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(bankArgRequired())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> accept((Player) s, a)))
-                .under("bank");
-
-        this.register("deny", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(bankArgRequired())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> deny((Player) s, a)))
-                .under("bank");
-
-        this.register("invites", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
-                .withRequirement(s -> s instanceof Player)
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> invites((Player) s)))
-                .under("bank");
-
-        this.register("deposit", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
-                .withOptionalArguments(currencyArg(), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> bankDeposit((Player) s, a)))
-                .under("bank");
-
-        this.register("withdraw", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
-                .withOptionalArguments(currencyArg(), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> bankWithdraw((Player) s, a)))
-                .under("bank");
-
-        this.register("depositall", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_DEPOSIT_ALL)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(currencyArg(), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> depositAll((Player) s, a)))
-                .under("bank");
-
-        this.register("withdrawall", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_WITHDRAW_ALL)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(currencyArg(), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> withdrawAll((Player) s, a)))
-                .under("bank");
-
-        this.register("settings", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_SETTINGS)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> settingsCmd((Player) s, a)))
-                .under("bank");
-
-        this.register("menu", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_MENU)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> menu((Player) s, a)))
-                .under("bank");
-
-        this.register("members", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_MEMBERS)
-                .withRequirement(s -> s instanceof Player)
+                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                .withRequirement(s -> s instanceof Player)
+                                .executes((sender, args) -> {
+                                    module.openBank((Player) sender);
+                                    return 1;
+                                })
+                .withAliases("banks")
                 .withSubcommands(
-                        new CommandAPICommand("add").withArguments(memberArg()).withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberAdd((Player) s, a)),
-                        new CommandAPICommand("remove").withArguments(memberArg()).withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberRemove((Player) s, a)),
-                        new CommandAPICommand("list").withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> membersList((Player) s, a)),
-                        new CommandAPICommand("removeall").withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> membersRemoveAll((Player) s, a))
-                )
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> membersList((Player) s, a)))
-                .under("bank");
+                        new CommandAPICommand("info")
+                                .withPermission(EconomyPerms.COMMAND_BANK_INFO)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> info((Player) s, a)),
+                        new CommandAPICommand("balance")
+                                .withPermission(EconomyPerms.COMMAND_BANK_BALANCE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(currencyArg(), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> balance((Player) s, a)),
+                        new CommandAPICommand("list")
+                                .withPermission(EconomyPerms.COMMAND_BANK_LIST)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> list((Player) s)),
+                        new CommandAPICommand("select")
+                                .withPermission(EconomyPerms.COMMAND_BANK_SELECT)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(bankArgRequired())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> select((Player) s, a)),
+                        new CommandAPICommand("create")
+                                .withPermission(EconomyPerms.COMMAND_BANK_CREATE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new StringArgument(ARG_NAME))
+                                                .withOptionalArguments(new StringArgument(ARG_TYPE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(
+                                                        Arrays.stream(BankAccount.Type.values()).map(t -> t.name().toLowerCase(Locale.ROOT)).toList())))
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> create((Player) s, a)),
+                        new CommandAPICommand("rename")
+                                .withPermission(EconomyPerms.COMMAND_BANK_RENAME)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new GreedyStringArgument(ARG_NAME))
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> rename((Player) s, a)),
+                        new CommandAPICommand("type")
+                                .withPermission(EconomyPerms.COMMAND_BANK_TYPE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new StringArgument(ARG_TYPE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(
+                                                        Arrays.stream(BankAccount.Type.values()).map(t -> t.name().toLowerCase(Locale.ROOT)).toList())))
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> setType((Player) s, a)),
+                        new CommandAPICommand("approval")
+                                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> approval((Player) s, a)),
+                        new CommandAPICommand("memberlimit")
+                                .withPermission(EconomyPerms.COMMAND_BANK_MEMBERLIMIT)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(memberArg())
+                                                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberLimit((Player) s, a)),
+                        new CommandAPICommand("audit")
+                                .withPermission(EconomyPerms.COMMAND_BANK_AUDIT)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(new GreedyStringArgument(ARG_FILTERS))
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> audit((Player) s, a)),
+                        new CommandAPICommand("leave")
+                                .withPermission(EconomyPerms.COMMAND_BANK_LEAVE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> leave((Player) s, a)),
+                        new CommandAPICommand("disband")
+                                .withPermission(EconomyPerms.COMMAND_BANK_DISBAND)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> disband((Player) s, a)),
+                        new CommandAPICommand("invite")
+                                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(memberArg())
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> invite((Player) s, a)),
+                        new CommandAPICommand("accept")
+                                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(bankArgRequired())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> accept((Player) s, a)),
+                        new CommandAPICommand("deny")
+                                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(bankArgRequired())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> deny((Player) s, a)),
+                        new CommandAPICommand("invites")
+                                .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> invites((Player) s)),
+                        new CommandAPICommand("deposit")
+                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
+                                                .withOptionalArguments(currencyArg(), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> bankDeposit((Player) s, a)),
+                        new CommandAPICommand("withdraw")
+                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
+                                                .withOptionalArguments(currencyArg(), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> bankWithdraw((Player) s, a)),
+                        new CommandAPICommand("depositall")
+                                .withPermission(EconomyPerms.COMMAND_BANK_DEPOSIT_ALL)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(currencyArg(), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> depositAll((Player) s, a)),
+                        new CommandAPICommand("withdrawall")
+                                .withPermission(EconomyPerms.COMMAND_BANK_WITHDRAW_ALL)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(currencyArg(), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> withdrawAll((Player) s, a)),
+                        new CommandAPICommand("settings")
+                                .withPermission(EconomyPerms.COMMAND_BANK_SETTINGS)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> settingsCmd((Player) s, a)),
+                        new CommandAPICommand("menu")
+                                .withPermission(EconomyPerms.COMMAND_BANK_MENU)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> menu((Player) s, a)),
+                        new CommandAPICommand("members")
+                                .withPermission(EconomyPerms.COMMAND_BANK_MEMBERS)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withSubcommands(
+                                                        new CommandAPICommand("add").withArguments(memberArg()).withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberAdd((Player) s, a)),
+                                                        new CommandAPICommand("remove").withArguments(memberArg()).withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberRemove((Player) s, a)),
+                                                        new CommandAPICommand("list").withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> membersList((Player) s, a)),
+                                                        new CommandAPICommand("removeall").withOptionalArguments(bankArg()).executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> membersRemoveAll((Player) s, a))
+                                                )
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> membersList((Player) s, a)),
+                        new CommandAPICommand("role")
+                                .withPermission(EconomyPerms.COMMAND_BANK_ROLE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(memberArg(), new StringArgument(ARG_ROLE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(roleIds())))
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> setRole((Player) s, a)),
+                        new CommandAPICommand("roles")
+                                .withPermission(EconomyPerms.COMMAND_BANK_ROLE)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .executes((sender, args) -> {
+                                                    sender.sendMessage("§6Bank roles: §f" + String.join(", ", roleIds()));
+                                                    sender.sendMessage("§6Bank perms: §f" + Arrays.stream(BankPerm.values()).map(BankPerm::id).collect(Collectors.joining(", ")));
+                                                    return 1;
+                                                }),
+                        new CommandAPICommand("limits")
+                                .withPermission(EconomyPerms.COMMAND_BANK_LIMITS)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new StringArgument(ARG_LIMIT_TYPE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings("withdraw", "deposit")))
+                                                .withOptionalArguments(new DoubleArgument(ARG_VALUE, -1D), bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> limits((Player) s, a)),
+                        new CommandAPICommand("perm")
+                                .withPermission(EconomyPerms.COMMAND_BANK_PERM)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(memberArg(), new StringArgument(ARG_PERM).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(
+                                                        Arrays.stream(BankPerm.values()).map(BankPerm::id).toList())), new StringArgument(ARG_ENABLED).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings("true", "false", "toggle")))
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberPerm((Player) s, a)),
+                        new CommandAPICommand("requests")
+                                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> requests((Player) s, a)),
+                        new CommandAPICommand("approve")
+                                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new StringArgument("requestId"))
+                                                .withOptionalArguments(bankArg())
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> approve((Player) s, a)),
+                        new CommandAPICommand("denyrequest")
+                                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
+                                                .withRequirement(s -> s instanceof Player)
+                                                .withArguments(new StringArgument("requestId"))
+                                                .withOptionalArguments(new GreedyStringArgument(ARG_NOTE))
+                                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> denyRequest((Player) s, a))
+                ));
 
-        this.register("role", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_ROLE)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(memberArg(), new StringArgument(ARG_ROLE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(roleIds())))
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> setRole((Player) s, a)))
-                .under("bank");
+        
 
-        this.register("roles", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_ROLE)
-                .withRequirement(s -> s instanceof Player)
-                .executes((sender, args) -> {
-                    sender.sendMessage("§6Bank roles: §f" + String.join(", ", roleIds()));
-                    sender.sendMessage("§6Bank perms: §f" + Arrays.stream(BankPerm.values()).map(BankPerm::id).collect(Collectors.joining(", ")));
-                    return 1;
-                }))
-                .under("bank");
+        
 
-        this.register("limits", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_LIMITS)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new StringArgument(ARG_LIMIT_TYPE).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings("withdraw", "deposit")))
-                .withOptionalArguments(new DoubleArgument(ARG_VALUE, -1D), bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> limits((Player) s, a)))
-                .under("bank");
+        
 
-        this.register("perm", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_PERM)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(memberArg(), new StringArgument(ARG_PERM).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings(
-                        Arrays.stream(BankPerm.values()).map(BankPerm::id).toList())), new StringArgument(ARG_ENABLED).replaceSuggestions(dev.jorel.commandapi.arguments.ArgumentSuggestions.strings("true", "false", "toggle")))
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> memberPerm((Player) s, a)))
-                .under("bank");
+        
 
-        this.register("requests", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
-                .withRequirement(s -> s instanceof Player)
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> requests((Player) s, a)))
-                .under("bank");
+        
 
-        this.register("approve", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new StringArgument("requestId"))
-                .withOptionalArguments(bankArg())
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> approve((Player) s, a)))
-                .under("bank");
+        
 
-        this.register("denyrequest", cmd -> cmd
-                .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
-                .withRequirement(s -> s instanceof Player)
-                .withArguments(new StringArgument("requestId"))
-                .withOptionalArguments(new GreedyStringArgument(ARG_NOTE))
-                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> denyRequest((Player) s, a)))
-                .under("bank");
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+
+        
     }
 
     private StringArgument bankArg() {

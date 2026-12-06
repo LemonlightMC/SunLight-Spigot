@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
@@ -44,44 +45,40 @@ public class ReportsStaffCommandProvider extends CommandProvider<ReportsModule> 
 
     @Override
     public void setup() {
-        this.register(COMMAND_LIST, builder -> builder
+        CommandAPICommand list = new CommandAPICommand(COMMAND_LIST)
                 .withFullDescription(ReportsLang.COMMAND_LIST_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORTS)
                 .withRequirement(sender -> sender instanceof Player)
                 .withOptionalArguments(CommandArgumentConstants.string(ARG_FILTER,
                         info -> Utils.getEnumNames(ReportFilter.class)))
-                .executes(this::list))
-            .under("reports");
+                .executes(this::list);
 
-        this.register(COMMAND_VIEW, builder -> builder
+        CommandAPICommand view = new CommandAPICommand(COMMAND_VIEW)
                 .withFullDescription(ReportsLang.COMMAND_VIEW_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORTS)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.reportArgument())
-                .executes(this::view))
-            .under("reports");
+                .executes(this::view);
 
-        this.register(COMMAND_CLAIM, builder -> builder
+        CommandAPICommand claim = new CommandAPICommand(COMMAND_CLAIM)
                 .withFullDescription(ReportsLang.COMMAND_CLAIM_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_CLAIM)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.reportArgument())
                 .executes((sender, arguments) -> {
                     return this.withReport(sender, arguments, this.module::claim);
-                }))
-            .under("reports");
+                });
 
-        this.register(COMMAND_RELEASE, builder -> builder
+        CommandAPICommand release = new CommandAPICommand(COMMAND_RELEASE)
                 .withFullDescription(ReportsLang.COMMAND_RELEASE_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_CLAIM)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.reportArgument())
                 .executes((sender, arguments) -> {
                     return this.withReport(sender, arguments, this.module::release);
-                }))
-            .under("reports");
+                });
 
-        this.register(COMMAND_RESOLVE, builder -> builder
+        CommandAPICommand resolve = new CommandAPICommand(COMMAND_RESOLVE)
                 .withFullDescription(ReportsLang.COMMAND_RESOLVE_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_RESOLVE)
                 .withRequirement(sender -> sender instanceof Player)
@@ -89,10 +86,9 @@ public class ReportsStaffCommandProvider extends CommandProvider<ReportsModule> 
                 .withOptionalArguments(CommandArgumentConstants.greedy(ARG_NOTE, info -> List.of()))
                 .executes((sender, arguments) -> {
                     return this.conclude(sender, arguments, ReportStatus.RESOLVED);
-                }))
-            .under("reports");
+                });
 
-        this.register(COMMAND_DENY, builder -> builder
+        CommandAPICommand deny = new CommandAPICommand(COMMAND_DENY)
                 .withFullDescription(ReportsLang.COMMAND_DENY_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_DENY)
                 .withRequirement(sender -> sender instanceof Player)
@@ -100,54 +96,49 @@ public class ReportsStaffCommandProvider extends CommandProvider<ReportsModule> 
                 .withOptionalArguments(CommandArgumentConstants.greedy(ARG_NOTE, info -> List.of()))
                 .executes((sender, arguments) -> {
                     return this.conclude(sender, arguments, ReportStatus.DENIED);
-                }))
-            .under("reports");
+                });
 
-        this.register(COMMAND_NOTE, builder -> builder
+        CommandAPICommand note = new CommandAPICommand(COMMAND_NOTE)
                 .withFullDescription(ReportsLang.COMMAND_NOTE_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_NOTE)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.reportArgument(), new GreedyStringArgument(ARG_NOTE))
-                .executes(this::note))
-            .under("reports");
+                .executes(this::note);
 
-        this.register(COMMAND_TELEPORT, builder -> builder
+        CommandAPICommand teleport = new CommandAPICommand(COMMAND_TELEPORT)
                 .withFullDescription(ReportsLang.COMMAND_TELEPORT_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_TELEPORT)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.reportArgument())
-                .executes(this::teleport))
-            .under("reports");
+                .executes(this::teleport);
 
-        this.register(COMMAND_DELETE, builder -> builder
+        CommandAPICommand delete = new CommandAPICommand(COMMAND_DELETE)
                 .withFullDescription(ReportsLang.COMMAND_DELETE_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_DELETE)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(this.reportArgument())
                 .executes((sender, arguments) -> {
                     return this.withReport(sender, arguments, this.module::deleteReport);
-                }))
-            .under("reports");
+                });
 
-        this.register(COMMAND_STATS, builder -> builder
+        CommandAPICommand stats = new CommandAPICommand(COMMAND_STATS)
                 .withFullDescription(ReportsLang.COMMAND_STATS_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORTS_STATS)
                 .withRequirement(sender -> sender instanceof Player)
-                .executes(this::stats))
-            .under("reports");
+                .executes(this::stats);
 
-        this.register(COMMAND_CASE, builder -> builder
+        CommandAPICommand reportCase = new CommandAPICommand(COMMAND_CASE)
                 .withFullDescription(ReportsLang.COMMAND_CASE_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORTS)
                 .withRequirement(sender -> sender instanceof Player)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
                         info -> CommandArgumentConstants.onlinePlayerNames()))
-                .executes(this::openCase))
-            .under("reports");
+                .executes(this::openCase);
 
-        this.registerRoot("reports", builder -> builder
+        register(new CommandAPICommand("reports")
                 .withFullDescription(ReportsLang.COMMAND_REPORTS_ROOT_DESC.text())
-                .withPermission(ReportsPerms.COMMAND_REPORTS));
+                .withPermission(ReportsPerms.COMMAND_REPORTS)
+                .withSubcommands(list, view, claim, release, resolve, deny, note, teleport, delete, stats, reportCase));
     }
 
     private int stats(final CommandSender sender, final CommandArguments arguments) {

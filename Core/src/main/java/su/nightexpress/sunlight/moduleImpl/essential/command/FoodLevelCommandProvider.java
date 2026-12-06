@@ -107,34 +107,24 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
 
         @Override
         public void setup() {
-                this.register(COMMAND_ADD,
-                                command -> this.buildModeCommand(command, DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD))
-                                .under("foodlevel");
-                this.register(COMMAND_SET,
-                                command -> this.buildModeCommand(command, DESCRIPTION_SET, PERM_SET, ModifyMode.SET))
-                                .under("foodlevel");
-                this.register(COMMAND_REMOVE,
-                                command -> this.buildModeCommand(command, DESCRIPTION_REMOVE, PERM_REMOVE,
-                                                ModifyMode.REMOVE))
-                                .under("foodlevel");
-
-                this.register(COMMAND_RESTORE, command -> command
-                                .withFullDescription(DESCRIPTION_RESTORE.text())
-                                .withPermission(PERM_RESTORE)
-                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                        return this.restoreFood(sender, arguments);
-                                }))
-                                .under("foodlevel");
-
-                this.registerRoot("foodlevel", command -> command
+                register(new CommandAPICommand("foodlevel")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission(PERM_ROOT));
+                                .withPermission(PERM_ROOT)
+                                .withSubcommands(
+                                                this.buildModeCommand(COMMAND_ADD, DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD),
+                                                this.buildModeCommand(COMMAND_SET, DESCRIPTION_SET, PERM_SET, ModifyMode.SET),
+                                                this.buildModeCommand(COMMAND_REMOVE, DESCRIPTION_REMOVE, PERM_REMOVE, ModifyMode.REMOVE),
+                                                new CommandAPICommand(COMMAND_RESTORE)
+                                                                .withFullDescription(DESCRIPTION_RESTORE.text())
+                                                                .withPermission(PERM_RESTORE)
+                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                                .executes((sender, arguments) -> { return this.restoreFood(sender, arguments); })
+                                ));
         }
 
-        private void buildModeCommand(final CommandAPICommand command, final TextLocale description,
+        private CommandAPICommand buildModeCommand(final String name, final TextLocale description,
                         final String permission, final ModifyMode mode) {
-                command
+                return new CommandAPICommand(name)
                                 .withFullDescription(description.text())
                                 .withPermission(permission)
                                 .withArguments(new IntegerArgument(CommandArgumentConstants.AMOUNT, 0)
@@ -143,9 +133,7 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
                                                                                 .boxed()
                                                                                 .map(String::valueOf).toList())))
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                        return this.modifyFood(sender, arguments, mode);
-                                });
+                                .executes((sender, arguments) -> { return this.modifyFood(sender, arguments, mode); });
         }
 
         private int modifyFood(final CommandSender sender, final CommandArguments arguments, final ModifyMode mode) {

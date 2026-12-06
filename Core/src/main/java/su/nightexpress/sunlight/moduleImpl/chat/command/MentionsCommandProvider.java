@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.chat.command;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
@@ -29,29 +30,19 @@ public class MentionsCommandProvider extends CommandProvider<ChatModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_TOGGLE, command -> {
-            this.buildToggleCommand(command, ChatLang.COMMAND_MENTIONS_TOGGLE_DESC.text(), ToggleMode.TOGGLE);
-        })
-            .under("mentions");
-
-        this.register(COMMAND_ON, command -> {
-            this.buildToggleCommand(command, ChatLang.COMMAND_MENTIONS_ON_DESC.text(), ToggleMode.ON);
-        })
-            .under("mentions");
-
-        this.register(COMMAND_OFF, command -> {
-            this.buildToggleCommand(command, ChatLang.COMMAND_MENTIONS_OFF_DESC.text(), ToggleMode.OFF);
-        })
-            .under("mentions");
-
-        this.registerRoot("mentions", command -> command
+        register(new CommandAPICommand("mentions")
                 .withFullDescription(ChatLang.COMMAND_MENTIONS_ROOT_DESC.text())
-                .withPermission(ChatPerms.COMMAND_MENTIONS_ROOT)).aliases("mention");
+                .withPermission(ChatPerms.COMMAND_MENTIONS_ROOT)
+                .withAliases("mention")
+                .withSubcommands(
+                        this.buildToggleCommand(COMMAND_TOGGLE, ChatLang.COMMAND_MENTIONS_TOGGLE_DESC.text(), ToggleMode.TOGGLE),
+                        this.buildToggleCommand(COMMAND_ON, ChatLang.COMMAND_MENTIONS_ON_DESC.text(), ToggleMode.ON),
+                        this.buildToggleCommand(COMMAND_OFF, ChatLang.COMMAND_MENTIONS_OFF_DESC.text(), ToggleMode.OFF)));
     }
 
-    private void buildToggleCommand(dev.jorel.commandapi.CommandAPICommand builder, String description,
+    private CommandAPICommand buildToggleCommand(String name, String description,
             ToggleMode mode) {
-        builder
+        return new CommandAPICommand(name)
                 .withFullDescription(description)
                 .withPermission(ChatPerms.COMMAND_MENTIONS_TOGGLE)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())

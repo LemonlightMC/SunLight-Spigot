@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.user.UserInfo;
@@ -34,67 +35,57 @@ public class HomeCommonCommandProvider extends CommandProvider<HomesModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_DELETE, command -> command
-                .withFullDescription(HomesLang.COMMAND_DELETE_HOME_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_DELETE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_HOME,
-                        info -> this.ownHomeSuggestions(info.sender())))
-                .executes(this::deleteHome))
-            .under("homes");
-
-        this.register(COMMAND_LIST, command -> command
-                .withFullDescription(HomesLang.COMMAND_HOME_LIST_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_LIST)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::listHomes))
-            .under("homes");
-
-        this.register(COMMAND_SET, command -> command
-                .withFullDescription(HomesLang.COMMAND_SET_HOME_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_SET)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.ownHomeSuggestions(info.sender())))
-                .executes(this::setHome))
-            .under("homes");
-
-        this.register(COMMAND_TELEPORT, command -> command
-                .withFullDescription(HomesLang.COMMAND_TELEPORT_HOME_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_TELEPORT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_HOME,
-                        info -> this.ownHomeSuggestions(info.sender())))
-                .executes(this::teleportToHome))
-            .under("homes");
-
-        this.register(COMMAND_VISIT, command -> command
-                .withFullDescription(HomesLang.COMMAND_VISIT_HOME_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_VISIT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                info -> this.visitOwnerSuggestions(info.sender())),
-                        CommandArgumentConstants.string(ARG_HOME,
-                                info -> this.visitHomeSuggestions(info.sender())))
-                .executes(this::visitHome))
-            .under("homes");
-
-        this.register(COMMAND_INVITE, command -> command
-                .withFullDescription(HomesLang.COMMAND_HOME_INVITE_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_INVITE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_HOME,
-                        info -> this.ownHomeSuggestions(info.sender())))
-                .executes(this::inviteHome))
-            .under("homes");
-
-        this.registerRoot("homes", command -> command
+        this.register(new CommandAPICommand("homes")
                 .withFullDescription(HomesLang.COMMAND_HOMES_ROOT_DESC.text())
-                .withPermission(HomesPerms.COMMAND_HOMES_ROOT)).aliases("home");
+                .withPermission(HomesPerms.COMMAND_HOMES_ROOT)
+                .withAliases("home")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_DELETE)
+                                .withFullDescription(HomesLang.COMMAND_DELETE_HOME_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_DELETE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(ARG_HOME,
+                                        info -> this.ownHomeSuggestions(info.sender())))
+                                .executes(this::deleteHome),
+                        new CommandAPICommand(COMMAND_LIST)
+                                .withFullDescription(HomesLang.COMMAND_HOME_LIST_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_LIST)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::listHomes),
+                        new CommandAPICommand(COMMAND_SET)
+                                .withFullDescription(HomesLang.COMMAND_SET_HOME_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_SET)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.ownHomeSuggestions(info.sender())))
+                                .executes(this::setHome),
+                        new CommandAPICommand(COMMAND_TELEPORT)
+                                .withFullDescription(HomesLang.COMMAND_TELEPORT_HOME_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_TELEPORT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withOptionalArguments(CommandArgumentConstants.string(ARG_HOME,
+                                        info -> this.ownHomeSuggestions(info.sender())))
+                                .executes(this::teleportToHome),
+                        new CommandAPICommand(COMMAND_VISIT)
+                                .withFullDescription(HomesLang.COMMAND_VISIT_HOME_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_VISIT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                info -> this.visitOwnerSuggestions(info.sender())),
+                                        CommandArgumentConstants.string(ARG_HOME,
+                                                info -> this.visitHomeSuggestions(info.sender())))
+                                .executes(this::visitHome),
+                        new CommandAPICommand(COMMAND_INVITE)
+                                .withFullDescription(HomesLang.COMMAND_HOME_INVITE_DESC.text())
+                                .withPermission(HomesPerms.COMMAND_HOMES_INVITE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .withOptionalArguments(CommandArgumentConstants.string(ARG_HOME,
+                                        info -> this.ownHomeSuggestions(info.sender())))
+                                .executes(this::inviteHome)));
     }
 
     private List<String> ownHomeSuggestions(final CommandSender sender) {

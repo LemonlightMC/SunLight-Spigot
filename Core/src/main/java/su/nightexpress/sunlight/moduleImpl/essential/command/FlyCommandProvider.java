@@ -50,30 +50,22 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
 
         @Override
         public void setup() {
-                this.register("toggle", command -> this.buildCommand(command,
-                                DESCRIPTION_TOGGLE, ToggleMode.TOGGLE))
-                                .under("fly");
-                this.register("on", command -> this.buildCommand(command,
-                                DESCRIPTION_ON, ToggleMode.ON))
-                                .under("fly");
-                this.register("off", command -> this.buildCommand(command,
-                                DESCRIPTION_OFF, ToggleMode.OFF))
-                                .under("fly");
-
-                this.registerRoot("fly", command -> command
+                register(new CommandAPICommand("fly")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission("sunlight.command.fly"));
+                                .withPermission("sunlight.command.fly")
+                                .withSubcommands(
+                                                this.buildCommand("toggle", DESCRIPTION_TOGGLE, ToggleMode.TOGGLE),
+                                                this.buildCommand("on", DESCRIPTION_ON, ToggleMode.ON),
+                                                this.buildCommand("off", DESCRIPTION_OFF, ToggleMode.OFF)
+                                ));
         }
 
-        private void buildCommand(final CommandAPICommand command, final TextLocale description,
-                        final ToggleMode mode) {
-                command
+        private CommandAPICommand buildCommand(final String name, final TextLocale description, final ToggleMode mode) {
+                return new CommandAPICommand(name)
                                 .withFullDescription(description.text())
                                 .withPermission("sunlight.command.fly")
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                        return this.toggleFly(sender, arguments, mode);
-                                });
+                                .executes((sender, arguments) -> { return this.toggleFly(sender, arguments, mode); });
         }
 
         private int toggleFly(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {

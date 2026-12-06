@@ -47,66 +47,43 @@ public class PTPCommands extends CommandProvider<PTPModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_ACCEPT, command -> {
-            command.withFullDescription(PTPLang.COMMAND_ACCEPT_DESC.text())
-                    .withPermission(PTPPerms.COMMAND_ACCEPT)
-                    .withRequirement(sender -> sender instanceof Player)
-                    .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                            info -> this.requestSuggestions(info.sender())))
-                    .executes((sender, arguments) -> {
-                        return this.acceptOrDecline(sender, arguments, true);
-                    });
-        })
-            .aliases(ACCEPT_NAME)
-            .under(COMMAND_ROOT);
-
-        this.register(COMMAND_DECLINE, command -> {
-            command.withFullDescription(PTPLang.COMMAND_DECLINE_DESC.text())
-                    .withPermission(PTPPerms.COMMAND_DECLINE)
-                    .withRequirement(sender -> sender instanceof Player)
-                    .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                            info -> this.requestSuggestions(info.sender())))
-                    .executes((sender, arguments) -> {
-                        return this.acceptOrDecline(sender, arguments, false);
-                    });
-        })
-            .aliases(DECLINE_NAME)
-            .under(COMMAND_ROOT);
-
-        this.register(COMMAND_REQUEST, command -> {
-            command.withFullDescription(PTPLang.COMMAND_REQUEST_DESC.text())
-                    .withPermission(PTPPerms.COMMAND_REQUEST)
-                    .withRequirement(sender -> sender instanceof Player)
-                    .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                            info -> CommandArgumentConstants.onlinePlayerNames()))
-                    .executes((sender, arguments) -> {
-                        return this.sendRequest(sender, arguments, TeleportMode.REQUEST);
-                    });
-        })
-            .under(COMMAND_ROOT);
-
-        this.register(COMMAND_INVITE, command -> {
-            command.withFullDescription(PTPLang.COMMAND_INVITE_DESC.text())
-                    .withPermission(PTPPerms.COMMAND_INVITE)
-                    .withRequirement(sender -> sender instanceof Player)
-                    .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                            info -> CommandArgumentConstants.onlinePlayerNames()))
-                    .executes((sender, arguments) -> {
-                        return this.sendRequest(sender, arguments, TeleportMode.INVITE);
-                    });
-        })
-            .under(COMMAND_ROOT);
-
-        this.register(COMMAND_TOGGLE, command -> this.buildRequests(command, ToggleMode.TOGGLE))
-            .under(COMMAND_ROOT);
-        this.register(COMMAND_ON, command -> this.buildRequests(command, ToggleMode.ON))
-            .under(COMMAND_ROOT);
-        this.register(COMMAND_OFF, command -> this.buildRequests(command, ToggleMode.OFF))
-            .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
+        this.register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(PTPLang.COMMAND_PTP_DESC.text())
-                .withPermission(PTPPerms.COMMAND_ROOT));
+                .withPermission(PTPPerms.COMMAND_ROOT)
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_ACCEPT)
+                                .withFullDescription(PTPLang.COMMAND_ACCEPT_DESC.text())
+                                .withPermission(PTPPerms.COMMAND_ACCEPT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withAliases(ACCEPT_NAME)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.requestSuggestions(info.sender())))
+                                .executes((sender, arguments) -> { return this.acceptOrDecline(sender, arguments, true); }),
+                        new CommandAPICommand(COMMAND_DECLINE)
+                                .withFullDescription(PTPLang.COMMAND_DECLINE_DESC.text())
+                                .withPermission(PTPPerms.COMMAND_DECLINE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withAliases(DECLINE_NAME)
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> this.requestSuggestions(info.sender())))
+                                .executes((sender, arguments) -> { return this.acceptOrDecline(sender, arguments, false); }),
+                        new CommandAPICommand(COMMAND_REQUEST)
+                                .withFullDescription(PTPLang.COMMAND_REQUEST_DESC.text())
+                                .withPermission(PTPPerms.COMMAND_REQUEST)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .executes((sender, arguments) -> { return this.sendRequest(sender, arguments, TeleportMode.REQUEST); }),
+                        new CommandAPICommand(COMMAND_INVITE)
+                                .withFullDescription(PTPLang.COMMAND_INVITE_DESC.text())
+                                .withPermission(PTPPerms.COMMAND_INVITE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                .executes((sender, arguments) -> { return this.sendRequest(sender, arguments, TeleportMode.INVITE); }),
+                        this.buildRequests(COMMAND_TOGGLE, ToggleMode.TOGGLE),
+                        this.buildRequests(COMMAND_ON, ToggleMode.ON),
+                        this.buildRequests(COMMAND_OFF, ToggleMode.OFF)));
     }
 
     private List<String> requestSuggestions(final CommandSender sender) {
@@ -117,19 +94,18 @@ public class PTPCommands extends CommandProvider<PTPModule> {
                 Objects::nonNull).map(Player::getName).toList();
     }
 
-    private void buildRequests(final CommandAPICommand command, final ToggleMode mode) {
+    private CommandAPICommand buildRequests(final String name, final ToggleMode mode) {
         final TextLocale description = switch (mode) {
             case TOGGLE -> PTPLang.COMMAND_REQUESTS_TOGGLE_DESC;
             case ON -> PTPLang.COMMAND_REQUESTS_ON_DESC;
             case OFF -> PTPLang.COMMAND_REQUESTS_OFF_DESC;
         };
 
-        command.withFullDescription(description.text())
+        return new CommandAPICommand(name)
+                .withFullDescription(description.text())
                 .withPermission(PTPPerms.COMMAND_REQUESTS)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                        return this.toggleRequests(sender, arguments, mode);
-                    });
+                .executes((sender, arguments) -> { return this.toggleRequests(sender, arguments, mode); });
     }
 
     private int acceptOrDecline(final CommandSender sender, final CommandArguments arguments,

@@ -23,28 +23,25 @@ public class HistoryCommandsProvider extends CommandProvider<BansModule> {
 
     @Override
     public void setup() {
-        this.register("banhistory",
-                builder -> this.builder(builder, PunishmentType.BAN));
-        this.register("mutehistory",
-                builder -> this.builder(builder, PunishmentType.MUTE));
-        this.register("warnhistory",
-                builder -> this.builder(builder, PunishmentType.WARN));
+        register(this.build("banhistory", PunishmentType.BAN));
+        register(this.build("mutehistory", PunishmentType.MUTE));
+        register(this.build("warnhistory", PunishmentType.WARN));
     }
 
-    private void builder(dev.jorel.commandapi.CommandAPICommand builder, PunishmentType type) {
-        String description = switch (type) {
+    private dev.jorel.commandapi.CommandAPICommand build(final String name, final PunishmentType type) {
+        final String description = switch (type) {
             case BAN -> BansLang.COMMAND_BAN_HISTORY_DESC.text();
             case MUTE -> BansLang.COMMAND_MUTE_HISTORY_DESC.text();
             case WARN -> BansLang.COMMAND_WARN_HISTORY_DESC.text();
         };
 
-        String permission = switch (type) {
+        final String permission = switch (type) {
             case BAN -> BansPerms.COMMAND_BAN_HISTORY;
             case MUTE -> BansPerms.COMMAND_MUTE_HISTORY;
             case WARN -> BansPerms.COMMAND_WARN_HISTORY;
         };
 
-        builder
+        return new dev.jorel.commandapi.CommandAPICommand(name)
                 .withFullDescription(description)
                 .withPermission(permission)
                 .withRequirement(sender -> sender instanceof Player)

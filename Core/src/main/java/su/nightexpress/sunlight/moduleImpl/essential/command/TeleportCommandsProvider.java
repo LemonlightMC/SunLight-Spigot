@@ -11,6 +11,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.arguments.WorldArgument;
@@ -136,77 +137,79 @@ public class TeleportCommandsProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        this.register("coords", command -> command
-                .withFullDescription(DESCRIPTION_LOCATION.text())
-                .withPermission(PERMISSION_LOCATION)
-                .withArguments(
-                        new IntegerArgument(CommandArgumentConstants.X)
-                                .replaceSuggestions(this.blockCoordinate(Block::getX)),
-                        new IntegerArgument(CommandArgumentConstants.Y)
-                                .replaceSuggestions(this.blockCoordinate(Block::getY)),
-                        new IntegerArgument(CommandArgumentConstants.Z)
-                                .replaceSuggestions(this.blockCoordinate(Block::getZ)))
-                .withOptionalArguments(new WorldArgument(CommandArgumentConstants.WORLD))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.teleportToCoords(sender, arguments);
-                }))
-                .aliases("tppos")
-                .under(COMMAND_ROOT);
+        
 
-        this.register("player", command -> command
-                .withFullDescription(DESCRIPTION_SEND.text())
-                .withPermission(PERMISSION_MOVE)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()),
-                        CommandArgumentConstants.string(CommandArgumentConstants.DESTINATION,
-                                info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.movePlayerToOther(sender, arguments);
-                }))
-                .aliases("tpplayer")
-                .under(COMMAND_ROOT);
+        
 
-        this.register("here", command -> command
-                .withRequirement(sender -> sender instanceof Player)
-                .withFullDescription(DESCRIPTION_SUMMON.text())
-                .withPermission(PERMISSION_BRING)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.summonPlayer(sender, arguments);
-                }))
-                .aliases("tphere")
-                .under(COMMAND_ROOT);
+        
 
-        this.register("goto", command -> command
-                .withRequirement(sender -> sender instanceof Player)
+        
+
+        
+
+                register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(DESCRIPTION_TO.text())
-                .withPermission(PERMISSION_GOTO)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.teleportToPlayer(sender, arguments);
-                }))
-                .under(COMMAND_ROOT);
-
-        this.register("surface", command -> command
-                .withFullDescription(DESCRIPTION_TOP.text())
-                .withPermission(PERMISSION_SURFACE)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.teleportToTop(sender, arguments);
-                }))
-                .aliases("tptop")
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
-                .withFullDescription(DESCRIPTION_TO.text())
-                .withPermission(PERMISSION_ROOT))
-                .aliases("tp");
+                                .withPermission(PERMISSION_ROOT)
+                .withAliases("tp")
+                .withSubcommands(
+                        new CommandAPICommand("coords")
+                                .withFullDescription(DESCRIPTION_LOCATION.text())
+                                                .withPermission(PERMISSION_LOCATION)
+                                                .withArguments(
+                                                        new IntegerArgument(CommandArgumentConstants.X)
+                                                                .replaceSuggestions(this.blockCoordinate(Block::getX)),
+                                                        new IntegerArgument(CommandArgumentConstants.Y)
+                                                                .replaceSuggestions(this.blockCoordinate(Block::getY)),
+                                                        new IntegerArgument(CommandArgumentConstants.Z)
+                                                                .replaceSuggestions(this.blockCoordinate(Block::getZ)))
+                                                .withOptionalArguments(new WorldArgument(CommandArgumentConstants.WORLD))
+                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                .executes((sender, arguments) -> {
+                                                    return this.teleportToCoords(sender, arguments);
+                                                })
+                                .withAliases("tppos"),
+                        new CommandAPICommand("player")
+                                .withFullDescription(DESCRIPTION_SEND.text())
+                                                .withPermission(PERMISSION_MOVE)
+                                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                                        CommandArgumentConstants.string(CommandArgumentConstants.DESTINATION,
+                                                                info -> CommandArgumentConstants.onlinePlayerNames()))
+                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                .executes((sender, arguments) -> {
+                                                    return this.movePlayerToOther(sender, arguments);
+                                                })
+                                .withAliases("tpplayer"),
+                        new CommandAPICommand("here")
+                                .withRequirement(sender -> sender instanceof Player)
+                                                .withFullDescription(DESCRIPTION_SUMMON.text())
+                                                .withPermission(PERMISSION_BRING)
+                                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                .executes((sender, arguments) -> {
+                                                    return this.summonPlayer(sender, arguments);
+                                                })
+                                .withAliases("tphere"),
+                        new CommandAPICommand("goto")
+                                .withRequirement(sender -> sender instanceof Player)
+                                                .withFullDescription(DESCRIPTION_TO.text())
+                                                .withPermission(PERMISSION_GOTO)
+                                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                .executes((sender, arguments) -> {
+                                                    return this.teleportToPlayer(sender, arguments);
+                                                }),
+                        new CommandAPICommand("surface")
+                                .withFullDescription(DESCRIPTION_TOP.text())
+                                                .withPermission(PERMISSION_SURFACE)
+                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                .executes((sender, arguments) -> {
+                                                    return this.teleportToTop(sender, arguments);
+                                                })
+                                .withAliases("tptop")
+                ));
     }
 
     private ArgumentSuggestions<CommandSender> blockCoordinate(final Function<Block, Integer> function) {

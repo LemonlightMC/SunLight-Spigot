@@ -5,7 +5,9 @@ import java.util.Map;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
+import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
@@ -42,12 +44,13 @@ public class VotingPresetCommandProvider extends CommandProvider<VotingModule> {
             String cmd = commandName.trim().toLowerCase(java.util.Locale.ROOT);
             String templateKey = templateId.trim().toLowerCase(java.util.Locale.ROOT);
 
-            this.registerRoot(cmd, builder -> builder
+            register(new CommandAPICommand(cmd)
                     .withFullDescription(VotingLang.COMMAND_TEMPLATE_DESC.text())
                     .withPermission(VotingPerms.COMMAND_TEMPLATE)
                     .withOptionalArguments(nameArgument())
-                    .executes((org.bukkit.command.CommandSender sender, dev.jorel.commandapi.executors.CommandArguments arguments) ->
-                            this.execute(sender, arguments, templateKey)));
+                    .executes((CommandSender sender, CommandArguments arguments) -> {
+                        return this.execute(sender, arguments, templateKey);
+                    }));
         });
     }
 
@@ -55,7 +58,7 @@ public class VotingPresetCommandProvider extends CommandProvider<VotingModule> {
         return CommandArgumentConstants.greedy(ARGUMENT_NAME, info -> List.of());
     }
 
-    private int execute(CommandSender sender, dev.jorel.commandapi.executors.CommandArguments arguments, String templateId) {
+    private int execute(CommandSender sender, CommandArguments arguments, String templateId) {
         VoteTemplate template = this.module.getTemplate(templateId);
         if (template == null) {
             this.module.sendPrefixed(VotingLang.ERROR_UNKNOWN_TEMPLATE, sender, b -> b

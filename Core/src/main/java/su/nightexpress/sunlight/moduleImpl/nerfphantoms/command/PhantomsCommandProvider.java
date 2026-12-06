@@ -27,21 +27,21 @@ public class PhantomsCommandProvider extends CommandProvider<PhantomsModule> {
 
         @Override
         public void setup() {
-                this.register(COMMAND_TOGGLE, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                                .under(COMMAND_ROOT);
-
-                this.registerRoot(COMMAND_ROOT, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                                .aliases("nophantom", "phantom");
+                register(new CommandAPICommand(COMMAND_ROOT)
+                                .withFullDescription(PhantomsLang.COMMAND_PHANTOMS_TOGGLE_DESC.text())
+                                .withPermission(PhantomsPerms.COMMAND_PHANTOMS_TOGGLE)
+                                .withAliases("nophantom", "phantom")
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes((sender, arguments) -> { return this.togglePhantoms(sender, arguments, ToggleMode.TOGGLE); })
+                                .withSubcommands(this.buildCommand(COMMAND_TOGGLE, ToggleMode.TOGGLE)));
         }
 
-        private void buildCommand(final CommandAPICommand command, final ToggleMode mode) {
-                command
+        private CommandAPICommand buildCommand(final String name, final ToggleMode mode) {
+                return new CommandAPICommand(name)
                                 .withFullDescription(PhantomsLang.COMMAND_PHANTOMS_TOGGLE_DESC.text())
                                 .withPermission(PhantomsPerms.COMMAND_PHANTOMS_TOGGLE)
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                        return this.togglePhantoms(sender, arguments, mode);
-                                });
+                                .executes((sender, arguments) -> { return this.togglePhantoms(sender, arguments, mode); });
         }
 
         private int togglePhantoms(final CommandSender sender, final CommandArguments arguments,

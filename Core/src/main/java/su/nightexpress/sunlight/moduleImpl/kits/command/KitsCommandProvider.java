@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.IntegerArgument;
@@ -43,65 +44,53 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_EDITOR, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_EDITOR_DESC.text())
-                .withPermission(KitsPerms.COMMAND_EDIT_KIT)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::openEditor))
-                .under("kits");
-
-        this.register(COMMAND_GET, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_GET_DESC.text())
-                .withPermission(KitsPerms.COMMAND_KIT_GET)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(this.kitArgument())
-                .executes(this::getKit))
-                .under("kits");
-
-        this.register(COMMAND_GIVE, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_GIVE_DESC.text())
-                .withPermission(KitsPerms.COMMAND_KIT_GIVE)
-                .withArguments(this.kitArgument(), CommandArgumentConstants.targetArgument())
-                .executes(this::giveKit))
-                .under("kits");
-
-        this.register(COMMAND_LIST, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_LIST_DESC.text())
-                .withPermission(KitsPerms.COMMAND_KIT_LIST)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::listKits))
-                .under("kits");
-
-        this.register(COMMAND_PREVIEW, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_PREVIEW_DESC.text())
-                .withPermission(KitsPerms.COMMAND_PREVIEW_KIT)
-                .withArguments(this.kitArgument())
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::previewKit))
-                .under("kits");
-
-        this.register(COMMAND_RESET_COOLDOWN, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_RESET_COOLDOWN_DESC.text())
-                .withPermission(KitsPerms.COMMAND_RESET_KIT_COOLDOWN)
-                .withArguments(this.kitArgument(), CommandArgumentConstants.targetArgument())
-                .executes(this::resetCooldown))
-                .under("kits");
-
-        this.register(COMMAND_SET_COOLDOWN, builder -> builder
-                .withFullDescription(KitsLang.COMMAND_KITS_SET_COOLDOWN_DESC.text())
-                .withPermission(KitsPerms.COMMAND_SET_KIT_COOLDOWN)
-                .withArguments(
-                        this.kitArgument(),
-                        new IntegerArgument(CommandArgumentConstants.TIME, 1)
-                                .replaceSuggestions(ArgumentSuggestions
-                                        .stringCollection(info -> List.of("300", "3600", "86400"))),
-                        CommandArgumentConstants.targetArgument())
-                .executes(this::setCooldown))
-                .under("kits");
-
-        this.registerRoot("kits", builder -> builder
+        this.register(new CommandAPICommand("kits")
                 .withFullDescription(KitsLang.COMMAND_KITS_ROOT_DESC.text())
-                .withPermission(KitsPerms.COMMAND_KITS_ROOT)).aliases("kit");
+                .withPermission(KitsPerms.COMMAND_KITS_ROOT)
+                .withAliases("kit")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_EDITOR)
+                                .withFullDescription(KitsLang.COMMAND_KITS_EDITOR_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_EDIT_KIT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::openEditor),
+                        new CommandAPICommand(COMMAND_GET)
+                                .withFullDescription(KitsLang.COMMAND_KITS_GET_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_KIT_GET)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(this.kitArgument())
+                                .executes(this::getKit),
+                        new CommandAPICommand(COMMAND_GIVE)
+                                .withFullDescription(KitsLang.COMMAND_KITS_GIVE_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_KIT_GIVE)
+                                .withArguments(this.kitArgument(), CommandArgumentConstants.targetArgument())
+                                .executes(this::giveKit),
+                        new CommandAPICommand(COMMAND_LIST)
+                                .withFullDescription(KitsLang.COMMAND_KITS_LIST_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_KIT_LIST)
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::listKits),
+                        new CommandAPICommand(COMMAND_PREVIEW)
+                                .withFullDescription(KitsLang.COMMAND_KITS_PREVIEW_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_PREVIEW_KIT)
+                                .withArguments(this.kitArgument())
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::previewKit),
+                        new CommandAPICommand(COMMAND_RESET_COOLDOWN)
+                                .withFullDescription(KitsLang.COMMAND_KITS_RESET_COOLDOWN_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_RESET_KIT_COOLDOWN)
+                                .withArguments(this.kitArgument(), CommandArgumentConstants.targetArgument())
+                                .executes(this::resetCooldown),
+                        new CommandAPICommand(COMMAND_SET_COOLDOWN)
+                                .withFullDescription(KitsLang.COMMAND_KITS_SET_COOLDOWN_DESC.text())
+                                .withPermission(KitsPerms.COMMAND_SET_KIT_COOLDOWN)
+                                .withArguments(
+                                        this.kitArgument(),
+                                        new IntegerArgument(CommandArgumentConstants.TIME, 1)
+                                                .replaceSuggestions(ArgumentSuggestions
+                                                        .stringCollection(info -> List.of("300", "3600", "86400"))),
+                                        CommandArgumentConstants.targetArgument())
+                                .executes(this::setCooldown)));
     }
 
     private Argument<String> kitArgument() {

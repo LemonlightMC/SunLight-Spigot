@@ -2,6 +2,7 @@ package su.nightexpress.sunlight.moduleImpl.extras.command;
 
 import org.bukkit.command.CommandSender;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -38,7 +39,7 @@ public class SmiteCommandProvider extends CommandProvider<ExtrasModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_SMITE, command -> command
+        register(new CommandAPICommand(COMMAND_SMITE)
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())

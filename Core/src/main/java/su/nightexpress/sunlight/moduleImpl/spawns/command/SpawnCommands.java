@@ -1,9 +1,9 @@
 package su.nightexpress.sunlight.moduleImpl.spawns.command;
 
-
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
@@ -30,48 +30,41 @@ public class SpawnCommands extends CommandProvider<SpawnsModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_CREATE, command -> command
-                .withFullDescription(SpawnsLang.COMMAND_SPAWN_SET_DESC.text())
-                .withPermission(SpawnsPerms.COMMAND_SPAWNS_CREATE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.module.getSpawnIds()))
-                .executes(this::setSpawn))
-                .aliases("spawn_create")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_DELETE, command -> command
-                .withFullDescription(SpawnsLang.COMMAND_SPAWN_DELETE_DESC.text())
-                .withPermission(SpawnsPerms.COMMAND_SPAWNS_DELETE)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.module.getSpawnIds()))
-                .executes(this::deleteSpawn))
-                .aliases("spawn_delete")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_EDITOR, command -> command
-                .withFullDescription(SpawnsLang.COMMAND_SPAWN_EDITOR_DESC.text())
-                .withPermission(SpawnsPerms.COMMAND_SPAWNS_EDITOR)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::openEditor))
-                .aliases("spawn_editor", "editspawn")
-                .under(COMMAND_ROOT);
-
-        this.register(COMMAND_TELEPORT, command -> command
+        this.register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(SpawnsLang.COMMAND_SPAWN_TELEPORT_DESC.text())
                 .withPermission(SpawnsPerms.COMMAND_SPAWNS_TELEPORT)
-                .withOptionalArguments(
-                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                                info -> this.module.getSpawnIds()),
-                        CommandArgumentConstants.targetArgument())
-                .executes(this::teleport))
-                .aliases("spawn_teleport")
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
-                .withFullDescription(SpawnsLang.COMMAND_SPAWN_TELEPORT_DESC.text())
-                .withPermission(SpawnsPerms.COMMAND_SPAWNS_TELEPORT))
-                .aliases("spawn");
+                .withAliases("spawn")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_CREATE)
+                                .withFullDescription(SpawnsLang.COMMAND_SPAWN_SET_DESC.text())
+                                .withPermission(SpawnsPerms.COMMAND_SPAWNS_CREATE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withAliases("spawn_create")
+                                .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.module.getSpawnIds()))
+                                .executes(this::setSpawn),
+                        new CommandAPICommand(COMMAND_DELETE)
+                                .withFullDescription(SpawnsLang.COMMAND_SPAWN_DELETE_DESC.text())
+                                .withPermission(SpawnsPerms.COMMAND_SPAWNS_DELETE)
+                                .withAliases("spawn_delete")
+                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                        info -> this.module.getSpawnIds()))
+                                .executes(this::deleteSpawn),
+                        new CommandAPICommand(COMMAND_EDITOR)
+                                .withFullDescription(SpawnsLang.COMMAND_SPAWN_EDITOR_DESC.text())
+                                .withPermission(SpawnsPerms.COMMAND_SPAWNS_EDITOR)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withAliases("spawn_editor", "editspawn")
+                                .executes(this::openEditor),
+                        new CommandAPICommand(COMMAND_TELEPORT)
+                                .withFullDescription(SpawnsLang.COMMAND_SPAWN_TELEPORT_DESC.text())
+                                .withPermission(SpawnsPerms.COMMAND_SPAWNS_TELEPORT)
+                                .withAliases("spawn_teleport")
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                                                info -> this.module.getSpawnIds()),
+                                        CommandArgumentConstants.targetArgument())
+                                .executes(this::teleport)));
     }
 
     private int setSpawn(final CommandSender sender, final CommandArguments arguments) {

@@ -8,6 +8,7 @@ import org.bukkit.Particle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
@@ -70,155 +71,119 @@ public class LinksAdminCommandProvider extends CommandProvider<LinksModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_CREATE, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_CREATE_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_CREATE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(ARG_LINK, info -> List.of()))
-                .executes(this::createLink))
-            .under("linksadmin");
-
-        this.register(COMMAND_DELETE, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_DELETE_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_DELETE)
-                .withArguments(this.linkArgument())
-                .executes(this::deleteLink))
-            .under("linksadmin");
-
-        this.register(COMMAND_EDIT, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_EDIT_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_EDIT)
-                .withRequirement(sender -> sender instanceof Player)
-                .executes(this::openEditor))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_URL, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_URL_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_URL)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_URL, info -> List.of()))
-                .executes(this::setUrl))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_NAME, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_NAME_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_NAME)
-                .withArguments(this.linkArgument(), new GreedyStringArgument(ARG_NAME))
-                .executes(this::setName))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_COMMAND, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_COMMAND_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_COMMAND)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_COMMAND, info -> List.of()))
-                .executes(this::setCommand))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_EXECUTOR, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_EXECUTOR_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_EXECUTOR)
-                .withArguments(this.linkArgument(), CommandArgumentConstants.string(ARG_EXECUTOR,
-                        info -> Utils.getEnumNames(LinkExecutor.class)))
-                .executes(this::setExecutor))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_PERM, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_PERMISSION_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_PERMISSION)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_PERMISSION, info -> List.of()))
-                .executes(this::setPermission))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_USE_PERM, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_USE_PERMISSION_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_USE_PERMISSION)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.string(ARG_PERMISSION, info -> List.of()))
-                .executes(this::setUsePermission))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_ICON, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_ICON_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_ICON)
-                .withArguments(this.linkArgument(), CommandArgumentConstants.string(ARG_MATERIAL,
-                        info -> materialSuggestions()))
-                .executes(this::setIcon))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_PRIORITY, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_PRIORITY_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_PRIORITY)
-                .withArguments(this.linkArgument(), new IntegerArgument(ARG_PRIORITY))
-                .executes(this::setPriority))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_COOLDOWN, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_COOLDOWN_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_COOLDOWN)
-                .withArguments(this.linkArgument(), new IntegerArgument(ARG_SECONDS, 0))
-                .executes(this::setCooldown))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_COST, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_COST_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_COST)
-                .withArguments(this.linkArgument(), new DoubleArgument(ARG_COST, 0D))
-                .executes(this::setCost))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_REWARD, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_REWARD_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_REWARD)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_COMMAND, info -> List.of()))
-                .executes(this::setReward))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_SOUND, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_SOUND_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_SOUND)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_SOUND, info -> List.of()))
-                .executes(this::setSound))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_ACTIONBAR, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_ACTIONBAR_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_ACTIONBAR)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_TEXT, info -> List.of()))
-                .executes(this::setActionbar))
-            .under("linksadmin");
-
-        this.register(COMMAND_SET_PARTICLE, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_PARTICLE_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_SET_PARTICLE)
-                .withArguments(this.linkArgument())
-                .withOptionalArguments(
-                        CommandArgumentConstants.string(ARG_PARTICLE, info -> particleSuggestions()),
-                        new IntegerArgument(ARG_COUNT, 0, 100))
-                .executes(this::setParticle))
-            .under("linksadmin");
-
-        this.register(COMMAND_TOGGLE, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_TOGGLE_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_TOGGLE)
-                .withArguments(this.linkArgument())
-                .executes(this::toggleLink))
-            .under("linksadmin");
-
-        this.register(COMMAND_RESET_CLICKS, builder -> builder
-                .withFullDescription(LinksLang.COMMAND_ADMIN_RESET_CLICKS_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_RESET_CLICKS)
-                .withArguments(this.linkArgument())
-                .executes(this::resetClicks))
-            .under("linksadmin");
-
-        this.registerRoot("linksadmin", builder -> builder
+        this.register(new CommandAPICommand("linksadmin")
                 .withFullDescription(LinksLang.COMMAND_ADMIN_ROOT_DESC.text())
-                .withPermission(LinksPerms.COMMAND_ADMIN_ROOT)).aliases("links-admin");
+                .withPermission(LinksPerms.COMMAND_ADMIN_ROOT)
+                .withAliases("links-admin")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_CREATE)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_CREATE_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_CREATE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(ARG_LINK, info -> List.of()))
+                                .executes(this::createLink),
+                        new CommandAPICommand(COMMAND_DELETE)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_DELETE_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_DELETE)
+                                .withArguments(this.linkArgument())
+                                .executes(this::deleteLink),
+                        new CommandAPICommand(COMMAND_EDIT)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_EDIT_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_EDIT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .executes(this::openEditor),
+                        new CommandAPICommand(COMMAND_SET_URL)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_URL_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_URL)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_URL, info -> List.of()))
+                                .executes(this::setUrl),
+                        new CommandAPICommand(COMMAND_SET_NAME)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_NAME_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_NAME)
+                                .withArguments(this.linkArgument(), new GreedyStringArgument(ARG_NAME))
+                                .executes(this::setName),
+                        new CommandAPICommand(COMMAND_SET_COMMAND)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_COMMAND_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_COMMAND)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_COMMAND, info -> List.of()))
+                                .executes(this::setCommand),
+                        new CommandAPICommand(COMMAND_SET_EXECUTOR)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_EXECUTOR_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_EXECUTOR)
+                                .withArguments(this.linkArgument(), CommandArgumentConstants.string(ARG_EXECUTOR,
+                                        info -> Utils.getEnumNames(LinkExecutor.class)))
+                                .executes(this::setExecutor),
+                        new CommandAPICommand(COMMAND_SET_PERM)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_PERMISSION_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_PERMISSION)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.string(ARG_PERMISSION, info -> List.of()))
+                                .executes(this::setPermission),
+                        new CommandAPICommand(COMMAND_SET_USE_PERM)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_USE_PERMISSION_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_USE_PERMISSION)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.string(ARG_PERMISSION, info -> List.of()))
+                                .executes(this::setUsePermission),
+                        new CommandAPICommand(COMMAND_SET_ICON)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_ICON_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_ICON)
+                                .withArguments(this.linkArgument(), CommandArgumentConstants.string(ARG_MATERIAL,
+                                        info -> materialSuggestions()))
+                                .executes(this::setIcon),
+                        new CommandAPICommand(COMMAND_SET_PRIORITY)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_PRIORITY_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_PRIORITY)
+                                .withArguments(this.linkArgument(), new IntegerArgument(ARG_PRIORITY))
+                                .executes(this::setPriority),
+                        new CommandAPICommand(COMMAND_SET_COOLDOWN)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_COOLDOWN_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_COOLDOWN)
+                                .withArguments(this.linkArgument(), new IntegerArgument(ARG_SECONDS, 0))
+                                .executes(this::setCooldown),
+                        new CommandAPICommand(COMMAND_SET_COST)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_COST_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_COST)
+                                .withArguments(this.linkArgument(), new DoubleArgument(ARG_COST, 0D))
+                                .executes(this::setCost),
+                        new CommandAPICommand(COMMAND_SET_REWARD)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_REWARD_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_REWARD)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_COMMAND, info -> List.of()))
+                                .executes(this::setReward),
+                        new CommandAPICommand(COMMAND_SET_SOUND)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_SOUND_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_SOUND)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_SOUND, info -> List.of()))
+                                .executes(this::setSound),
+                        new CommandAPICommand(COMMAND_SET_ACTIONBAR)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_ACTIONBAR_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_ACTIONBAR)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(CommandArgumentConstants.greedy(ARG_TEXT, info -> List.of()))
+                                .executes(this::setActionbar),
+                        new CommandAPICommand(COMMAND_SET_PARTICLE)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_SET_PARTICLE_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_SET_PARTICLE)
+                                .withArguments(this.linkArgument())
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.string(ARG_PARTICLE, info -> particleSuggestions()),
+                                        new IntegerArgument(ARG_COUNT, 0, 100))
+                                .executes(this::setParticle),
+                        new CommandAPICommand(COMMAND_TOGGLE)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_TOGGLE_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_TOGGLE)
+                                .withArguments(this.linkArgument())
+                                .executes(this::toggleLink),
+                        new CommandAPICommand(COMMAND_RESET_CLICKS)
+                                .withFullDescription(LinksLang.COMMAND_ADMIN_RESET_CLICKS_DESC.text())
+                                .withPermission(LinksPerms.COMMAND_ADMIN_RESET_CLICKS)
+                                .withArguments(this.linkArgument())
+                                .executes(this::resetClicks)));
     }
 
     private static List<String> materialSuggestions() {

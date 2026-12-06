@@ -5,6 +5,7 @@ import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.StringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -34,59 +35,50 @@ public class WarpsCommandProvider extends CommandProvider<WarpsModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_CREATE, command -> command
-                .withFullDescription(WarpsLang.COMMAND_WARPS_CREATE_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_CREATE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(new StringArgument(CommandArgumentConstants.NAME))
-                .executes(this::createWarp))
-            .under("warps");
-
-        this.register(COMMAND_UPDATE, command -> command
-                .withFullDescription(WarpsLang.COMMAND_WARPS_UPDATE_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_UPDATE)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
-                        info -> this.module.getWarps().stream().map(Warp::getId).toList()))
-                .executes(this::updateWarp))
-            .under("warps");
-
-        this.register(COMMAND_DELETE, command -> command
-                .withFullDescription(WarpsLang.COMMAND_WARPS_DELETE_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_DELETE)
-                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
-                        info -> this.module.getWarps().stream().map(Warp::getId).toList()))
-                .executes(this::deleteWarp))
-            .under("warps");
-
-        this.register(COMMAND_EDIT, command -> command
-                .withFullDescription(WarpsLang.COMMAND_WARPS_EDIT_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_EDIT)
-                .withRequirement(sender -> sender instanceof Player)
-                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
-                        info -> this.module.getWarps().stream().map(Warp::getId).toList()))
-                .executes(this::editWarp))
-            .under("warps");
-
-        this.register(COMMAND_MENU, command -> command
-                .withFullDescription(WarpsLang.COMMAND_WARPS_LIST_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_LIST)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::openWarps))
-            .under("warps");
-
-        this.register(COMMAND_JUMP, command -> command
-                .withFullDescription(WarpsLang.COMMAND_WARPS_JUMP_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_JUMP)
-                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
-                        info -> this.jumpSuggestions(info.sender())))
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes(this::jumpToWarp))
-            .under("warps");
-
-        this.registerRoot("warps", command -> command
+        register(new CommandAPICommand("warps")
                 .withFullDescription(WarpsLang.COMMAND_WARPS_ROOT_DESC.text())
-                .withPermission(WarpsPerms.COMMAND_WARPS_ROOT)).aliases("warp");
+                .withPermission(WarpsPerms.COMMAND_WARPS_ROOT)
+                .withAliases("warp")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_CREATE)
+                                .withFullDescription(WarpsLang.COMMAND_WARPS_CREATE_DESC.text())
+                                .withPermission(WarpsPerms.COMMAND_WARPS_CREATE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(new StringArgument(CommandArgumentConstants.NAME))
+                                .executes(this::createWarp),
+                        new CommandAPICommand(COMMAND_UPDATE)
+                                .withFullDescription(WarpsLang.COMMAND_WARPS_UPDATE_DESC.text())
+                                .withPermission(WarpsPerms.COMMAND_WARPS_UPDATE)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
+                                        info -> this.module.getWarps().stream().map(Warp::getId).toList()))
+                                .executes(this::updateWarp),
+                        new CommandAPICommand(COMMAND_DELETE)
+                                .withFullDescription(WarpsLang.COMMAND_WARPS_DELETE_DESC.text())
+                                .withPermission(WarpsPerms.COMMAND_WARPS_DELETE)
+                                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
+                                        info -> this.module.getWarps().stream().map(Warp::getId).toList()))
+                                .executes(this::deleteWarp),
+                        new CommandAPICommand(COMMAND_EDIT)
+                                .withFullDescription(WarpsLang.COMMAND_WARPS_EDIT_DESC.text())
+                                .withPermission(WarpsPerms.COMMAND_WARPS_EDIT)
+                                .withRequirement(sender -> sender instanceof Player)
+                                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
+                                        info -> this.module.getWarps().stream().map(Warp::getId).toList()))
+                                .executes(this::editWarp),
+                        new CommandAPICommand(COMMAND_MENU)
+                                .withFullDescription(WarpsLang.COMMAND_WARPS_LIST_DESC.text())
+                                .withPermission(WarpsPerms.COMMAND_WARPS_LIST)
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::openWarps),
+                        new CommandAPICommand(COMMAND_JUMP)
+                                .withFullDescription(WarpsLang.COMMAND_WARPS_JUMP_DESC.text())
+                                .withPermission(WarpsPerms.COMMAND_WARPS_JUMP)
+                                .withArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
+                                        info -> this.jumpSuggestions(info.sender())))
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes(this::jumpToWarp)
+                ));
     }
 
     private List<String> jumpSuggestions(final CommandSender sender) {

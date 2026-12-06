@@ -5,6 +5,7 @@ import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.sunlight.SLPlaceholders;
@@ -32,7 +33,7 @@ public class ReportsSubmitCommandProvider extends CommandProvider<ReportsModule>
 
     @Override
     public void setup() {
-        this.register(COMMAND_SUBMIT, builder -> builder
+        CommandAPICommand submit = new CommandAPICommand(COMMAND_SUBMIT)
                 .withFullDescription(ReportsLang.COMMAND_REPORT_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT)
                 .withRequirement(sender -> sender instanceof Player)
@@ -41,27 +42,24 @@ public class ReportsSubmitCommandProvider extends CommandProvider<ReportsModule>
                                 info -> CommandArgumentConstants.onlinePlayerNames()),
                         this.categoryArgument(),
                         CommandArgumentConstants.greedy(ARG_DETAILS, info -> List.of()))
-                .executes(this::report))
-                .under(COMMAND_ROOT);
+                .executes(this::report);
 
-        this.register(COMMAND_STATUS, builder -> builder
+        CommandAPICommand status = new CommandAPICommand(COMMAND_STATUS)
                 .withFullDescription(ReportsLang.COMMAND_REPORT_STATUS_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_STATUS)
                 .withRequirement(sender -> sender instanceof Player)
-                .executes(this::showStatus))
-                .aliases("reportstatus")
-                .under(COMMAND_ROOT);
+                .executes(this::showStatus);
 
-        this.register(COMMAND_TOGGLE, builder -> builder
+        CommandAPICommand toggle = new CommandAPICommand(COMMAND_TOGGLE)
                 .withFullDescription(ReportsLang.COMMAND_TOGGLE_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT_TOGGLE)
                 .withRequirement(sender -> sender instanceof Player)
-                .executes(this::toggle))
-                .under(COMMAND_ROOT);
+                .executes(this::toggle);
 
-        this.registerRoot(COMMAND_ROOT, builder -> builder
+        register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(ReportsLang.COMMAND_REPORT_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORT)
+                .withSubcommands(submit, status, toggle)
                 .executes(this::report));
     }
 

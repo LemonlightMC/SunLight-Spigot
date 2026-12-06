@@ -26,21 +26,21 @@ public class VanishCommand extends CommandProvider<VanishModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_TOGGLE, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> this.buildCommand(command, ToggleMode.TOGGLE))
-                .aliases("v");
+        register(new CommandAPICommand(COMMAND_ROOT)
+                .withFullDescription(VanishLang.COMMAND_VANISH_DESC.text())
+                .withPermission(VanishPerms.COMMAND_VANISH)
+                .withAliases("v")
+                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                .executes((sender, arguments) -> { return this.toggleVanish(sender, arguments, ToggleMode.TOGGLE); })
+                .withSubcommands(this.buildCommand(COMMAND_TOGGLE, ToggleMode.TOGGLE)));
     }
 
-    private void buildCommand(final CommandAPICommand command, final ToggleMode mode) {
-        command
+    private CommandAPICommand buildCommand(final String name, final ToggleMode mode) {
+        return new CommandAPICommand(name)
                 .withFullDescription(VanishLang.COMMAND_VANISH_DESC.text())
                 .withPermission(VanishPerms.COMMAND_VANISH)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> {
-                    return this.toggleVanish(sender, arguments, mode);
-                });
+                .executes((sender, arguments) -> { return this.toggleVanish(sender, arguments, mode); });
     }
 
     private int toggleVanish(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {

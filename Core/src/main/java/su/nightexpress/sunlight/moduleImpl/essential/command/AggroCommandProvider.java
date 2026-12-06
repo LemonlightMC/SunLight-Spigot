@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.arguments.StringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
@@ -54,18 +55,16 @@ public class AggroCommandProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        this.register(COMMAND_SET, command -> this.buildSetCommand(command))
-                .under(COMMAND_ROOT);
-        this.register(COMMAND_CLEAR, command -> this.buildClearCommand(command))
-                .under(COMMAND_ROOT);
-
-        this.registerRoot(COMMAND_ROOT, command -> command
+        register(new CommandAPICommand(COMMAND_ROOT)
                 .withFullDescription(DESCRIPTION_ROOT.text())
-                .withPermission(PERMISSION_ROOT));
+                .withPermission(PERMISSION_ROOT)
+                .withSubcommands(
+                        buildSetCommand(),
+                        buildClearCommand()));
     }
 
-    private void buildSetCommand(final dev.jorel.commandapi.CommandAPICommand command) {
-        command
+    private CommandAPICommand buildSetCommand() {
+        return new CommandAPICommand(COMMAND_SET)
                 .withFullDescription(DESCRIPTION_SET.text())
                 .withPermission(PERMISSION_ROOT)
                 .withArguments(new StringArgument(CommandArgumentConstants.PLAYER))
@@ -76,8 +75,8 @@ public class AggroCommandProvider extends CommandProvider<EssentialModule> {
                 });
     }
 
-    private void buildClearCommand(final dev.jorel.commandapi.CommandAPICommand command) {
-        command
+    private CommandAPICommand buildClearCommand() {
+        return new CommandAPICommand(COMMAND_CLEAR)
                 .withFullDescription(DESCRIPTION_CLEAR.text())
                 .withPermission(PERMISSION_ROOT)
                 .withOptionalArguments(new IntegerArgument(CommandArgumentConstants.RADIUS, 1))

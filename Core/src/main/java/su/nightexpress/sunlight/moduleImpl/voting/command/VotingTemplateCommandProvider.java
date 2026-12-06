@@ -35,34 +35,38 @@ public class VotingTemplateCommandProvider extends CommandProvider<VotingModule>
 
     @Override
     public void setup() {
-        this.register(COMMAND_TEMPLATE, builder -> builder
+        // The "voting" root is assembled by VotingCastCommandProvider.
+    }
+
+    public List<CommandAPICommand> buildSubcommands() {
+        return List.of(new CommandAPICommand(COMMAND_TEMPLATE)
                 .withFullDescription(VotingLang.COMMAND_TEMPLATE_DESC.text())
                 .withPermission(VotingPerms.COMMAND_TEMPLATE)
                 .executes(this::list)
-                .withSubcommand(new CommandAPICommand("list")
-                        .withPermission(VotingPerms.COMMAND_TEMPLATE)
-                        .executes(this::list))
-                .withSubcommand(new CommandAPICommand("use")
-                        .withPermission(VotingPerms.COMMAND_TEMPLATE)
-                        .withArguments(this.templateArgument())
-                        .withOptionalArguments(CommandArgumentConstants.string(ARGUMENT_NAME, info -> List.of()))
-                        .executes(this::useWithName))
-                .withSubcommand(new CommandAPICommand("editor")
-                        .withPermission(VotingPerms.COMMAND_CREATE)
-                        .executes(this::openEditor))
-                .withSubcommand(new CommandAPICommand("create")
-                        .withPermission(VotingPerms.COMMAND_CREATE)
-                        .withArguments(CommandArgumentConstants.string(ARGUMENT_TEMPLATE, info -> List.of()))
-                        .executes(this::createTemplate))
-                .withSubcommand(new CommandAPICommand("edit")
-                        .withPermission(VotingPerms.COMMAND_CREATE)
-                        .withArguments(this.templateArgument())
-                        .executes(this::editTemplate))
-                .withSubcommand(new CommandAPICommand("delete")
-                        .withPermission(VotingPerms.COMMAND_CREATE)
-                        .withArguments(this.templateArgument())
-                        .executes(this::deleteTemplate)))
-                .under(VotingCommands.ROOT_NAME);
+                .withSubcommands(
+                        new CommandAPICommand("list")
+                                .withPermission(VotingPerms.COMMAND_TEMPLATE)
+                                .executes(this::list),
+                        new CommandAPICommand("use")
+                                .withPermission(VotingPerms.COMMAND_TEMPLATE)
+                                .withArguments(this.templateArgument())
+                                .withOptionalArguments(CommandArgumentConstants.string(ARGUMENT_NAME, info -> List.of()))
+                                .executes(this::useWithName),
+                        new CommandAPICommand("editor")
+                                .withPermission(VotingPerms.COMMAND_CREATE)
+                                .executes(this::openEditor),
+                        new CommandAPICommand("create")
+                                .withPermission(VotingPerms.COMMAND_CREATE)
+                                .withArguments(CommandArgumentConstants.string(ARGUMENT_TEMPLATE, info -> List.of()))
+                                .executes(this::createTemplate),
+                        new CommandAPICommand("edit")
+                                .withPermission(VotingPerms.COMMAND_CREATE)
+                                .withArguments(this.templateArgument())
+                                .executes(this::editTemplate),
+                        new CommandAPICommand("delete")
+                                .withPermission(VotingPerms.COMMAND_CREATE)
+                                .withArguments(this.templateArgument())
+                                .executes(this::deleteTemplate)));
     }
 
     private Argument<String> templateArgument() {

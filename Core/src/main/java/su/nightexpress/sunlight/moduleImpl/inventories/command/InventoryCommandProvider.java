@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -127,64 +128,67 @@ public class InventoryCommandProvider extends CommandProvider<InventoriesModule>
 
         @Override
         public void setup() {
-                this.register(COMMAND_CLEAR, builder -> builder
+                
+
+                
+
+                
+
+                
+
+                
+
+                        register(new CommandAPICommand("inventory")
+                .withFullDescription(DESCRIPTION_ROOT.text())
+                                                .withPermission(PERMISSION_ROOT)
+                .withAliases("inv")
+                .withSubcommands(
+                        new CommandAPICommand(COMMAND_CLEAR)
                                 .withFullDescription(DESCRIPTION_CLEAR.text())
-                                .withPermission(PERMISSION_CLEAR)
-                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                    return this.clearInventory(sender, arguments);
-                                }))
-                    .under("inventory");
-
-                this.register(COMMAND_COPY, builder -> builder
+                                                                .withPermission(PERMISSION_CLEAR)
+                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                                .executes((sender, arguments) -> {
+                                                                    return this.clearInventory(sender, arguments);
+                                                                }),
+                        new CommandAPICommand(COMMAND_COPY)
                                 .withFullDescription(DESCRIPTION_COPY.text())
-                                .withPermission(PERMISSION_COPY)
-                                .withRequirement(sender -> sender instanceof Player)
-                                .withArguments(
-                                                CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                    return this.copyInventory(sender, arguments);
-                                }))
-                    .under("inventory");
-
-                this.register(COMMAND_FILL, builder -> builder
+                                                                .withPermission(PERMISSION_COPY)
+                                                                .withRequirement(sender -> sender instanceof Player)
+                                                                .withArguments(
+                                                                                CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                                .executes((sender, arguments) -> {
+                                                                    return this.copyInventory(sender, arguments);
+                                                                }),
+                        new CommandAPICommand(COMMAND_FILL)
                                 .withFullDescription(DESCRIPTION_FILL.text())
-                                .withPermission(PERMISSION_FILL)
-                                .withArguments(
-                                                CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                                        info -> CommandArgumentConstants.onlinePlayerNames()),
-                                                CommandArgumentConstants.string(CommandArgumentConstants.ITEM,
-                                                        info -> materialSuggestions()))
-                                .executes((sender, arguments) -> {
-                                    return this.fillInventory(sender, arguments);
-                                }))
-                    .under("inventory");
-
-                this.register(COMMAND_OPEN, builder -> builder
+                                                                .withPermission(PERMISSION_FILL)
+                                                                .withArguments(
+                                                                                CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                                                        info -> CommandArgumentConstants.onlinePlayerNames()),
+                                                                                CommandArgumentConstants.string(CommandArgumentConstants.ITEM,
+                                                                                        info -> materialSuggestions()))
+                                                                .executes((sender, arguments) -> {
+                                                                    return this.fillInventory(sender, arguments);
+                                                                }),
+                        new CommandAPICommand(COMMAND_OPEN)
                                 .withFullDescription(DESCRIPTION_OPEN.text())
-                                .withPermission(PERMISSION_OPEN)
-                                .withRequirement(sender -> sender instanceof Player)
-                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
-                                        info -> CommandArgumentConstants.onlinePlayerNames()))
-                                .executes((sender, arguments) -> {
-                                    return this.openInventory(sender, arguments);
-                                }))
-                    .under("inventory");
-
-                this.register(COMMAND_REPAIR, builder -> builder
+                                                                .withPermission(PERMISSION_OPEN)
+                                                                .withRequirement(sender -> sender instanceof Player)
+                                                                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                                                        info -> CommandArgumentConstants.onlinePlayerNames()))
+                                                                .executes((sender, arguments) -> {
+                                                                    return this.openInventory(sender, arguments);
+                                                                }),
+                        new CommandAPICommand(COMMAND_REPAIR)
                                 .withFullDescription(DESCRIPTION_REPAIR.text())
-                                .withPermission(PERMISSION_REPAIR)
-                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> {
-                                    return this.repairInventoryItems(sender, arguments);
-                                }))
-                    .under("inventory");
-
-                this.registerRoot("inventory", builder -> builder
-                                .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission(PERMISSION_ROOT)).aliases("inv");
+                                                                .withPermission(PERMISSION_REPAIR)
+                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                                                .executes((sender, arguments) -> {
+                                                                    return this.repairInventoryItems(sender, arguments);
+                                                                })
+                ));
         }
 
         private static List<String> materialSuggestions() {
