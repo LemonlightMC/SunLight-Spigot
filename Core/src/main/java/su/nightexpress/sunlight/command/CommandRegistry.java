@@ -34,7 +34,6 @@ import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.utils.EconomyUtils;
 import su.nightexpress.sunlight.utils.PermissionUtils;
 import su.nightexpress.sunlight.utils.TimeUtil;
-import su.nightexpress.sunlight.utils.Utils;
 import su.nightexpress.nightcore.util.CommandUtil;
 
 public class CommandRegistry extends SimpleManager<SunLightPlugin> {
@@ -226,16 +225,10 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
     final String name = command.getName();
     if (command.getAliases() != null) {
       for (final String alias : command.getAliases()) {
-        this.unregisterConflict(alias, true);
-        if (this.settings.isConflictUnregisterEnabled()) {
-          this.unregisterConflict(alias, false);
-        }
+        this.unregisterConflict(alias);
       }
     }
-    this.unregisterConflict(name, true);
-    if (this.settings.isConflictUnregisterEnabled()) {
-      this.unregisterConflict(name, false);
-    }
+    this.unregisterConflict(name);
     try {
       try {
         CommandAPI.unregister(name, true);
@@ -400,14 +393,15 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
   }
 
   /**
-   * Drops commands that would otherwise shadow SunLight's alternative.
-   *
-   * @param vanillaOnly When true, leave third-party plugin commands alone; they
-   *                    are only
-   *                    removed when {@code Commands.Conflict-Unregister.Enabled}
-   *                    is on.
+   * Drops plain conflicting commands that would otherwise shadow SunLight's alternative.
+   * Namespaced entries (for example {@code minecraft:tp}) are preserved.
    */
-  private void unregisterConflict(final String alias, final boolean vanillaOnly) {
+  private void unregisterConflict(final String alias) {
+    // Never touch explicitly namespaced commands (e.g. minecraft:tp).
+    if (alias.contains(":")) {
+      return;
+    }
+
     CommandUtil.getCommand(alias).ifPresent(other -> {
       // Skip our own commands, e.g. on a reload.
       if (other instanceof final PluginIdentifiableCommand identifiable
@@ -415,29 +409,19 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         return;
       }
 
-      // Never unregister explicitly namespaced commands (e.g. minecraft:tp).
-      if (alias.contains(":") || other.getName().contains(":") || other.getLabel().contains(":")) {
+      // Never unregister explicitly namespaced command objects.
+      if (other.getName().contains(":") || other.getLabel().contains(":")) {
         return;
       }
 
       final String owner = getCommandOwner(other);
-      final boolean isVanilla = owner.equalsIgnoreCase("Vanilla") || owner.equalsIgnoreCase("Bukkit")
-          || owner.equalsIgnoreCase("Unknown") || owner.equalsIgnoreCase("Minecraft");
-
-      if (vanillaOnly && !isVanilla) {
-        return;
-      }
-      if (this.settings.getConflictUnregisterBlacklist().contains(Utils.lowercase(owner))) {
-        return;
-      }
-
-      if (this.unregisterCommand(other)) {
+      if (this.unregisterCommand(other, alias)) {
         this.plugin.info("Unregistered conflicting '%s' (%s) command in favor of SunLight's alternative."
-            .formatted(other.getName(), owner));
+            .formatted(alias, owner));
       } else {
         this.plugin.warn(
             "Could not unregister conflicting command '%s' (%s) in favor of SunLight's alternative."
-                .formatted(other.getName(), owner));
+                .formatted(alias, owner));
       }
     });
   }
@@ -446,29 +430,78 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
    * Unregisters a conflicting command while preserving explicitly namespaced
    * entries (for example {@code minecraft:tp}) so they remain addressable.
    */
-  private boolean unregisterCommand(final Command command) {
+  private boolean unregisterCommand(final Command command, final String alias) {
     try {
       final org.bukkit.command.CommandMap commandMap = org.bukkit.Bukkit.getCommandMap();
       final Map<String, Command> known = commandMap.getKnownCommands();
 
-      boolean removed = false;
       final List<String> toRemove = new ArrayList<>();
       for (final Map.Entry<String, Command> entry : known.entrySet()) {
-        if (entry.getValue() == command && !entry.getKey().contains(":")) {
-          toRemove.add(entry.getKey());
+        final String key = entry.getKey();
+        if (key.contains(":")) continue; // preserve namespaced entries like minecraft:tp
+        if (entry.getValue() == command) {
+          toRemove.add(key);
         }
       }
+
+      // Fallback: if identity matching found nothing (wrapper mismatch), remove plain
+      // keys that resolve to the same command.
+      if (toRemove.isEmpty()) {
+        addIfSameCommand(known, toRemove, alias, command);
+        addIfSameCommand(known, toRemove, command.getLabel(), command);
+        addIfSameCommand(known, toRemove, command.getName(), command);
+      }
+
+      boolean removed = false;
       for (final String key : toRemove) {
         if (known.remove(key, command)) {
           removed = true;
+          continue;
+        }
+        final Command current = known.get(key);
+        if (current != null && sameCommand(current, command)) {
+          known.remove(key);
+          removed = true;
         }
       }
+
+      // Last resort: unregister via Bukkit, then restore namespaced entries.
+      if (!removed) {
+        final Map<String, Command> namespaced = new HashMap<>();
+        for (final Map.Entry<String, Command> entry : known.entrySet()) {
+          if (entry.getKey().contains(":") && sameCommand(entry.getValue(), command)) {
+            namespaced.put(entry.getKey(), entry.getValue());
+          }
+        }
+        if (command.unregister(commandMap)) {
+          for (final Map.Entry<String, Command> entry : namespaced.entrySet()) {
+            known.putIfAbsent(entry.getKey(), entry.getValue());
+          }
+          removed = true;
+        }
+      }
+
       return removed;
     }
     catch (Throwable ignored) {
-      // Fall back to NightCore's utility if direct map access is unavailable.
-      return CommandUtil.unregister(command);
+      return false;
     }
+  }
+
+  private static void addIfSameCommand(final Map<String, Command> known, final List<String> toRemove,
+      final String key, final Command command) {
+    if (key == null || key.isBlank() || key.contains(":") || toRemove.contains(key)) return;
+    final Command mapped = known.get(key);
+    if (mapped != null && sameCommand(mapped, command)) {
+      toRemove.add(key);
+    }
+  }
+
+  private static boolean sameCommand(final Command a, final Command b) {
+    if (a == b) return true;
+    if (a == null || b == null) return false;
+    return a.getName().equalsIgnoreCase(b.getName())
+        && a.getClass().getName().equals(b.getClass().getName());
   }
 
   private static String getCommandOwner(final Command command) {
