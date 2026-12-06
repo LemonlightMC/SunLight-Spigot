@@ -111,6 +111,7 @@ public class AfkHandler {
 
     public void exitAfk(final Player player, final boolean silent) {
         final ActivityTracker tracker = this.activityTracker(player);
+        if (tracker == null) return;
         // Only reset the counters if the transition really happened. A listener that
         // cancelled AfkChangeEvent leaves the player AFK, and wiping their idle time
         // here would restart the kick timers mid-session.
@@ -123,6 +124,7 @@ public class AfkHandler {
 
     public void enterAfk(final Player player, final boolean silent) {
         final ActivityTracker tracker = this.activityTracker(player);
+        if (tracker == null) return;
         if (!tracker.isAfk()) {
             this.handleAfkEnter(player, tracker, silent);
         }
