@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.StringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
@@ -33,99 +34,89 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
 
     @Override
     public void setup() {
-        this.register("on", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_ON_DESC.text())
-                .withPermission(AfkPerms.COMMAND)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(AfkPerms.COMMAND_OTHERS))
-                .executes((sender, arguments) -> {
-                    toggleAfkMode(sender, arguments, ToggleMode.ON);
-                    return 1;
-                }))
-                .aliases("afk-on")
-                .under("afk");
-
-        this.register("off", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_OFF_DESC.text())
-                .withPermission(AfkPerms.COMMAND)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(AfkPerms.COMMAND_OTHERS))
-                .executes((sender, arguments) -> {
-                    toggleAfkMode(sender, arguments, ToggleMode.OFF);
-                    return 1;
-                }))
-                .aliases("afk-off")
-                .under("afk");
-
-        this.register("toggle", command -> command
+        register(new CommandAPICommand("afk")
                 .withFullDescription(AfkLang.COMMAND_AFK_TOGGLE_DESC.text())
                 .withPermission(AfkPerms.COMMAND)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(AfkPerms.COMMAND_OTHERS))
-                .executes((sender, arguments) -> {
-                    toggleAfkMode(sender, arguments, ToggleMode.TOGGLE);
-                    return 1;
-                }))
-                .under("afk");
-
-        this.register("list", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_LIST_DESC.text())
-                .withPermission(AfkPerms.COMMAND_LIST)
-                .executes((sender, arguments) -> {
-                    showList(sender);
-                    return 1;
-                }))
-                .under("afk");
-
-        this.register("status", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_STATUS_DESC.text())
-                .withPermission(AfkPerms.COMMAND_STATUS)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(AfkPerms.COMMAND_OTHERS))
-                .executes((sender, arguments) -> {
-                    showStatus(sender, arguments, false);
-                    return 1;
-                }))
-                .under("afk");
-
-        this.register("info", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_INFO_DESC.text())
-                .withPermission(AfkPerms.COMMAND_INFO)
-                .withOptionalArguments(
-                        CommandArgumentConstants.targetArgument().withPermission(AfkPerms.COMMAND_OTHERS))
-                .executes((sender, arguments) -> {
-                    showStatus(sender, arguments, true);
-                    return 1;
-                }))
-                .under("afk");
-
-        this.register("kick", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_KICK_DESC.text())
-                .withPermission(AfkPerms.COMMAND_KICK)
-                .withArguments(new StringArgument("player").replaceSuggestions(
-                        ArgumentSuggestions.stringCollection(info -> CommandArgumentConstants.onlinePlayerNames())))
-                .executes((sender, arguments) -> {
-                    kickPlayer(sender, arguments);
-                    return 1;
-                }))
-                .under("afk");
-
-        this.register("gui", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_GUI_DESC.text())
-                .withPermission(AfkPerms.COMMAND_GUI)
-                .executesPlayer((player, arguments) -> {
-                    if (!this.module.openAdminGui(player)) {
-                        this.module.sendPrefixed(AfkLang.AFK_GUI_UNAVAILABLE, player);
-                    }
-                    return 1;
-                }))
-                .under("afk");
-
-        this.registerRoot("afk", command -> command
-                .withFullDescription(AfkLang.COMMAND_AFK_TOGGLE_DESC.text())
-                .withPermission(AfkPerms.COMMAND)
-                .executes((sender, arguments) -> {
-                    return this.toggleAfkMode(sender, arguments, ToggleMode.TOGGLE);
+                .withSubcommands(
+                        new CommandAPICommand("menu")
+                                .withFullDescription(AfkLang.COMMAND_AFK_GUI_DESC.text())
+                                .withPermission(AfkPerms.COMMAND_GUI)
+                                .executesPlayer((player, arguments) -> {
+                                    if (!this.module.openAdminGui(player)) {
+                                        this.module.sendPrefixed(AfkLang.AFK_GUI_UNAVAILABLE, player);
+                                    }
+                                    return 1;
+                                }),
+                        new CommandAPICommand("kick")
+                                .withFullDescription(AfkLang.COMMAND_AFK_KICK_DESC.text())
+                                .withPermission(AfkPerms.COMMAND_KICK)
+                                .withArguments(new StringArgument("player").replaceSuggestions(
+                                        ArgumentSuggestions.stringCollection(
+                                                info -> CommandArgumentConstants.onlinePlayerNames())))
+                                .executes((sender, arguments) -> {
+                                    kickPlayer(sender, arguments);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("info")
+                                .withFullDescription(AfkLang.COMMAND_AFK_INFO_DESC.text())
+                                .withPermission(AfkPerms.COMMAND_INFO)
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument()
+                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                .executes((sender, arguments) -> {
+                                    showStatus(sender, arguments, true);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("status")
+                                .withFullDescription(AfkLang.COMMAND_AFK_STATUS_DESC.text())
+                                .withPermission(AfkPerms.COMMAND_STATUS)
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument()
+                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                .executes((sender, arguments) -> {
+                                    showStatus(sender, arguments, false);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("list")
+                                .withFullDescription(AfkLang.COMMAND_AFK_LIST_DESC.text())
+                                .withPermission(AfkPerms.COMMAND_LIST)
+                                .executes((sender, arguments) -> {
+                                    showList(sender);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("toggle")
+                                .withFullDescription(AfkLang.COMMAND_AFK_TOGGLE_DESC.text())
+                                .withPermission(AfkPerms.COMMAND)
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument()
+                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                .executes((sender, arguments) -> {
+                                    toggleAfkMode(sender, arguments, ToggleMode.TOGGLE);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("off")
+                                .withFullDescription(AfkLang.COMMAND_AFK_OFF_DESC.text())
+                                .withPermission(AfkPerms.COMMAND)
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument()
+                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                .executes((sender, arguments) -> {
+                                    toggleAfkMode(sender, arguments, ToggleMode.OFF);
+                                    return 1;
+                                }),
+                        new CommandAPICommand("on")
+                                .withFullDescription(AfkLang.COMMAND_AFK_ON_DESC.text())
+                                .withPermission(AfkPerms.COMMAND)
+                                .withAliases("afk-on")
+                                .withOptionalArguments(
+                                        CommandArgumentConstants.targetArgument()
+                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                .executes((sender, arguments) -> {
+                                    toggleAfkMode(sender, arguments, ToggleMode.ON);
+                                    return 1;
+                                }))
+                .executes((sender, args) -> {
+                    return this.toggleAfkMode(sender, args, ToggleMode.TOGGLE);
                 }));
     }
 
