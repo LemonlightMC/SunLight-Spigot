@@ -431,7 +431,7 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         return;
       }
 
-      if (CommandUtil.unregister(other)) {
+      if (this.unregisterCommand(other)) {
         this.plugin.info("Unregistered conflicting '%s' (%s) command in favor of SunLight's alternative."
             .formatted(other.getName(), owner));
       } else {
@@ -440,6 +440,35 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
                 .formatted(other.getName(), owner));
       }
     });
+  }
+
+  /**
+   * Unregisters a conflicting command while preserving explicitly namespaced
+   * entries (for example {@code minecraft:tp}) so they remain addressable.
+   */
+  private boolean unregisterCommand(final Command command) {
+    try {
+      final org.bukkit.command.CommandMap commandMap = org.bukkit.Bukkit.getCommandMap();
+      final Map<String, Command> known = commandMap.getKnownCommands();
+
+      boolean removed = false;
+      final List<String> toRemove = new ArrayList<>();
+      for (final Map.Entry<String, Command> entry : known.entrySet()) {
+        if (entry.getValue() == command && !entry.getKey().contains(":")) {
+          toRemove.add(entry.getKey());
+        }
+      }
+      for (final String key : toRemove) {
+        if (known.remove(key, command)) {
+          removed = true;
+        }
+      }
+      return removed;
+    }
+    catch (Throwable ignored) {
+      // Fall back to NightCore's utility if direct map access is unavailable.
+      return CommandUtil.unregister(command);
+    }
   }
 
   private static String getCommandOwner(final Command command) {

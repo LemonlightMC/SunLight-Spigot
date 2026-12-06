@@ -119,7 +119,7 @@ public class ModuleManager {
     } else {
       enabled = (boolean) enabledObj;
     }
-    Object nameObj = config.get(path + ".Name", (Object) null);
+    final Object nameObj = config.get(path + ".Name", (Object) null);
     if (nameObj == null || !(nameObj instanceof String)) {
       config.set(path + ".Name", name);
     } else {
@@ -138,7 +138,7 @@ public class ModuleManager {
   }
 
   public void loadAll() {
-    for (ModuleDefinition<?> definition : this.definitionMap) {
+    for (final ModuleDefinition<?> definition : this.definitionMap) {
       try {
         this.loadModule(definition);
       } catch (final ModuleLoadException exception) {
@@ -206,7 +206,7 @@ public class ModuleManager {
     return true;
   }
 
-  private static String defaultPrefix(String name) {
+  private static String defaultPrefix(final String name) {
     return TagWrappers.GRADIENT_3.with("#FFAA00", "#FF8833", "#FF5500")
         .wrap(TagWrappers.BOLD.wrap(name.toUpperCase(Locale.ROOT))) + TagWrappers.DARK_GRAY.wrap(" » ");
   }
