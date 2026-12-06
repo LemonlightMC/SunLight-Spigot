@@ -101,7 +101,7 @@ public class LinksConfig {
         if (configuredParticle.isBlank()) {
             configuredParticle = config.getString(linkPath + ".Particle-Type", "");
         }
-        if (!configuredParticle.isBlank() && !link.hasParticle()) {
+        if (!configuredParticle.isBlank() && !configuredParticle.trim().equalsIgnoreCase("null") && !link.hasParticle()) {
             warn.accept("Link '%s' has invalid particle '%s' and it was disabled.".formatted(link.getId(),
                     configuredParticle.trim()));
         }

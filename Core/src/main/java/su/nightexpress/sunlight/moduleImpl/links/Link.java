@@ -101,12 +101,12 @@ public class Link implements PlaceholderResolvable {
         this.setClicks(config.getLong(path + ".Clicks"));
         this.setCooldown(config.getInt(path + ".Cooldown"));
         this.setCost(config.getDouble(path + ".Cost"));
-        this.setSound(config.getString(path + ".Sound", ""));
-        this.setActionbar(config.getString(path + ".Actionbar", ""));
+        this.setSound(nullToEmpty(config.getString(path + ".Sound", "")));
+        this.setActionbar(nullToEmpty(config.getString(path + ".Actionbar", "")));
         this.setParticle(UniParticle.read(config, path + ".Particle"));
         if (this.particle.isEmpty() && config.contains(path + ".Particle-Type")) {
             // Legacy schema from before particles carried data: a bare particle name.
-            this.setParticle(config.getString(path + ".Particle-Type", ""));
+            this.setParticle(nullToEmpty(config.getString(path + ".Particle-Type", "")));
         }
         this.setParticleCount(config.getInt(path + ".Particle-Count", 20));
         this.setFirstRewardCommands(config.getStringList(path + ".First-Reward-Commands"));
@@ -114,6 +114,11 @@ public class Link implements PlaceholderResolvable {
             this.seenPlayers.clear();
             this.seenPlayers.addAll(config.getStringList(path + ".Seen-Players"));
         }
+    }
+
+    private static String nullToEmpty(String value) {
+        if (value == null || value.isBlank() || value.trim().equalsIgnoreCase("null")) return "";
+        return value;
     }
 
     public void write(FileConfig config, String path) {

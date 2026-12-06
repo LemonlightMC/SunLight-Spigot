@@ -37,7 +37,32 @@ public class KitPreviewMenu extends AbstractObjectMenu<Kit> {
         super(MenuType.GENERIC_9X6, "Kit Preview", Kit.class);
         this.module = module;
 
-        this.load(plugin, FileConfig.load(module.getLocalUIPath(), KitFiles.FILE_UI_KIT_PREVIEW));
+        FileConfig config = FileConfig.load(module.getLocalUIPath(), KitFiles.FILE_UI_KIT_PREVIEW);
+        this.sanitizeLegacyConfig(config);
+        this.load(plugin, config);
+    }
+
+    private void sanitizeLegacyConfig(FileConfig config) {
+        boolean changed = false;
+        for (String key : new String[] {"Content.Hotbar-Slots", "Content.Inventory-Slots", "Content.Armor-Slots", "Content.Extra-Slots"}) {
+            // Old/broken format: key was stored as a section (e.g. with Item/Slots sub-keys)
+            // instead of an int array, which makes nightcore log "Invalid material 'null'".
+            if (config.contains(key + ".Item") || config.contains(key + ".Slots")) {
+                Object oldSlots = config.get(key + ".Slots");
+                config.remove(key);
+                if (oldSlots instanceof List<?> list && !list.isEmpty()) {
+                    config.set(key, list);
+                }
+                else if (oldSlots instanceof String s && !s.isBlank()) {
+                    config.set(key, s);
+                }
+                // Otherwise leave missing so resolveWithDefaults() writes the correct default.
+                changed = true;
+            }
+        }
+        if (changed) {
+            config.saveChanges();
+        }
     }
 
     @Override
