@@ -19,11 +19,23 @@ import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.CommandPermission;
 import dev.jorel.commandapi.arguments.Argument;
 import dev.jorel.commandapi.executors.CommandArguments;
+import su.nightexpress.nightcore.bridge.dialog.wrap.WrappedDialog;
 import su.nightexpress.nightcore.core.config.CoreLang;
+import su.nightexpress.nightcore.locale.LangEntry;
+import su.nightexpress.nightcore.locale.entry.DialogElementLocale;
+import su.nightexpress.nightcore.locale.entry.TextLocale;
+import su.nightexpress.nightcore.ui.dialog.Dialogs;
+import su.nightexpress.nightcore.ui.dialog.build.DialogActions;
+import su.nightexpress.nightcore.ui.dialog.build.DialogBases;
+import su.nightexpress.nightcore.ui.dialog.build.DialogBodies;
+import su.nightexpress.nightcore.ui.dialog.build.DialogButtons;
+import su.nightexpress.nightcore.ui.dialog.build.DialogTypes;
+import su.nightexpress.nightcore.ui.dialog.wrap.Dialog;
+import su.nightexpress.nightcore.ui.dialog.wrap.DialogKey;
+import su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers;
 import su.nightexpress.sunlight.command.AbstractCommandProvider;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
-import su.nightexpress.sunlight.command.dialog.SunlightCleanupDialog;
 import su.nightexpress.sunlight.config.Lang;
 import su.nightexpress.sunlight.module.Module;
 import su.nightexpress.sunlight.user.UserDataCleanup;
@@ -353,23 +365,22 @@ public class SunlightCommandProvider extends AbstractCommandProvider {
         return value.trim();
     }
 
-    private int executeCleanup(CommandSender sender, CommandArguments arguments) {
-        if (!(sender instanceof Player player)) {
+    private int executeCleanup(final CommandSender sender, final CommandArguments arguments) {
+        if (!(sender instanceof final Player player)) {
             Lang.COMMAND_CLEANUP_CONSOLE_DENIED.message().send(sender);
             return 0;
         }
 
         boolean dryRun = false;
         boolean includeSafe = false;
-        Object flagsObj = arguments.get("flags");
-        if (flagsObj instanceof String flags && !flags.isBlank()) {
-            for (String token : flags.trim().split("\\s+")) {
-                String normalized = token.toLowerCase(Locale.ROOT);
+        final Object flagsObj = arguments.get("flags");
+        if (flagsObj instanceof final String flags && !flags.isBlank()) {
+            for (final String token : flags.trim().split("\\s+")) {
+                final String normalized = token.toLowerCase(Locale.ROOT);
                 if (normalized.equals("--dry-run") || normalized.equals("--dryrun") || normalized.equals("dry-run")
                         || normalized.equals("dryrun")) {
                     dryRun = true;
-                }
-                else if (normalized.equals("--include-safe") || normalized.equals("--includesafe")
+                } else if (normalized.equals("--include-safe") || normalized.equals("--includesafe")
                         || normalized.equals("include-safe") || normalized.equals("includesafe")) {
                     includeSafe = true;
                 }
@@ -385,34 +396,33 @@ public class SunlightCommandProvider extends AbstractCommandProvider {
         return 1;
     }
 
-    private void runCleanup(CommandSender sender, boolean dryRun, boolean includeSafe) {
+    private void runCleanup(final CommandSender sender, final boolean dryRun, final boolean includeSafe) {
         this.plugin.runTaskAsync(() -> {
             try {
-                UserDataCleanup.Result result = this.plugin.dataHandler().cleanupUserProperties(includeSafe, dryRun);
+                final UserDataCleanup.Result result = this.plugin.dataHandler().cleanupUserProperties(includeSafe, dryRun);
 
                 if (!dryRun && result.rowsChanged() > 0) {
                     this.plugin.runTask(() -> this.pruneLoadedUserProperties(includeSafe));
                 }
 
                 this.sendCleanupResult(sender, result);
-            }
-            catch (Exception exception) {
+            } catch (final Exception exception) {
                 exception.printStackTrace();
                 this.plugin.runTask(() -> Lang.COMMAND_CLEANUP_FAILED.message().send(sender));
             }
         });
     }
 
-    private void pruneLoadedUserProperties(boolean includeSafe) {
-        for (su.nightexpress.sunlight.user.SunUser user : this.userManager().getRepository().getAll()) {
-            if (user == null) continue;
+    private void pruneLoadedUserProperties(final boolean includeSafe) {
+        for (final su.nightexpress.sunlight.user.SunUser user : this.userManager().getRepository().getAll()) {
+            if (user == null)
+                continue;
 
-            List<String> toRemove = new java.util.ArrayList<>();
-            for (String key : user.getProperties().keySet()) {
+            final List<String> toRemove = new java.util.ArrayList<>();
+            for (final String key : user.getProperties().keySet()) {
                 if (!UserDataCleanup.isRegistered(key)) {
                     toRemove.add(key);
-                }
-                else if (includeSafe && UserDataCleanup.isSafeRemovable(key)) {
+                } else if (includeSafe && UserDataCleanup.isSafeRemovable(key)) {
                     toRemove.add(key);
                 }
             }
@@ -421,14 +431,54 @@ public class SunlightCommandProvider extends AbstractCommandProvider {
         }
     }
 
-    private void sendCleanupResult(CommandSender sender, UserDataCleanup.Result result) {
-        String state = result.dryRun() ? "dry-run" : "completed";
-        String mode = result.includeSafe() ? "with --include-safe" : "registered-only";
-        String message = "User data cleanup " + state + " (" + mode + "): scanned "
+    private void sendCleanupResult(final CommandSender sender, final UserDataCleanup.Result result) {
+        final String state = result.dryRun() ? "dry-run" : "completed";
+        final String mode = result.includeSafe() ? "with --include-safe" : "registered-only";
+        final String message = "User data cleanup " + state + " (" + mode + "): scanned "
                 + result.rowsScanned() + ", updated " + result.rowsChanged() + ", removed "
                 + result.totalRemoved() + " (unregistered " + result.unregisteredRemoved() + ", safe "
                 + result.safeRemoved() + "), parse errors " + result.parseErrors() + ".";
 
         this.plugin.runTask(() -> sender.sendMessage(message));
     }
+
+    public class SunlightCleanupDialog extends Dialog<SunlightCleanupDialog.Request> {
+
+        public static final DialogKey<Request> KEY = new DialogKey<>("sunlight_cleanup");
+
+        public record Request(boolean dryRun, boolean includeSafe) {
+        }
+
+        private static final TextLocale TITLE = LangEntry.builder("Sunlight.Dialog.Cleanup.Title")
+                .text(TagWrappers.RED.and(TagWrappers.BOLD).wrap("Cleanup User Data"));
+
+        @Override
+        public WrappedDialog create(final Player viewer, final Request request) {
+            final String dryRun = request.dryRun() ? TagWrappers.GREEN.wrap("yes") : TagWrappers.GRAY.wrap("no");
+            final String includeSafe = request.includeSafe() ? TagWrappers.GREEN.wrap("yes") : TagWrappers.GRAY.wrap("no");
+
+            final DialogElementLocale body = LangEntry.builder("Sunlight.Dialog.Cleanup.Body").dialogElement(420,
+                    "This will clean user properties in " + TagWrappers.WHITE.wrap("all stored user data") + ".",
+                    "",
+                    TagWrappers.GRAY.wrap("• Removes properties not registered in the current server state."),
+                    TagWrappers.GRAY
+                            .wrap("• With --include-safe: also removes statically marked safe-to-wipe properties."),
+                    "",
+                    TagWrappers.YELLOW.wrap("Dry run: " + dryRun),
+                    TagWrappers.YELLOW.wrap("Include safe: " + includeSafe),
+                    "",
+                    TagWrappers.SOFT_RED.wrap("Confirm to continue. Non-dry-run changes cannot be undone."));
+
+            return Dialogs.builder()
+                    .base(DialogBases.builder(TITLE)
+                            .body(DialogBodies.plainMessage(body))
+                            .build())
+                    .type(DialogTypes.multiAction(DialogButtons.confirm())
+                            .exitAction(DialogButtons.cancel())
+                            .build())
+                    .handleResponse(DialogActions.CONFIRM, (v, identifier, nbtHolder) -> v.callback())
+                    .build();
+        }
+    }
+
 }
