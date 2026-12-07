@@ -8,10 +8,10 @@ import java.util.function.BiConsumer;
 
 import org.bukkit.inventory.ItemStack;
 
-import su.nightexpress.nightcore.bridge.item.AdaptedItem;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.config.Writeable;
-import su.nightexpress.nightcore.integration.item.impl.AdaptedItemStack;
+import su.nightexpress.nightcore.integration.item.AdaptedItem;
+import su.nightexpress.nightcore.integration.item.codec.AdaptedItemCodec;
 import su.nightexpress.nightcore.util.Numbers;
 
 public class KitContent implements Writeable {
@@ -38,7 +38,7 @@ public class KitContent implements Writeable {
             if (slot < 0)
                 return;
 
-            AdaptedItem adaptedItem = AdaptedItemStack.read(config, path + "." + sId);
+            AdaptedItem adaptedItem = AdaptedItemCodec.INSTANCE.read(config, path + "." + sId, null);
             if (adaptedItem == null)
                 return;
 
@@ -52,15 +52,16 @@ public class KitContent implements Writeable {
     public void write(FileConfig config, String path) {
         config.remove(path);
 
-        this.itemBySlotMap.forEach((slot, adaptedItem) -> config.set(path + "." + slot, adaptedItem));
+        this.itemBySlotMap.forEach((slot, adaptedItem) -> AdaptedItemCodec.INSTANCE.write(config, path + "." + slot, adaptedItem));
     }
 
     public List<ItemStack> give(BiConsumer<Integer, ItemStack> consumer) {
         List<ItemStack> leftovers = new ArrayList<>();
         this.itemBySlotMap.forEach((slot, adaptedItem) -> {
-            adaptedItem.itemStack().ifPresent(itemStack -> {
+            ItemStack itemStack = adaptedItem.createItem();
+            if (itemStack != null) {
                 consumer.accept(slot, itemStack);
-            });
+            }
         });
 
         return leftovers;

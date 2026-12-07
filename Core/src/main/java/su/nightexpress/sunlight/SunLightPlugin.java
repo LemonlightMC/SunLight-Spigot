@@ -103,7 +103,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
      */
     @Override
     public void onLoad() {
-        CommandAPI.onLoad(new CommandAPIPaperConfig(this).silentLogs(false).setNamespace("namespace"));
+        CommandAPI.onLoad(new CommandAPIPaperConfig(this).silentLogs(false).setNamespace("sunlight"));
         super.onLoad();
     }
 

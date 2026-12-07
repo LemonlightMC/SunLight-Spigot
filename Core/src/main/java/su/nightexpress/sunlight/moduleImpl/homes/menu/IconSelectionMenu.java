@@ -15,7 +15,7 @@ import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
 
-import su.nightexpress.nightcore.bridge.item.AdaptedItem;
+import su.nightexpress.nightcore.integration.item.AdaptedItem;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.configuration.ConfigProperty;
 import su.nightexpress.nightcore.configuration.ConfigTypes;
@@ -87,7 +87,7 @@ public class IconSelectionMenu extends AbstractObjectMenu<Home> {
                     this.module.openHomeSettings(context.getPlayer(), this.getObject(context));
                 })
                 .itemProvider((context, homeIcon) -> {
-                    ItemStack itemStack = homeIcon.adaptedItem.getItemStack();
+                    ItemStack itemStack = homeIcon.adaptedItem.createItem();
                     if (itemStack == null)
                         return NightItem.fromType(Material.AIR);
 

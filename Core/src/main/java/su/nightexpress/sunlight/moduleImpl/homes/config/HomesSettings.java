@@ -3,14 +3,14 @@ package su.nightexpress.sunlight.moduleImpl.homes.config;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-import su.nightexpress.nightcore.bridge.item.AdaptedItem;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.configuration.AbstractConfig;
 import su.nightexpress.nightcore.configuration.ConfigProperty;
 import su.nightexpress.nightcore.configuration.ConfigType;
 import su.nightexpress.nightcore.configuration.ConfigTypes;
-import su.nightexpress.nightcore.integration.item.impl.AdaptedItemStack;
-import su.nightexpress.nightcore.integration.item.impl.AdaptedVanillaStack;
+import su.nightexpress.nightcore.integration.item.AdaptedItem;
+import su.nightexpress.nightcore.integration.item.ItemBridge;
+import su.nightexpress.nightcore.integration.item.codec.AdaptedItemCodec;
 import su.nightexpress.nightcore.integration.permission.PermissionPlugins;
 import su.nightexpress.nightcore.util.BukkitThing;
 import su.nightexpress.nightcore.util.LowerCase;
@@ -25,8 +25,8 @@ import java.util.Set;
 public class HomesSettings extends AbstractConfig {
 
         private static final ConfigType<AdaptedItem> ADAPTED_ITEM_CONFIG_TYPE = ConfigType.of(
-                        AdaptedItemStack::read,
-                        FileConfig::set);
+                        (config, path) -> AdaptedItemCodec.INSTANCE.read(config, path, null),
+                        AdaptedItemCodec.INSTANCE::write);
 
         private static final ConfigType<RankTable> RANK_TABLE_CONFIG_TYPE = ConfigType.of(
                         RankTable::read,
@@ -121,7 +121,7 @@ public class HomesSettings extends AbstractConfig {
         public AdaptedItem getIconOrDefault(String iconId) {
                 return Optional.ofNullable(this.getIconPreset(iconId))
                                 .or(() -> Optional.ofNullable(this.getIconPreset(this.getDefaultIconId())))
-                                .orElse(AdaptedVanillaStack.of(new ItemStack(Material.RED_BED)));
+                                .orElse(ItemBridge.get().adapt(new ItemStack(Material.RED_BED)));
         }
 
         public String getDefaultIconId() {

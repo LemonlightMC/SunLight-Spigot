@@ -117,7 +117,10 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         if (subCmds != null && !subCmds.isEmpty()) {
             final List<CommandAPICommand> builtSubs = new ArrayList<>(subCmds.size());
             for (final CommandAPICommand subCmd : subCmds) {
-                builtSubs.add(this.buildCommand(provider, subCmd, config));
+                final CommandAPICommand built = this.buildCommand(provider, subCmd, config);
+                if (built != null) {
+                    builtSubs.add(built);
+                }
             }
             command.setSubcommands(builtSubs);
         }
@@ -135,6 +138,9 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
     }
 
     private void register(final CommandAPICommand command) {
+        if (command == null) {
+            return;
+        }
         final String name = command.getName();
         try {
             command.register("sunlight");

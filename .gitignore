@@ -7,3 +7,5 @@
 **/target/*
 !src/**/target/*
 *.class
+# Local debug server
+/run/

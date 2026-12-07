@@ -6,6 +6,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
 
 import su.nightexpress.nightcore.config.FileConfig;
@@ -136,9 +137,10 @@ public class KitPreviewMenu extends AbstractObjectMenu<Kit> {
 
             int slot = this.fusedSlots.get(slotIndex);
 
-            item.itemStack().ifPresent(itemStack -> {
+            ItemStack itemStack = item.createItem();
+            if (itemStack != null) {
                 inventory.setItem(slot, itemStack);
-            });
+            }
         });
     }
 

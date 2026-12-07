@@ -13,9 +13,10 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
 
-import su.nightexpress.nightcore.bridge.item.AdaptedItem;
+import su.nightexpress.nightcore.integration.item.AdaptedItem;
 import su.nightexpress.nightcore.config.ConfigValue;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.locale.entry.IconLocale;
@@ -86,8 +87,8 @@ public class HomesMenu extends AbstractObjectMenu<UUID> {
                 })
                 .itemProvider((context, home) -> {
                     AdaptedItem adaptedItem = this.module.getSettings().getIconOrDefault(home.getIconId());
-                    NightItem item = adaptedItem.itemStack().map(NightItem::fromItemStack).orElse(NightItem.fromType(
-                            Material.RED_BED));
+                    ItemStack itemStack = adaptedItem.createItem();
+                    NightItem item = itemStack != null ? NightItem.fromItemStack(itemStack) : NightItem.fromType(Material.RED_BED);
                     IconLocale locale = home.isFavorite() ? HomesLang.UI_HOMES_FAVORITE : HomesLang.UI_HOMES_NORMAL;
 
                     return item
