@@ -7,11 +7,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginIdentifiableCommand;
 import org.bukkit.entity.Player;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
+import dev.jorel.commandapi.CommandAPI;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.CommandAPIExecutor;
 import dev.jorel.commandapi.commandsenders.AbstractCommandSender;
@@ -21,6 +24,7 @@ import dev.jorel.commandapi.executors.ResultingExecutor;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.integration.currency.EconomyBridge;
 import su.nightexpress.nightcore.manager.SimpleManager;
+import su.nightexpress.nightcore.util.CommandUtil;
 import su.nightexpress.nightcore.util.time.TimeFormatType;
 import su.nightexpress.nightcore.util.time.TimeFormats;
 import su.nightexpress.sunlight.SLPlaceholders;
@@ -87,6 +91,13 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
     @Override
     protected void onShutdown() {
+        this.commands.forEach((id, cmd) -> {
+            try {
+                CommandAPI.unregister(id, true);
+            } catch (Exception | NoClassDefFoundError ignored) {
+                // CommandAPI may already be shut down during reload/disable.
+            }
+        });
         this.commands.clear();
         this.providers.clear();
     }
@@ -95,9 +106,11 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             final FileConfig config) {
 
         final String nodeId = command.getName();
+        final String[] defaultAliases = safeAliases(command.getAliases());
+
         if (!config.contains(nodeId)) {
             config.set(nodeId + ".enabled", true);
-            config.setStringArray(nodeId + ".aliases", command.getAliases());
+            config.setStringArray(nodeId + ".aliases", defaultAliases);
             config.set(nodeId + ".cooldown", 0);
             config.set(nodeId + ".cost", 0);
         } else if (!config.getBoolean(nodeId + ".enabled", true)) {
@@ -106,7 +119,7 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
         String[] aliases = readAliases(config, nodeId + ".aliases");
         if (aliases.length == 0) {
-            aliases = command.getAliases();
+            aliases = defaultAliases;
         }
         if (aliases.length != 0) {
             command.withAliases(aliases);
@@ -141,14 +154,28 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         if (command == null) {
             return;
         }
+
         final String name = command.getName();
+        final String[] aliases = safeAliases(command.getAliases());
+
+        for (final String alias : aliases) {
+            this.unregisterConflict(alias);
+        }
+        this.unregisterConflict(name);
+
         try {
+            try {
+                CommandAPI.unregister(name, true);
+            } catch (Exception | NoClassDefFoundError ignored) {
+                // Best-effort cleanup; registration below will validate CommandAPI state.
+            }
             command.register("sunlight");
         } catch (final Exception e) {
             this.plugin.warn("Failed to register command '/%s': %s".formatted(name, e.getMessage()));
             e.printStackTrace();
             return;
         }
+
         final CommandAPICommand previous = this.commands.put(name, command);
         if (previous != null) {
             this.plugin.warn("Command '/%s' is declared more than once; the last declaration wins."
@@ -179,6 +206,66 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
     private static boolean isListArtifact(final String alias) {
         return alias.equals("[]") || alias.equals("[") || alias.equals("]");
+    }
+
+    private static String[] safeAliases(final String[] aliases) {
+        if (aliases == null || aliases.length == 0) {
+            return EMPTY;
+        }
+        return Arrays.stream(aliases)
+                .filter(alias -> alias != null && !alias.isBlank())
+                .map(String::trim)
+                .filter(alias -> !isListArtifact(alias))
+                .toArray(String[]::new);
+    }
+
+    /**
+     * Drops plain conflicting commands that would otherwise shadow SunLight's
+     * alternative. Namespaced entries (for example {@code minecraft:tp}) are
+     * preserved.
+     */
+    private void unregisterConflict(final String alias) {
+        if (alias == null || alias.isBlank() || alias.contains(":")) {
+            return;
+        }
+
+        CommandUtil.getCommand(alias).ifPresent(other -> {
+            // Skip our own commands, e.g. on a reload.
+            if (other instanceof final PluginIdentifiableCommand identifiable
+                    && identifiable.getPlugin().getName().equalsIgnoreCase(this.plugin.getName())) {
+                return;
+            }
+
+            // Never unregister explicitly namespaced command objects.
+            if (other.getName().contains(":") || other.getLabel().contains(":")) {
+                return;
+            }
+
+            final String owner = getCommandOwner(other);
+            if (this.unregisterCommand(other, alias)) {
+                this.plugin.info("Unregistered conflicting '%s' (%s) command in favor of SunLight's alternative."
+                        .formatted(alias, owner));
+            } else {
+                this.plugin.warn("Could not unregister conflicting command '%s' (%s) in favor of SunLight's alternative."
+                        .formatted(alias, owner));
+            }
+        });
+    }
+
+    private boolean unregisterCommand(final Command command, final String alias) {
+        try {
+            return CommandUtil.unregister(command) || CommandUtil.unregister(alias);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static String getCommandOwner(final Command command) {
+        if (command instanceof final PluginIdentifiableCommand identifiable) {
+            return identifiable.getPlugin().getName();
+        }
+        final String simple = command.getClass().getSimpleName();
+        return simple.isBlank() ? command.getClass().getName() : simple;
     }
 
     private static final class GuardedExecutor
