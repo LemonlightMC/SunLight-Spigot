@@ -267,6 +267,14 @@ public class EconomyDataManager {
                 Wheres.where(BANK_ID, Operator.EQUALS, o -> bank.getId())));
     }
 
+    public void deleteAccount(EconomyAccount account) {
+        if (account == null)
+            return;
+        this.accounts.remove(account.getOwnerId());
+        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableAccounts,
+                Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.getOwnerId().toString())));
+    }
+
     public synchronized void appendHistory(TransactionRecord record) {
         synchronized (history) {
             history.add(record);

@@ -21,6 +21,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.dialog.ExchangeAmountDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.integration.vault.EconomyVaultHook;
 import su.nightexpress.sunlight.moduleImpl.economy.listener.EconomyListener;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.BankListMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.BankMenu;
@@ -40,6 +41,7 @@ public class EconomyModule extends Module {
     private EconomyDataManager dataManager;
     private EconomyService service;
     private TransactionLogger transactionLogger;
+    private EconomyVaultHook vaultHook;
 
     private WalletMenu walletMenu;
     private BankMenu bankMenu;
@@ -98,10 +100,17 @@ public class EconomyModule extends Module {
             this.addAsyncTask(() -> this.plugin.runTask(this.service::processSalaries),
                     Math.max(300, this.settings.getSalaryInterval()));
         }
+
+        this.vaultHook = new EconomyVaultHook(this);
+        this.vaultHook.hook();
     }
 
     @Override
     protected void unloadModule() {
+        if (this.vaultHook != null) {
+            this.vaultHook.unhook();
+            this.vaultHook = null;
+        }
         if (this.service != null) {
             this.service.saveAll();
         }
