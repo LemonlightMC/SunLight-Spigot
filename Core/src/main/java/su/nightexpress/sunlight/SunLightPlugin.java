@@ -59,7 +59,7 @@ import su.nightexpress.sunlight.utils.Utils;
 
 public class SunLightPlugin extends NightPlugin implements SunlightAPI {
 
-    private static SunlightAPI api;
+    private static SunLightPlugin api;
 
     private CommandRegistry commandRegistry;
     private ModuleManager moduleManager;
@@ -71,7 +71,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
 
     private SunNMS sunNMS;
 
-    public static SunlightAPI getAPI() {
+    public static SunLightPlugin getInstance() {
         return api;
     }
 

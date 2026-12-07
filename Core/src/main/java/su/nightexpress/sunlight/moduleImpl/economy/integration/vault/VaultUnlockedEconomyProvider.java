@@ -12,13 +12,21 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 public class VaultUnlockedEconomyProvider implements Economy {
 
     private final EconomyModule module;
 
-    public VaultUnlockedEconomyProvider(EconomyModule module) {
+    public VaultUnlockedEconomyProvider(final EconomyModule module) {
         this.module = module;
     }
 
@@ -32,12 +40,14 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return currency;
     }
 
-    private Currency currency(String currencyId) {
-        if (currencyId == null || currencyId.isBlank()) return this.primary();
-        Currency currency = this.module.dataManager().getCurrency(currencyId.toLowerCase(Locale.ROOT));
-        if (currency != null) return currency;
+    private Currency currency(final String currencyId) {
+        if (currencyId == null || currencyId.isBlank())
+            return this.primary();
+        final Currency currency = this.module.dataManager().getCurrency(currencyId.toLowerCase(Locale.ROOT));
+        if (currency != null)
+            return currency;
         // Try by name/symbol as a fallback for compatibility.
-        for (Currency other : this.module.dataManager().getCurrencies().values()) {
+        for (final Currency other : this.module.dataManager().getCurrencies().values()) {
             if (other.getId().equalsIgnoreCase(currencyId) || other.getName().equalsIgnoreCase(currencyId)) {
                 return other;
             }
@@ -45,13 +55,13 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return null;
     }
 
-    private EconomyAccount account(UUID accountId) {
+    private EconomyAccount account(final UUID accountId) {
         return this.account(accountId, null);
     }
 
-    private EconomyAccount account(UUID accountId, String name) {
-        String accountName = (name != null && !name.isBlank()) ? name : accountId.toString();
-        EconomyAccount account = this.module.dataManager().getOrCreateAccount(accountId, accountName);
+    private EconomyAccount account(final UUID accountId, final String name) {
+        final String accountName = (name != null && !name.isBlank()) ? name : accountId.toString();
+        final EconomyAccount account = this.module.dataManager().getOrCreateAccount(accountId, accountName);
         if (name != null && !name.isBlank() && !name.equals(account.getOwnerName())) {
             account.setOwnerName(name);
             account.markDirty();
@@ -59,37 +69,34 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return account;
     }
 
-    private static EconomyResponse ok(BigDecimal amount, BigDecimal balance) {
+    private static EconomyResponse ok(final BigDecimal amount, final BigDecimal balance) {
         return new EconomyResponse(amount, balance, ResponseType.SUCCESS, "");
     }
 
-    private static EconomyResponse fail(BigDecimal amount, BigDecimal balance, String message) {
+    private static EconomyResponse fail(final BigDecimal amount, final BigDecimal balance, final String message) {
         return new EconomyResponse(amount, balance, ResponseType.FAILURE, message == null ? "" : message);
     }
 
-    private static EconomyResponse notImplemented() {
-        return new EconomyResponse(BigDecimal.ZERO, BigDecimal.ZERO, ResponseType.NOT_IMPLEMENTED, "Not implemented by SunLight Economy.");
-    }
-
-    private static BigDecimal bd(double value) {
+    private static BigDecimal bd(final double value) {
         return BigDecimal.valueOf(value);
     }
 
-    private static double dbl(BigDecimal value) {
+    private static double dbl(final BigDecimal value) {
         return value == null ? 0D : value.doubleValue();
     }
 
-    private static boolean isNegative(BigDecimal amount) {
+    private static boolean isNegative(final BigDecimal amount) {
         return amount == null || amount.signum() < 0;
     }
 
-    private String bankId(UUID accountId) {
+    private String bankId(final UUID accountId) {
         return ("vu2-" + accountId).toLowerCase(Locale.ROOT);
     }
 
-    private BankAccount shared(UUID accountId) {
-        BankAccount bank = this.module.dataManager().getBanks().get(this.bankId(accountId));
-        if (bank != null) return bank;
+    private BankAccount shared(final UUID accountId) {
+        final BankAccount bank = this.module.dataManager().getBanks().get(this.bankId(accountId));
+        if (bank != null)
+            return bank;
         // Also allow lookup by raw uuid string for compatibility.
         return this.module.dataManager().getBanks().get(accountId.toString().toLowerCase(Locale.ROOT));
     }
@@ -119,66 +126,66 @@ public class VaultUnlockedEconomyProvider implements Economy {
     /* -------------------- currency -------------------- */
 
     @Override
-    public int fractionalDigits(@NotNull String pluginName) {
-        Currency currency = this.primary();
+    public int fractionalDigits(@NotNull final String pluginName) {
+        final Currency currency = this.primary();
         return currency != null && currency.isDecimals() ? 2 : 0;
     }
 
     @Override
-    public int fractionalDigits(@NotNull String pluginName, @NotNull String currency) {
-        Currency c = this.currency(currency);
+    public int fractionalDigits(@NotNull final String pluginName, @NotNull final String currency) {
+        final Currency c = this.currency(currency);
         return c != null && c.isDecimals() ? 2 : 0;
     }
 
     @Override
-    public @NotNull String format(@NotNull BigDecimal amount) {
+    public @NotNull String format(@NotNull final BigDecimal amount) {
         return this.format("SunLight", amount);
     }
 
     @Override
-    public @NotNull String format(@NotNull String pluginName, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
+    public @NotNull String format(@NotNull final String pluginName, @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
         return currency == null ? amount.toPlainString() : currency.format(dbl(amount));
     }
 
     @Override
-    public @NotNull String format(@NotNull BigDecimal amount, @NotNull String currency) {
+    public @NotNull String format(@NotNull final BigDecimal amount, @NotNull final String currency) {
         return this.format("SunLight", amount, currency);
     }
 
     @Override
-    public @NotNull String format(@NotNull String pluginName, @NotNull BigDecimal amount, @NotNull String currency) {
-        Currency c = this.currency(currency);
+    public @NotNull String format(@NotNull final String pluginName, @NotNull final BigDecimal amount, @NotNull final String currency) {
+        final Currency c = this.currency(currency);
         return c == null ? amount.toPlainString() : c.format(dbl(amount));
     }
 
     @Override
-    public boolean hasCurrency(@NotNull String currency) {
+    public boolean hasCurrency(@NotNull final String currency) {
         return this.currency(currency) != null;
     }
 
     @Override
-    public @NotNull String getDefaultCurrency(@NotNull String pluginName) {
-        Currency currency = this.primary();
+    public @NotNull String getDefaultCurrency(@NotNull final String pluginName) {
+        final Currency currency = this.primary();
         return currency == null ? "" : currency.getId();
     }
 
     @Override
-    public @NotNull String defaultCurrencyNamePlural(@NotNull String pluginName) {
-        Currency currency = this.primary();
+    public @NotNull String defaultCurrencyNamePlural(@NotNull final String pluginName) {
+        final Currency currency = this.primary();
         return currency == null ? "" : currency.getNamePlural();
     }
 
     @Override
-    public @NotNull String defaultCurrencyNameSingular(@NotNull String pluginName) {
-        Currency currency = this.primary();
+    public @NotNull String defaultCurrencyNameSingular(@NotNull final String pluginName) {
+        final Currency currency = this.primary();
         return currency == null ? "" : currency.getName();
     }
 
     @Override
     public @NotNull Collection<String> currencies() {
-        List<String> ids = new ArrayList<>();
-        for (Currency currency : this.module.dataManager().getCurrencies().values()) {
+        final List<String> ids = new ArrayList<>();
+        for (final Currency currency : this.module.dataManager().getCurrencies().values()) {
             ids.add(currency.getId());
         }
         return ids;
@@ -187,73 +194,75 @@ public class VaultUnlockedEconomyProvider implements Economy {
     /* -------------------- accounts -------------------- */
 
     @Override
-    public boolean createAccount(@NotNull UUID accountID, @NotNull String name) {
+    public boolean createAccount(@NotNull final UUID accountID, @NotNull final String name) {
         this.account(accountID, name);
         return true;
     }
 
     @Override
-    public boolean createAccount(@NotNull UUID accountID, @NotNull String name, boolean player) {
+    public boolean createAccount(@NotNull final UUID accountID, @NotNull final String name, final boolean player) {
         this.account(accountID, name);
         return true;
     }
 
     @Override
-    public boolean createAccount(@NotNull UUID accountID, @NotNull String name, @NotNull String worldName) {
+    public boolean createAccount(@NotNull final UUID accountID, @NotNull final String name, @NotNull final String worldName) {
         this.account(accountID, name);
         return true;
     }
 
     @Override
-    public boolean createAccount(@NotNull UUID accountID, @NotNull String name, @NotNull String worldName, boolean player) {
+    public boolean createAccount(@NotNull final UUID accountID, @NotNull final String name, @NotNull final String worldName,
+            final boolean player) {
         this.account(accountID, name);
         return true;
     }
 
     @Override
     public @NotNull Map<UUID, String> getUUIDNameMap() {
-        Map<UUID, String> map = new HashMap<>();
-        for (EconomyAccount account : this.module.dataManager().getAccounts().values()) {
+        final Map<UUID, String> map = new HashMap<>();
+        for (final EconomyAccount account : this.module.dataManager().getAccounts().values()) {
             map.put(account.getOwnerId(), account.getOwnerName());
         }
         return map;
     }
 
     @Override
-    public Optional<String> getAccountName(@NotNull UUID accountID) {
-        EconomyAccount account = this.module.dataManager().getAccounts().get(accountID);
+    public Optional<String> getAccountName(@NotNull final UUID accountID) {
+        final EconomyAccount account = this.module.dataManager().getAccounts().get(accountID);
         if (account == null) {
-            BankAccount bank = this.shared(accountID);
-            if (bank != null) return Optional.ofNullable(bank.getName());
+            final BankAccount bank = this.shared(accountID);
+            if (bank != null)
+                return Optional.ofNullable(bank.getName());
             return Optional.empty();
         }
         return Optional.ofNullable(account.getOwnerName());
     }
 
     @Override
-    public boolean hasAccount(@NotNull UUID accountID) {
+    public boolean hasAccount(@NotNull final UUID accountID) {
         return this.module.dataManager().getAccounts().containsKey(accountID) || this.shared(accountID) != null;
     }
 
     @Override
-    public boolean hasAccount(@NotNull UUID accountID, @NotNull String worldName) {
+    public boolean hasAccount(@NotNull final UUID accountID, @NotNull final String worldName) {
         return this.hasAccount(accountID);
     }
 
     @Override
-    public boolean renameAccount(@NotNull UUID accountID, @NotNull String name) {
+    public boolean renameAccount(@NotNull final UUID accountID, @NotNull final String name) {
         return this.renameAccount("SunLight", accountID, name);
     }
 
     @Override
-    public boolean renameAccount(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String name) {
-        EconomyAccount account = this.module.dataManager().getAccounts().get(accountID);
+    public boolean renameAccount(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String name) {
+        final EconomyAccount account = this.module.dataManager().getAccounts().get(accountID);
         if (account != null) {
             account.setOwnerName(name);
             this.module.dataManager().saveAccount(account);
             return true;
         }
-        BankAccount bank = this.shared(accountID);
+        final BankAccount bank = this.shared(accountID);
         if (bank != null) {
             bank.setName(name);
             this.module.dataManager().saveBank(bank);
@@ -263,13 +272,13 @@ public class VaultUnlockedEconomyProvider implements Economy {
     }
 
     @Override
-    public boolean deleteAccount(@NotNull String pluginName, @NotNull UUID accountID) {
-        EconomyAccount account = this.module.dataManager().getAccounts().remove(accountID);
+    public boolean deleteAccount(@NotNull final String pluginName, @NotNull final UUID accountID) {
+        final EconomyAccount account = this.module.dataManager().getAccounts().remove(accountID);
         if (account != null) {
             this.module.dataManager().deleteAccount(account);
             return true;
         }
-        BankAccount bank = this.shared(accountID);
+        final BankAccount bank = this.shared(accountID);
         if (bank != null) {
             this.module.dataManager().getBanks().remove(bank.getId());
             this.module.dataManager().deleteBank(bank);
@@ -281,108 +290,129 @@ public class VaultUnlockedEconomyProvider implements Economy {
     /* -------------------- balances -------------------- */
 
     @Override
-    public boolean accountSupportsCurrency(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String currency) {
+    public boolean accountSupportsCurrency(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final String currency) {
         return this.currency(currency) != null;
     }
 
     @Override
-    public boolean accountSupportsCurrency(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String currency, @NotNull String world) {
+    public boolean accountSupportsCurrency(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final String currency, @NotNull final String world) {
         return this.accountSupportsCurrency(pluginName, accountID, currency);
     }
 
     @Override
-    public @NotNull BigDecimal getBalance(@NotNull String pluginName, @NotNull UUID accountID) {
-        Currency currency = this.primary();
-        if (currency == null) return BigDecimal.ZERO;
+    public @NotNull BigDecimal getBalance(@NotNull final String pluginName, @NotNull final UUID accountID) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return BigDecimal.ZERO;
         return this.balance(pluginName, accountID, "global", currency.getId());
     }
 
     @Override
-    public @NotNull BigDecimal getBalance(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String world) {
-        Currency currency = this.primary();
-        if (currency == null) return BigDecimal.ZERO;
+    public @NotNull BigDecimal getBalance(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String world) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return BigDecimal.ZERO;
         return this.balance(pluginName, accountID, world, currency.getId());
     }
 
     @Override
-    public @NotNull BigDecimal getBalance(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String world, @NotNull String currency) {
+    public @NotNull BigDecimal getBalance(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String world,
+            @NotNull final String currency) {
         return this.balance(pluginName, accountID, world, currency);
     }
 
     @Override
-    public @NotNull BigDecimal balance(@NotNull String pluginName, @NotNull UUID accountID) {
-        Currency currency = this.primary();
-        if (currency == null) return BigDecimal.ZERO;
+    public @NotNull BigDecimal balance(@NotNull final String pluginName, @NotNull final UUID accountID) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return BigDecimal.ZERO;
         return this.balance(pluginName, accountID, "global", currency.getId());
     }
 
     @Override
-    public @NotNull BigDecimal balance(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String world) {
-        Currency currency = this.primary();
-        if (currency == null) return BigDecimal.ZERO;
+    public @NotNull BigDecimal balance(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String world) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return BigDecimal.ZERO;
         return this.balance(pluginName, accountID, world, currency.getId());
     }
 
     @Override
-    public @NotNull BigDecimal balance(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String world, @NotNull String currency) {
-        Currency c = this.currency(currency);
-        if (c == null) return BigDecimal.ZERO;
-        BankAccount bank = this.shared(accountID);
-        if (bank != null) return bd(bank.getBalance(c.getId()));
-        EconomyAccount account = this.account(accountID);
+    public @NotNull BigDecimal balance(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String world,
+            @NotNull final String currency) {
+        final Currency c = this.currency(currency);
+        if (c == null)
+            return BigDecimal.ZERO;
+        final BankAccount bank = this.shared(accountID);
+        if (bank != null)
+            return bd(bank.getBalance(c.getId()));
+        final EconomyAccount account = this.account(accountID);
         return bd(account.getBalance(c.getId()));
     }
 
     @Override
-    public boolean has(@NotNull String pluginName, @NotNull UUID accountID, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
+    public boolean has(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
         return currency != null && this.has(pluginName, accountID, "global", currency.getId(), amount);
     }
 
     @Override
-    public boolean has(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
+    public boolean has(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String worldName,
+            @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
         return currency != null && this.has(pluginName, accountID, worldName, currency.getId(), amount);
     }
 
     @Override
-    public boolean has(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull String currency, @NotNull BigDecimal amount) {
-        if (isNegative(amount)) return false;
+    public boolean has(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String worldName,
+            @NotNull final String currency, @NotNull final BigDecimal amount) {
+        if (isNegative(amount))
+            return false;
         return this.balance(pluginName, accountID, worldName, currency).compareTo(amount) >= 0;
     }
 
     @Override
-    public @NotNull EconomyResponse set(@NotNull String pluginName, @NotNull UUID accountID, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
-        if (currency == null) return fail(amount, BigDecimal.ZERO, "No currency configured.");
+    public @NotNull EconomyResponse set(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return fail(amount, BigDecimal.ZERO, "No currency configured.");
         return this.set(pluginName, accountID, "global", currency.getId(), amount);
     }
 
     @Override
-    public @NotNull EconomyResponse set(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
-        if (currency == null) return fail(amount, BigDecimal.ZERO, "No currency configured.");
+    public @NotNull EconomyResponse set(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String worldName,
+            @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return fail(amount, BigDecimal.ZERO, "No currency configured.");
         return this.set(pluginName, accountID, worldName, currency.getId(), amount);
     }
 
     @Override
-    public @NotNull EconomyResponse set(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull String currency, @NotNull BigDecimal amount) {
-        Currency c = this.currency(currency);
-        if (c == null) return fail(amount, BigDecimal.ZERO, "Unknown currency.");
-        if (isNegative(amount)) return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
-        double value = dbl(amount);
+    public @NotNull EconomyResponse set(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String worldName,
+            @NotNull final String currency, @NotNull final BigDecimal amount) {
+        final Currency c = this.currency(currency);
+        if (c == null)
+            return fail(amount, BigDecimal.ZERO, "Unknown currency.");
+        if (isNegative(amount))
+            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
+        final double value = dbl(amount);
         if (value < c.getMinBalance() || value > c.getMaxBalance()) {
-            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Amount outside currency limits.");
+            return fail(amount, this.balance(pluginName, accountID, worldName, currency),
+                    "Amount outside currency limits.");
         }
 
-        BankAccount bank = this.shared(accountID);
+        final BankAccount bank = this.shared(accountID);
         if (bank != null) {
             bank.setBalance(c.getId(), c.normalize(value));
             this.module.dataManager().saveBank(bank);
             return ok(amount, bd(bank.getBalance(c.getId())));
         }
 
-        EconomyAccount account = this.account(accountID);
+        final EconomyAccount account = this.account(accountID);
         account.setBalance(c.getId(), c.normalize(value));
         this.module.dataManager().saveAccount(account);
         return ok(amount, bd(account.getBalance(c.getId())));
@@ -391,41 +421,52 @@ public class VaultUnlockedEconomyProvider implements Economy {
     /* -------------------- withdraw / deposit -------------------- */
 
     @Override
-    public @NotNull EconomyResponse withdraw(@NotNull String pluginName, @NotNull UUID accountID, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
-        if (currency == null) return fail(amount, BigDecimal.ZERO, "No currency configured.");
+    public @NotNull EconomyResponse withdraw(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return fail(amount, BigDecimal.ZERO, "No currency configured.");
         return this.withdraw(pluginName, accountID, "global", currency.getId(), amount);
     }
 
     @Override
-    public @NotNull EconomyResponse withdraw(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
-        if (currency == null) return fail(amount, BigDecimal.ZERO, "No currency configured.");
+    public @NotNull EconomyResponse withdraw(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final String worldName, @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return fail(amount, BigDecimal.ZERO, "No currency configured.");
         return this.withdraw(pluginName, accountID, worldName, currency.getId(), amount);
     }
 
     @Override
-    public @NotNull EconomyResponse withdraw(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull String currency, @NotNull BigDecimal amount) {
-        Currency c = this.currency(currency);
-        if (c == null) return fail(amount, BigDecimal.ZERO, "Unknown currency.");
-        if (isNegative(amount)) return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
-        double value = dbl(amount);
-        if (value == 0D) return ok(BigDecimal.ZERO, this.balance(pluginName, accountID, worldName, currency));
+    public @NotNull EconomyResponse withdraw(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final String worldName, @NotNull final String currency, @NotNull final BigDecimal amount) {
+        final Currency c = this.currency(currency);
+        if (c == null)
+            return fail(amount, BigDecimal.ZERO, "Unknown currency.");
+        if (isNegative(amount))
+            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
+        final double value = dbl(amount);
+        if (value == 0D)
+            return ok(BigDecimal.ZERO, this.balance(pluginName, accountID, worldName, currency));
 
-        BankAccount bank = this.shared(accountID);
+        final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            double balance = bank.getBalance(c.getId());
-            if (balance < value) return fail(amount, bd(balance), "Insufficient funds.");
-            double next = balance - value;
-            if (next < c.getMinBalance()) return fail(amount, bd(balance), "Below minimum balance.");
+            final double balance = bank.getBalance(c.getId());
+            if (balance < value)
+                return fail(amount, bd(balance), "Insufficient funds.");
+            final double next = balance - value;
+            if (next < c.getMinBalance())
+                return fail(amount, bd(balance), "Below minimum balance.");
             bank.setBalance(c.getId(), c.normalize(next));
             this.module.dataManager().saveBank(bank);
             return ok(amount, bd(bank.getBalance(c.getId())));
         }
 
-        EconomyAccount account = this.account(accountID);
-        double balance = account.getBalance(c.getId());
-        if (balance < value) return fail(amount, bd(balance), "Insufficient funds.");
+        final EconomyAccount account = this.account(accountID);
+        final double balance = account.getBalance(c.getId());
+        if (balance < value)
+            return fail(amount, bd(balance), "Insufficient funds.");
         if (!account.withdraw(c.getId(), value, c)) {
             return fail(amount, bd(account.getBalance(c.getId())), "Withdrawal failed.");
         }
@@ -434,38 +475,47 @@ public class VaultUnlockedEconomyProvider implements Economy {
     }
 
     @Override
-    public @NotNull EconomyResponse deposit(@NotNull String pluginName, @NotNull UUID accountID, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
-        if (currency == null) return fail(amount, BigDecimal.ZERO, "No currency configured.");
+    public @NotNull EconomyResponse deposit(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return fail(amount, BigDecimal.ZERO, "No currency configured.");
         return this.deposit(pluginName, accountID, "global", currency.getId(), amount);
     }
 
     @Override
-    public @NotNull EconomyResponse deposit(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull BigDecimal amount) {
-        Currency currency = this.primary();
-        if (currency == null) return fail(amount, BigDecimal.ZERO, "No currency configured.");
+    public @NotNull EconomyResponse deposit(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final String worldName, @NotNull final BigDecimal amount) {
+        final Currency currency = this.primary();
+        if (currency == null)
+            return fail(amount, BigDecimal.ZERO, "No currency configured.");
         return this.deposit(pluginName, accountID, worldName, currency.getId(), amount);
     }
 
     @Override
-    public @NotNull EconomyResponse deposit(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String worldName, @NotNull String currency, @NotNull BigDecimal amount) {
-        Currency c = this.currency(currency);
-        if (c == null) return fail(amount, BigDecimal.ZERO, "Unknown currency.");
-        if (isNegative(amount)) return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
-        double value = dbl(amount);
-        if (value == 0D) return ok(BigDecimal.ZERO, this.balance(pluginName, accountID, worldName, currency));
+    public @NotNull EconomyResponse deposit(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final String worldName, @NotNull final String currency, @NotNull final BigDecimal amount) {
+        final Currency c = this.currency(currency);
+        if (c == null)
+            return fail(amount, BigDecimal.ZERO, "Unknown currency.");
+        if (isNegative(amount))
+            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
+        final double value = dbl(amount);
+        if (value == 0D)
+            return ok(BigDecimal.ZERO, this.balance(pluginName, accountID, worldName, currency));
 
-        BankAccount bank = this.shared(accountID);
+        final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            double balance = bank.getBalance(c.getId());
-            double next = balance + value;
-            if (next > c.getMaxBalance()) return fail(amount, bd(balance), "Exceeds maximum balance.");
+            final double balance = bank.getBalance(c.getId());
+            final double next = balance + value;
+            if (next > c.getMaxBalance())
+                return fail(amount, bd(balance), "Exceeds maximum balance.");
             bank.setBalance(c.getId(), c.normalize(next));
             this.module.dataManager().saveBank(bank);
             return ok(amount, bd(bank.getBalance(c.getId())));
         }
 
-        EconomyAccount account = this.account(accountID);
+        final EconomyAccount account = this.account(accountID);
         if (!account.deposit(c.getId(), value, c)) {
             return fail(amount, bd(account.getBalance(c.getId())), "Deposit failed.");
         }
@@ -476,9 +526,12 @@ public class VaultUnlockedEconomyProvider implements Economy {
     /* -------------------- shared accounts -------------------- */
 
     @Override
-    public boolean createSharedAccount(@NotNull String pluginName, @NotNull UUID accountID, @NotNull String name, @NotNull UUID owner) {
-        if (this.shared(accountID) != null) return false;
-        BankAccount bank = new BankAccount(this.bankId(accountID), name == null || name.isBlank() ? accountID.toString() : name, owner);
+    public boolean createSharedAccount(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final String name,
+            @NotNull final UUID owner) {
+        if (this.shared(accountID) != null)
+            return false;
+        final BankAccount bank = new BankAccount(this.bankId(accountID),
+                name == null || name.isBlank() ? accountID.toString() : name, owner);
         this.module.dataManager().getBanks().put(bank.getId(), bank);
         this.module.dataManager().saveBank(bank);
         // Ensure owner account exists for name resolution.
@@ -486,66 +539,77 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return true;
     }
 
-    public List<UUID> accountsWithAccessTo(@NotNull String pluginName, @NotNull UUID accountID, @NotNull AccountPermission... permissions) {
-        if (permissions == null || permissions.length == 0) return Collections.unmodifiableList(new ArrayList<>());
-        List<UUID> result = new ArrayList<>();
-        for (BankAccount bank : this.module.dataManager().getBanks().values()) {
-            if (!this.matchesShared(bank)) continue;
+    public List<UUID> accountsWithAccessTo(@NotNull final String pluginName, @NotNull final UUID accountID,
+            @NotNull final AccountPermission... permissions) {
+        if (permissions == null || permissions.length == 0)
+            return Collections.unmodifiableList(new ArrayList<>());
+        final List<UUID> result = new ArrayList<>();
+        for (final BankAccount bank : this.module.dataManager().getBanks().values()) {
+            if (!this.matchesShared(bank))
+                continue;
             boolean hasAll = true;
-            for (AccountPermission permission : permissions) {
+            for (final AccountPermission permission : permissions) {
                 if (!this.hasAccountPermission(pluginName, this.sharedUuid(bank), accountID, permission)) {
                     hasAll = false;
                     break;
                 }
             }
-            if (hasAll) result.add(this.sharedUuid(bank));
+            if (hasAll)
+                result.add(this.sharedUuid(bank));
         }
         return result;
     }
 
     @Override
-    public boolean isAccountOwner(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid) {
-        BankAccount bank = this.shared(accountID);
+    public boolean isAccountOwner(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid) {
+        final BankAccount bank = this.shared(accountID);
         return bank != null && bank.isOwner(uuid);
     }
 
     @Override
-    public boolean setOwner(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid) {
-        BankAccount bank = this.shared(accountID);
-        if (bank == null) return false;
+    public boolean setOwner(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid) {
+        final BankAccount bank = this.shared(accountID);
+        if (bank == null)
+            return false;
         bank.setOwnerId(uuid);
         this.module.dataManager().saveBank(bank);
         return true;
     }
 
     @Override
-    public boolean isAccountMember(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid) {
-        BankAccount bank = this.shared(accountID);
+    public boolean isAccountMember(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid) {
+        final BankAccount bank = this.shared(accountID);
         return bank != null && bank.getMembers().containsKey(uuid);
     }
 
     @Override
-    public boolean addAccountMember(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid) {
-        BankAccount bank = this.shared(accountID);
-        if (bank == null) return false;
-        if (bank.getMembers().containsKey(uuid)) return true;
+    public boolean addAccountMember(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid) {
+        final BankAccount bank = this.shared(accountID);
+        if (bank == null)
+            return false;
+        if (bank.getMembers().containsKey(uuid))
+            return true;
         bank.setMember(uuid, BankAccount.Role.MEMBER);
         this.module.dataManager().saveBank(bank);
         return true;
     }
 
     @Override
-    public boolean addAccountMember(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid, @NotNull AccountPermission... initialPermissions) {
-        BankAccount bank = this.shared(accountID);
-        if (bank == null) return false;
+    public boolean addAccountMember(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid,
+            @NotNull final AccountPermission... initialPermissions) {
+        final BankAccount bank = this.shared(accountID);
+        if (bank == null)
+            return false;
         if (!bank.getMembers().containsKey(uuid)) {
             bank.setMember(uuid, BankAccount.Role.MEMBER);
         }
         if (initialPermissions != null) {
-            for (AccountPermission permission : initialPermissions) {
-                BankPerm perm = this.mapPermission(permission);
-                if (perm != null) bank.setPerm(uuid, perm, true);
-                if (permission == AccountPermission.OWNER) bank.setOwnerId(uuid);
+            for (final AccountPermission permission : initialPermissions) {
+                final BankPerm perm = this.mapPermission(permission);
+                if (perm != null)
+                    bank.setPerm(uuid, perm, true);
+                if (permission == AccountPermission.OWNER)
+                    bank.setOwnerId(uuid);
             }
         }
         this.module.dataManager().saveBank(bank);
@@ -553,24 +617,31 @@ public class VaultUnlockedEconomyProvider implements Economy {
     }
 
     @Override
-    public boolean removeAccountMember(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid) {
-        BankAccount bank = this.shared(accountID);
-        if (bank == null) return false;
-        if (bank.isOwner(uuid)) return false;
+    public boolean removeAccountMember(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid) {
+        final BankAccount bank = this.shared(accountID);
+        if (bank == null)
+            return false;
+        if (bank.isOwner(uuid))
+            return false;
         bank.removeMember(uuid);
         this.module.dataManager().saveBank(bank);
         return true;
     }
 
     @Override
-    public boolean hasAccountPermission(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid, @NotNull AccountPermission permission) {
-        BankAccount bank = this.shared(accountID);
-        if (bank == null) return false;
-        if (permission == AccountPermission.OWNER) return bank.isOwner(uuid);
-        if (permission == AccountPermission.DELETE) return bank.isOwner(uuid) || bank.hasPerm(uuid, BankPerm.MANAGE_SETTINGS);
+    public boolean hasAccountPermission(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid,
+            @NotNull final AccountPermission permission) {
+        final BankAccount bank = this.shared(accountID);
+        if (bank == null)
+            return false;
+        if (permission == AccountPermission.OWNER)
+            return bank.isOwner(uuid);
+        if (permission == AccountPermission.DELETE)
+            return bank.isOwner(uuid) || bank.hasPerm(uuid, BankPerm.MANAGE_SETTINGS);
 
-        BankPerm mapped = this.mapPermission(permission);
-        if (mapped != null) return bank.hasPerm(uuid, mapped);
+        final BankPerm mapped = this.mapPermission(permission);
+        if (mapped != null)
+            return bank.hasPerm(uuid, mapped);
 
         // Reasonable fallbacks for permissions without a direct BankPerm equivalent.
         return switch (permission) {
@@ -584,9 +655,11 @@ public class VaultUnlockedEconomyProvider implements Economy {
     }
 
     @Override
-    public boolean updateAccountPermission(@NotNull String pluginName, @NotNull UUID accountID, @NotNull UUID uuid, @NotNull AccountPermission permission, boolean value) {
-        BankAccount bank = this.shared(accountID);
-        if (bank == null) return false;
+    public boolean updateAccountPermission(@NotNull final String pluginName, @NotNull final UUID accountID, @NotNull final UUID uuid,
+            @NotNull final AccountPermission permission, final boolean value) {
+        final BankAccount bank = this.shared(accountID);
+        if (bank == null)
+            return false;
 
         if (permission == AccountPermission.OWNER) {
             if (value) {
@@ -608,7 +681,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
                 default -> null;
             };
         }
-        if (mapped == null) return false;
+        if (mapped == null)
+            return false;
 
         if (!bank.getMembers().containsKey(uuid)) {
             bank.setMember(uuid, BankAccount.Role.MEMBER);
@@ -618,8 +692,9 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return true;
     }
 
-    private BankPerm mapPermission(AccountPermission permission) {
-        if (permission == null) return null;
+    private BankPerm mapPermission(final AccountPermission permission) {
+        if (permission == null)
+            return null;
         return switch (permission) {
             case DEPOSIT -> BankPerm.DEPOSIT;
             case WITHDRAW -> BankPerm.WITHDRAW;
@@ -633,19 +708,18 @@ public class VaultUnlockedEconomyProvider implements Economy {
         };
     }
 
-    private boolean matchesShared(BankAccount bank) {
+    private boolean matchesShared(final BankAccount bank) {
         return bank.getId().startsWith("vu2-");
     }
 
-    private UUID sharedUuid(BankAccount bank) {
+    private UUID sharedUuid(final BankAccount bank) {
         String id = bank.getId();
         if (id.startsWith("vu2-")) {
             id = id.substring(4);
         }
         try {
             return UUID.fromString(id);
-        }
-        catch (IllegalArgumentException exception) {
+        } catch (final IllegalArgumentException exception) {
             return UUID.nameUUIDFromBytes(bank.getId().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
     }
