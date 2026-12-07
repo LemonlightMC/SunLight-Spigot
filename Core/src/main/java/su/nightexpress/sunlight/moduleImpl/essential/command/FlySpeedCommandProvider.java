@@ -82,7 +82,7 @@ public class FlySpeedCommandProvider extends CommandProvider<EssentialModule> {
         return target.runAs(this.module, sender, PERMISSION_OTHERS, (user, player) -> {
             final float realSpeed = DEF_SPEED
                     + (MAX_SPEED - DEF_SPEED) * (speed - 1) / (SPEEDS_AMOUNT - 1);
-                    
+
             module.setFlySpeed(player, realSpeed);
 
             if (sender != player) {

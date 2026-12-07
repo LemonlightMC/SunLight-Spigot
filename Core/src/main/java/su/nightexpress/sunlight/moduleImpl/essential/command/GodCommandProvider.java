@@ -20,20 +20,20 @@ import static su.nightexpress.nightcore.core.CoreLang.getEnabledOrDisabled;
 
 public class GodCommandProvider extends CommandProvider<EssentialModule> {
 
-    private static final String COMMAND_ROOT = "god";
-
     public GodCommandProvider(final EssentialModule module) {
         super(module, "god");
     }
 
     @Override
     public void setup() {
-        register(new CommandAPICommand(COMMAND_ROOT)
+        register(new CommandAPICommand("god")
                 .withFullDescription(EssentialLang.COMMAND_GOD_DESC.text())
                 .withPermission(EssentialPerms.COMMAND_GOD)
                 .withAliases("godmode")
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> { return this.toggleGod(sender, arguments, ToggleMode.TOGGLE); })
+                .executes((sender, arguments) -> {
+                    return this.toggleGod(sender, arguments, ToggleMode.TOGGLE);
+                })
                 .withSubcommands(this.buildCommand("toggle", ToggleMode.TOGGLE)));
     }
 
@@ -42,7 +42,9 @@ public class GodCommandProvider extends CommandProvider<EssentialModule> {
                 .withFullDescription(EssentialLang.COMMAND_GOD_DESC.text())
                 .withPermission(EssentialPerms.COMMAND_GOD)
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, arguments) -> { return this.toggleGod(sender, arguments, mode); });
+                .executes((sender, arguments) -> {
+                    return this.toggleGod(sender, arguments, mode);
+                });
     }
 
     private int toggleGod(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {

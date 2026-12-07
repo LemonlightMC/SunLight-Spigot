@@ -27,8 +27,6 @@ public class SpeedCommandProvider extends CommandProvider<EssentialModule> {
 
     // TODO: Per speed permission
 
-    private static final String COMMAND_SPEED = "speed";
-
     private static final String PERMISSION = EssentialPerms.COMMAND + ".speed";
     private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND + ".speed.others";
 
@@ -58,7 +56,7 @@ public class SpeedCommandProvider extends CommandProvider<EssentialModule> {
 
     @Override
     public void setup() {
-        register(new CommandAPICommand(COMMAND_SPEED)
+        register(new CommandAPICommand("speed")
                 .withFullDescription(DESCRIPTION.text())
                 .withPermission(PERMISSION)
                 .withArguments(new IntegerArgument(CommandArgumentConstants.VALUE, 1)

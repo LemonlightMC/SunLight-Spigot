@@ -56,7 +56,6 @@ public class EssentialModule extends Module implements EssentialProvider {
         this.commandRegistry.addProvider(new AggroCommandProvider(this));
         this.commandRegistry.addProvider(new DimensionCommandProvider(this));
         this.commandRegistry.addProvider(new EnchantCommandsProvider(this));
-        this.commandRegistry.addProvider(new ExperienceCommandsProvider(this));
         this.commandRegistry.addProvider(new FlyCommandProvider(this));
         this.commandRegistry.addProvider(new FlySpeedCommandProvider(this));
         this.commandRegistry.addProvider(new FoodLevelCommandProvider(this));
@@ -71,7 +70,6 @@ public class EssentialModule extends Module implements EssentialProvider {
         this.commandRegistry.addProvider(new LookTpCommandProvider(this));
         this.commandRegistry.addProvider(new RenameCommandProvider(this));
         this.commandRegistry.addProvider(new SpeedCommandProvider(this));
-        this.commandRegistry.addProvider(new TeleportCommandsProvider(this));
 
         if (this.settings.isGodEnabled()) {
             UserPropertyRegistry.register(GOD);

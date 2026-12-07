@@ -56,8 +56,7 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
                                 .withSubcommands(
                                                 this.buildCommand("toggle", DESCRIPTION_TOGGLE, ToggleMode.TOGGLE),
                                                 this.buildCommand("on", DESCRIPTION_ON, ToggleMode.ON),
-                                                this.buildCommand("off", DESCRIPTION_OFF, ToggleMode.OFF)
-                                ));
+                                                this.buildCommand("off", DESCRIPTION_OFF, ToggleMode.OFF)));
         }
 
         private CommandAPICommand buildCommand(final String name, final TextLocale description, final ToggleMode mode) {
@@ -65,7 +64,9 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
                                 .withFullDescription(description.text())
                                 .withPermission("sunlight.command.fly")
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> { return this.toggleFly(sender, arguments, mode); });
+                                .executes((sender, arguments) -> {
+                                        return this.toggleFly(sender, arguments, mode);
+                                });
         }
 
         private int toggleFly(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {

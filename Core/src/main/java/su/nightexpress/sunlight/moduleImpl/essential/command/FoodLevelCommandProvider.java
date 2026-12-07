@@ -27,11 +27,6 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String COMMAND_RESTORE = "restore";
-        private static final String COMMAND_ADD = "add";
-        private static final String COMMAND_SET = "set";
-        private static final String COMMAND_REMOVE = "remove";
-
         private static final String PERM_ADD = EssentialPerms.COMMAND + ".foodlevel.add";
         private static final String PERM_SET = EssentialPerms.COMMAND + ".foodlevel.set";
         private static final String PERM_REMOVE = EssentialPerms.COMMAND + ".foodlevel.remove";
@@ -111,15 +106,20 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
                                 .withFullDescription(DESCRIPTION_ROOT.text())
                                 .withPermission(PERM_ROOT)
                                 .withSubcommands(
-                                                this.buildModeCommand(COMMAND_ADD, DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD),
-                                                this.buildModeCommand(COMMAND_SET, DESCRIPTION_SET, PERM_SET, ModifyMode.SET),
-                                                this.buildModeCommand(COMMAND_REMOVE, DESCRIPTION_REMOVE, PERM_REMOVE, ModifyMode.REMOVE),
-                                                new CommandAPICommand(COMMAND_RESTORE)
+                                                this.buildModeCommand("add", DESCRIPTION_ADD, PERM_ADD,
+                                                                ModifyMode.ADD),
+                                                this.buildModeCommand("set", DESCRIPTION_SET, PERM_SET,
+                                                                ModifyMode.SET),
+                                                this.buildModeCommand("remove", DESCRIPTION_REMOVE, PERM_REMOVE,
+                                                                ModifyMode.REMOVE),
+                                                new CommandAPICommand("restore")
                                                                 .withFullDescription(DESCRIPTION_RESTORE.text())
                                                                 .withPermission(PERM_RESTORE)
-                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                                                .executes((sender, arguments) -> { return this.restoreFood(sender, arguments); })
-                                ));
+                                                                .withOptionalArguments(CommandArgumentConstants
+                                                                                .targetArgument())
+                                                                .executes((sender, arguments) -> {
+                                                                        return this.restoreFood(sender, arguments);
+                                                                })));
         }
 
         private CommandAPICommand buildModeCommand(final String name, final TextLocale description,
@@ -133,7 +133,9 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
                                                                                 .boxed()
                                                                                 .map(String::valueOf).toList())))
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> { return this.modifyFood(sender, arguments, mode); });
+                                .executes((sender, arguments) -> {
+                                        return this.modifyFood(sender, arguments, mode);
+                                });
         }
 
         private int modifyFood(final CommandSender sender, final CommandArguments arguments, final ModifyMode mode) {

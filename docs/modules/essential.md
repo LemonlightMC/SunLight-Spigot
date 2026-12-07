@@ -20,7 +20,6 @@ The Essential module is implemented as many command providers. Exact command nam
 | `AggroCommandProvider`           | Mob aggro/target-related utility command(s)                                     | See provider for exact command and args.                       |
 | `DimensionCommandProvider`       | Dimension/world movement commands (e.g. overworld/nether/end style teleports)   | Implementation-specific command names/args.                    |
 | `EnchantCommandsProvider`        | Enchant/disenchant item commands                                                | Item-in-hand and level/target handling per provider logic.     |
-| `ExperienceCommandsProvider`     | XP/level management commands                                                    | Add/set/take/view style operations as implemented.             |
 | `FlyCommandProvider`             | Toggle flight for self/others                                                   | Commonly supports target and on/off/toggle modes.              |
 | `FlySpeedCommandProvider`        | Set flight speed                                                                | Self/others support depends on provider implementation.        |
 | `FoodLevelCommandProvider`       | Feed/food-level commands                                                        | Self/others support depends on provider implementation.        |
@@ -34,7 +33,6 @@ The Essential module is implemented as many command providers. Exact command nam
 | `PlayerInfoCommandProvider`      | Player information display                                                      | Shows player details/stats as implemented.                     |
 | `RenameCommandProvider`          | Rename items (and possibly lore-related operations depending on implementation) | Item-in-hand based; permissions may vary.                      |
 | `SpeedCommandProvider`           | Walk/fly/general speed commands                                                 | Implementation-specific args and limits.                       |
-| `TeleportCommandsProvider`       | Teleport commands (tp/tphere/tppos and related variants)                        | Large command set; see provider for exact subcommands/aliases. |
 
 ## Permissions
 

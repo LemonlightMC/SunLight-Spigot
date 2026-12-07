@@ -29,11 +29,6 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class HealthCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String COMMAND_RESTORE = "restore";
-        private static final String COMMAND_ADD = "add";
-        private static final String COMMAND_SET = "set";
-        private static final String COMMAND_REMOVE = "remove";
-
         private static final String PERM_ADD = EssentialPerms.COMMAND + ".health.add";
         private static final String PERM_SET = EssentialPerms.COMMAND + ".health.set";
         private static final String PERM_REMOVE = EssentialPerms.COMMAND + ".health.remove";
@@ -144,15 +139,18 @@ public class HealthCommandProvider extends CommandProvider<EssentialModule> {
                                 .withPermission(PERM_ROOT)
                                 .withAliases("hp")
                                 .withSubcommands(
-                                                this.buildMode(COMMAND_ADD, DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD),
-                                                this.buildMode(COMMAND_SET, DESCRIPTION_SET, PERM_SET, ModifyMode.SET),
-                                                this.buildMode(COMMAND_REMOVE, DESCRIPTION_REMOVE, PERM_REMOVE, ModifyMode.REMOVE),
-                                                new CommandAPICommand(COMMAND_RESTORE)
+                                                this.buildMode("add", DESCRIPTION_ADD, PERM_ADD, ModifyMode.ADD),
+                                                this.buildMode("set", DESCRIPTION_SET, PERM_SET, ModifyMode.SET),
+                                                this.buildMode("remove", DESCRIPTION_REMOVE, PERM_REMOVE,
+                                                                ModifyMode.REMOVE),
+                                                new CommandAPICommand("restore")
                                                                 .withFullDescription(DESCRIPTION_RESTORE.text())
                                                                 .withPermission(PERM_RESTORE)
-                                                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                                                .executes((sender, arguments) -> { return this.restoreHealth(sender, arguments); })
-                                ));
+                                                                .withOptionalArguments(CommandArgumentConstants
+                                                                                .targetArgument())
+                                                                .executes((sender, arguments) -> {
+                                                                        return this.restoreHealth(sender, arguments);
+                                                                })));
         }
 
         private CommandAPICommand buildMode(final String name, final TextLocale description,
@@ -261,7 +259,8 @@ public class HealthCommandProvider extends CommandProvider<EssentialModule> {
                                                 .removePotionEffect(effect.getType()));
                         } else if (this.module.settings().healthClearBadEffects.get()) {
                                 player.getActivePotionEffects().stream()
-                                                .filter(effect -> effect.getType().getCategory() == PotionEffectTypeCategory.HARMFUL)
+                                                .filter(effect -> effect.getType()
+                                                                .getCategory() == PotionEffectTypeCategory.HARMFUL)
                                                 .forEach(effect -> player.removePotionEffect(effect.getType()));
                         }
 

@@ -23,11 +23,6 @@ import static su.nightexpress.sunlight.SLPlaceholders.GENERIC_TYPE;
 
 public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String COMMAND_SURVIVAL = "survival";
-        private static final String COMMAND_SPECTATOR = "spectator";
-        private static final String COMMAND_ADVENTURE = "adventure";
-        private static final String COMMAND_CREATIVE = "creative";
-
         private static final String PERM_SURVIVAL = EssentialPerms.COMMAND + ".gamemode.survival";
         private static final String PERM_SPECTATOR = EssentialPerms.COMMAND + ".gamemode.spectator";
         private static final String PERM_ADVENTURE = EssentialPerms.COMMAND + ".gamemode.adventure";
@@ -62,11 +57,14 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
                                 .withPermission(PERM_ROOT)
                                 .withAliases("gamemode")
                                 .withSubcommands(
-                                                this.buildTypeCommand(COMMAND_SURVIVAL, PERM_SURVIVAL, GameMode.SURVIVAL),
-                                                this.buildTypeCommand(COMMAND_SPECTATOR, PERM_SPECTATOR, GameMode.SPECTATOR),
-                                                this.buildTypeCommand(COMMAND_ADVENTURE, PERM_ADVENTURE, GameMode.ADVENTURE),
-                                                this.buildTypeCommand(COMMAND_CREATIVE, PERM_CREATIVE, GameMode.CREATIVE)
-                                ));
+                                                this.buildTypeCommand("survival", PERM_SURVIVAL,
+                                                                GameMode.SURVIVAL),
+                                                this.buildTypeCommand("spectator", PERM_SPECTATOR,
+                                                                GameMode.SPECTATOR),
+                                                this.buildTypeCommand("adventure", PERM_ADVENTURE,
+                                                                GameMode.ADVENTURE),
+                                                this.buildTypeCommand("creative", PERM_CREATIVE,
+                                                                GameMode.CREATIVE)));
         }
 
         private CommandAPICommand buildTypeCommand(final String name, final String permission, final GameMode mode) {
@@ -75,7 +73,9 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
                                                 Lang.GAME_MODE.getLocalized(mode)))
                                 .withPermission(permission)
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                                .executes((sender, arguments) -> { return this.changeGameMode(sender, arguments, mode); });
+                                .executes((sender, arguments) -> {
+                                        return this.changeGameMode(sender, arguments, mode);
+                                });
         }
 
         private int changeGameMode(final CommandSender sender, final CommandArguments arguments, final GameMode mode) {

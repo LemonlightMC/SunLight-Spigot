@@ -1,6 +1,5 @@
 package su.nightexpress.sunlight.moduleImpl.essential.command;
 
-
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
