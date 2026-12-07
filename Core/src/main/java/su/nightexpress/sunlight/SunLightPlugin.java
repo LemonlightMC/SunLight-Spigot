@@ -103,7 +103,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
      */
     @Override
     public void onLoad() {
-        CommandAPI.onLoad(new CommandAPIPaperConfig(this).silentLogs(true));
+        CommandAPI.onLoad(new CommandAPIPaperConfig(this).silentLogs(false).setNamespace("namespace"));
         super.onLoad();
     }
 
@@ -428,8 +428,6 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
     public Optional<? extends KitsProvider> kitsProvider() {
         return this.moduleManager.getByType(KitsModule.class);
     }
-
-
 
     @Override
     public Optional<? extends su.nightexpress.sunlight.api.provider.BansProvider> bansProvider() {

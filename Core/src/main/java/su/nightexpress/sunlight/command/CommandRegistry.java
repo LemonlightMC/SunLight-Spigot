@@ -16,6 +16,8 @@ import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.CommandAPIExecutor;
 import dev.jorel.commandapi.commandsenders.AbstractCommandSender;
 import dev.jorel.commandapi.executors.ExecutionInfo;
+import dev.jorel.commandapi.executors.NormalExecutor;
+import dev.jorel.commandapi.executors.ResultingExecutor;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.integration.currency.EconomyBridge;
 import su.nightexpress.nightcore.manager.SimpleManager;
@@ -51,18 +53,20 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         this.settings.load(this.plugin.getConfig());
 
         for (final AbstractCommandProvider provider : providers) {
-            final String providerId = provider.id();
+            if (provider == null) {
+                continue;
+            }
             final FileConfig config = FileConfig.load(this.plugin.getDataFolder() + "/commands/",
-                    FileConfig.withExtension(providerId));
+                    FileConfig.withExtension(provider.id()));
 
             this.plugin.injectLang(provider);
             provider.setup();
 
             for (final CommandAPICommand cmd : provider.commands()) {
-                final CommandAPICommand built = this.buildCommand(provider, cmd, config);
-                if (built != null) {
-                    this.register(built);
+                if (cmd == null) {
+                    continue;
                 }
+                this.register(this.buildCommand(provider, cmd, config));
             }
 
             config.saveChanges();
@@ -89,9 +93,6 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
     private CommandAPICommand buildCommand(final AbstractCommandProvider provider, final CommandAPICommand command,
             final FileConfig config) {
-        if (command == null) {
-            return null;
-        }
 
         final String nodeId = command.getName();
         if (!config.contains(nodeId)) {
@@ -112,16 +113,13 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         }
         config.setStringArray(nodeId + ".aliases", aliases);
 
-        final List<CommandAPICommand> subCmds = new ArrayList<>(command.getSubcommands());
-        if (!subCmds.isEmpty()) {
+        final List<CommandAPICommand> subCmds = command.getSubcommands();
+        if (subCmds != null && !subCmds.isEmpty()) {
             final List<CommandAPICommand> builtSubs = new ArrayList<>(subCmds.size());
             for (final CommandAPICommand subCmd : subCmds) {
-                final CommandAPICommand built = this.buildCommand(provider, subCmd, config);
-                if (built != null) {
-                    builtSubs.add(built);
-                }
+                builtSubs.add(this.buildCommand(provider, subCmd, config));
             }
-            command.withSubcommands(builtSubs.toArray(new CommandAPICommand[0]));
+            command.setSubcommands(builtSubs);
         }
 
         final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>> original = command
@@ -137,10 +135,6 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
     }
 
     private void register(final CommandAPICommand command) {
-        if (command == null) {
-            return;
-        }
-
         final String name = command.getName();
         try {
             command.register("sunlight");
@@ -208,11 +202,6 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         }
 
         @Override
-        public boolean hasAnyExecutors() {
-            return true;
-        }
-
-        @Override
         public int execute(final ExecutionInfo<CommandSender, AbstractCommandSender<? extends CommandSender>> info)
                 throws CommandSyntaxException {
             final Player player = info.sender() instanceof final Player p ? p : null;
@@ -227,6 +216,49 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
             this.settle(info, player);
             return SUCCESS;
+        }
+
+        @Override
+        public void addNormalExecutor(final NormalExecutor<?, ?> executor) {
+            delegate.addNormalExecutor(executor);
+        }
+
+        @Override
+        public void addResultingExecutor(final ResultingExecutor<?, ?> executor) {
+            delegate.addResultingExecutor(executor);
+        }
+
+        @Override
+        public void setNormalExecutors(
+                final List<NormalExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>>> normalExecutors) {
+            delegate.setNormalExecutors(normalExecutors);
+        }
+
+        @Override
+        public void setResultingExecutors(
+                final List<ResultingExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>>> resultingExecutors) {
+            delegate.setResultingExecutors(resultingExecutors);
+        }
+
+        @Override
+        public List<NormalExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>>> getNormalExecutors() {
+            return delegate.getNormalExecutors();
+        }
+
+        @Override
+        public List<ResultingExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>>> getResultingExecutors() {
+            return delegate.getResultingExecutors();
+        }
+
+        @Override
+        public boolean hasAnyExecutors() {
+            return delegate.hasAnyExecutors();
+        }
+
+        @Override
+        public boolean isForceNative() {
+            return delegate.isForceNative();
+
         }
 
         /**
