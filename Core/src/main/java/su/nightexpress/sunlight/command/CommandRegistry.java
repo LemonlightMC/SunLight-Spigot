@@ -138,15 +138,18 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             command.setSubcommands(builtSubs);
         }
 
-        final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>> original = command
-                .getExecutor();
-        if (original == null || !original.hasAnyExecutors()) {
-            return command;
-        }
-        command.setExecutor(new GuardedExecutor(
-                original, this.settings, provider, nodeId,
-                config.getInt(nodeId + ".cooldown", 0),
-                config.getDouble(nodeId + ".cost", 0)));
+        /*
+         * final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends
+         * CommandSender>> original = command
+         * .getExecutor();
+         * if (original == null || !original.hasAnyExecutors()) {
+         * return command;
+         * }
+         * command.setExecutor(new GuardedExecutor(
+         * original, this.settings, provider, nodeId,
+         * config.getInt(nodeId + ".cooldown", 0),
+         * config.getDouble(nodeId + ".cost", 0)));
+         */
         return command;
     }
 
@@ -164,11 +167,6 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         this.unregisterConflict(name);
 
         try {
-            try {
-                CommandAPI.unregister(name, true);
-            } catch (Exception | NoClassDefFoundError ignored) {
-                // Best-effort cleanup; registration below will validate CommandAPI state.
-            }
             command.register("sunlight");
         } catch (final Exception e) {
             this.plugin.warn("Failed to register command '/%s': %s".formatted(name, e.getMessage()));
@@ -230,34 +228,26 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         }
 
         CommandUtil.getCommand(alias).ifPresent(other -> {
-            // Skip our own commands, e.g. on a reload.
-            if (other instanceof final PluginIdentifiableCommand identifiable
-                    && identifiable.getPlugin().getName().equalsIgnoreCase(this.plugin.getName())) {
-                return;
-            }
-
             // Never unregister explicitly namespaced command objects.
             if (other.getName().contains(":") || other.getLabel().contains(":")) {
                 return;
             }
 
             final String owner = getCommandOwner(other);
-            if (this.unregisterCommand(other, alias)) {
+            // Skip our own commands, e.g. on a reload.
+            if (owner == null || owner.equalsIgnoreCase(this.plugin.getName())) {
+                return;
+            }
+            try {
+                CommandAPI.unregister(alias, false);
                 this.plugin.info("Unregistered conflicting '%s' (%s) command in favor of SunLight's alternative."
                         .formatted(alias, owner));
-            } else {
-                this.plugin.warn("Could not unregister conflicting command '%s' (%s) in favor of SunLight's alternative."
-                        .formatted(alias, owner));
+            } catch (final Exception ignored) {
+                this.plugin
+                        .warn("Could not unregister conflicting command '%s' (%s) in favor of SunLight's alternative."
+                                .formatted(alias, owner));
             }
         });
-    }
-
-    private boolean unregisterCommand(final Command command, final String alias) {
-        try {
-            return CommandUtil.unregister(command) || CommandUtil.unregister(alias);
-        } catch (Exception ignored) {
-            return false;
-        }
     }
 
     private static String getCommandOwner(final Command command) {

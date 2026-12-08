@@ -23,11 +23,6 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class AggroCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String COMMAND_ROOT = "aggro";
-
-        private static final String COMMAND_SET = "set";
-        private static final String COMMAND_CLEAR = "clear";
-
         private static final String PERMISSION_ROOT = EssentialPerms.COMMAND_AGGRO;
         private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND_AGGRO_OTHERS;
 
@@ -56,34 +51,30 @@ public class AggroCommandProvider extends CommandProvider<EssentialModule> {
 
         @Override
         public void setup() {
-                register(new CommandAPICommand(COMMAND_ROOT)
+                register(new CommandAPICommand("aggro")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
                                 .withPermission(PERMISSION_ROOT)
                                 .withSubcommands(
-                                                buildSetCommand(),
-                                                buildClearCommand()));
-        }
-
-        private CommandAPICommand buildSetCommand() {
-                return new CommandAPICommand(COMMAND_SET)
-                                .withFullDescription(DESCRIPTION_SET.text())
-                                .withPermission(PERMISSION_ROOT)
-                                .withArguments(new StringArgument(CommandArgumentConstants.PLAYER))
-                                .withOptionalArguments(new IntegerArgument(CommandArgumentConstants.RADIUS, 1))
-                                .withOptionalArguments(new IntegerArgument(CommandArgumentConstants.TIME, 0))
-                                .executes((sender, arguments) -> {
-                                        return this.setAggro(sender, arguments);
-                                });
-        }
-
-        private CommandAPICommand buildClearCommand() {
-                return new CommandAPICommand(COMMAND_CLEAR)
-                                .withFullDescription(DESCRIPTION_CLEAR.text())
-                                .withPermission(PERMISSION_ROOT)
-                                .withOptionalArguments(new IntegerArgument(CommandArgumentConstants.RADIUS, 1))
-                                .executes((sender, arguments) -> {
-                                        return this.clearAggro(sender, arguments);
-                                });
+                                                new CommandAPICommand("set")
+                                                                .withFullDescription(DESCRIPTION_SET.text())
+                                                                .withPermission(PERMISSION_ROOT)
+                                                                .withArguments(new StringArgument(
+                                                                                CommandArgumentConstants.PLAYER))
+                                                                .withOptionalArguments(new IntegerArgument(
+                                                                                CommandArgumentConstants.RADIUS, 1))
+                                                                .withOptionalArguments(new IntegerArgument(
+                                                                                CommandArgumentConstants.TIME, 0))
+                                                                .executes((sender, arguments) -> {
+                                                                        return this.setAggro(sender, arguments);
+                                                                }),
+                                                new CommandAPICommand("clear")
+                                                                .withFullDescription(DESCRIPTION_CLEAR.text())
+                                                                .withPermission(PERMISSION_ROOT)
+                                                                .withOptionalArguments(new IntegerArgument(
+                                                                                CommandArgumentConstants.RADIUS, 1))
+                                                                .executes((sender, arguments) -> {
+                                                                        return this.clearAggro(sender, arguments);
+                                                                })));
         }
 
         private int setAggro(final CommandSender sender, final CommandArguments arguments) {
