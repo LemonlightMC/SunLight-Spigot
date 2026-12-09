@@ -21,7 +21,15 @@ public class HomeDefaults {
         Map<String, AdaptedItem> map = new HashMap<>();
 
         Tag.BEDS.getValues().forEach(material -> {
-            map.put(BukkitThing.getValue(material), ItemBridge.get().adapt(new ItemStack(material)));
+            try {
+                AdaptedItem adapted = ItemBridge.get().adapt(new ItemStack(material));
+                if (adapted != null) {
+                    map.put(BukkitThing.getValue(material), adapted);
+                }
+            }
+            catch (Throwable ignored) {
+                // Ignore broken third-party item providers (e.g. version-mismatched integrations).
+            }
         });
 
         return map;

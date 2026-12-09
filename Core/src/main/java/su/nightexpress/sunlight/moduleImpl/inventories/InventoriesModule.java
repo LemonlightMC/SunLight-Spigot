@@ -12,11 +12,14 @@ import su.nightexpress.sunlight.moduleImpl.inventories.command.EnderchestCommand
 import su.nightexpress.sunlight.moduleImpl.inventories.command.InventoryCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.inventories.dialog.InventoryDialogKeys;
 import su.nightexpress.sunlight.moduleImpl.inventories.dialog.impl.InventoryClearDialog;
+import su.nightexpress.sunlight.moduleImpl.inventories.menu.ContainerPickerMenu;
 import su.nightexpress.sunlight.nms.SunNMS;
 
 public class InventoriesModule extends Module implements InventoriesProvider {
 
     private final SunNMS internals;
+    private ContainerCommandProvider containerCommandProvider;
+    private ContainerPickerMenu containerPickerMenu;
 
     public InventoriesModule(ModuleDefinition<InventoriesModule> definition, SunLightPlugin plugin) {
         super(definition, plugin);
@@ -30,7 +33,9 @@ public class InventoriesModule extends Module implements InventoriesProvider {
         this.dialogRegistry.register(InventoryDialogKeys.CLEAR, InventoryClearDialog::new);
 
         if (this.internals != null) {
-            this.commandRegistry.addProvider(new ContainerCommandProvider(this));
+            this.containerCommandProvider = new ContainerCommandProvider(this);
+            this.containerPickerMenu = new ContainerPickerMenu(this.plugin, this);
+            this.commandRegistry.addProvider(this.containerCommandProvider);
         }
         this.commandRegistry.addProvider(new EnderchestCommandsProvider(this));
         this.commandRegistry.addProvider(new InventoryCommandProvider(this));
@@ -38,7 +43,8 @@ public class InventoriesModule extends Module implements InventoriesProvider {
 
     @Override
     protected void unloadModule() {
-
+        this.containerPickerMenu = null;
+        this.containerCommandProvider = null;
     }
 
     @Override
@@ -48,6 +54,18 @@ public class InventoriesModule extends Module implements InventoriesProvider {
 
     public SunNMS getInternals() {
         return this.internals;
+    }
+
+    public void openContainerPicker(org.bukkit.entity.Player player) {
+        if (this.containerPickerMenu != null) {
+            this.containerPickerMenu.show(this.plugin, player);
+        }
+    }
+
+    public void openContainer(org.bukkit.entity.Player player, su.nightexpress.sunlight.api.PortableContainer container) {
+        if (this.containerCommandProvider != null) {
+            this.containerCommandProvider.openSelf(player, container);
+        }
     }
 
     @Override

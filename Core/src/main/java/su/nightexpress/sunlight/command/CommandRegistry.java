@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.bukkit.command.Command;
@@ -17,6 +18,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.jorel.commandapi.CommandAPI;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.CommandAPIExecutor;
+import dev.jorel.commandapi.CommandPermission;
 import dev.jorel.commandapi.commandsenders.AbstractCommandSender;
 import dev.jorel.commandapi.executors.ExecutionInfo;
 import dev.jorel.commandapi.executors.NormalExecutor;
@@ -31,6 +33,7 @@ import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.config.Lang;
 import su.nightexpress.sunlight.user.SunUser;
+import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.utils.EconomyUtils;
 import su.nightexpress.sunlight.utils.PermissionUtils;
 import su.nightexpress.sunlight.utils.TimeUtil;
@@ -138,18 +141,21 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             command.setSubcommands(builtSubs);
         }
 
-        /*
-         * final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends
-         * CommandSender>> original = command
-         * .getExecutor();
-         * if (original == null || !original.hasAnyExecutors()) {
-         * return command;
-         * }
-         * command.setExecutor(new GuardedExecutor(
-         * original, this.settings, provider, nodeId,
-         * config.getInt(nodeId + ".cooldown", 0),
-         * config.getDouble(nodeId + ".cost", 0)));
-         */
+        CommandPermission permission = command.getPermission();
+        if (permission != null || permission == CommandPermission.NONE) {
+            command.withPermission(CommandPermission.NONE);
+        }
+
+        final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>> original = command
+                .getExecutor();
+        if (original == null || !original.hasAnyExecutors()) {
+            return command;
+        }
+        command.setExecutor(new GuardedExecutor(
+                original, this.settings, provider, nodeId,
+                permission,
+                config.getInt(nodeId + ".cooldown", 0),
+                config.getDouble(nodeId + ".cost", 0)));
         return command;
     }
 
@@ -266,13 +272,15 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         private final CommandKey key;
         private final AbstractCommandProvider provider;
         private final String bypassNode;
+        private final CommandPermission permission;
         private final int cooldown;
         private final double cost;
 
         private GuardedExecutor(
                 final CommandAPIExecutor<CommandSender, AbstractCommandSender<? extends CommandSender>> delegate,
                 final CommandSettings settings,
-                final AbstractCommandProvider provider, final String nodeId, final int cooldown,
+                final AbstractCommandProvider provider, final String nodeId,
+                final CommandPermission permission, final int cooldown,
                 final double cost) {
             this.delegate = delegate;
             this.settings = settings;
@@ -280,6 +288,7 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             this.provider = provider;
             final String namespace = provider.permissionNamespace();
             this.bypassNode = namespace == null ? null : "sunlight." + namespace;
+            this.permission = permission;
             this.cooldown = cooldown;
             this.cost = cost;
         }
@@ -349,6 +358,27 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
          */
         private boolean check(final ExecutionInfo<CommandSender, AbstractCommandSender<? extends CommandSender>> info,
                 final Player player) {
+            final CommandSender sender = info.sender();
+            if (this.permission != null) {
+                final Optional<String> node = this.permission.getPermission();
+                if (node.isPresent()) {
+                    final boolean has = sender.hasPermission(node.get());
+                    final boolean allowed = this.permission.isNegated() ? !has : has;
+                    if (!allowed) {
+                        CoreLang.ERROR_NO_PERMISSION.message().send(sender);
+                        return false;
+                    }
+                } else {
+                    if (this.permission.toString().contains("OP")) {
+                        final boolean allowed = this.permission.isNegated() ? !sender.isOp() : sender.isOp();
+                        if (!allowed) {
+                            CoreLang.ERROR_NO_PERMISSION.message().send(sender);
+                            return false;
+                        }
+                    }
+                }
+            }
+
             if (player == null) {
                 return true;
             }

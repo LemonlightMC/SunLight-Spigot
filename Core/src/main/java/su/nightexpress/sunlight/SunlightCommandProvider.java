@@ -73,7 +73,6 @@ public class SunlightCommandProvider extends AbstractCommandProvider {
         this.plugin.dialogRegistry().register(SunlightCleanupDialog.KEY, SunlightCleanupDialog::new);
 
         this.root = new CommandAPICommand("sunlight")
-                .withAliases("sl")
                 .withFullDescription(Lang.COMMAND_ROOT_DESC.text())
                 .withPermission("sunlight.admin")
                 .withSubcommands(

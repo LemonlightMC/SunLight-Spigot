@@ -60,7 +60,7 @@ public class HomesSettings extends AbstractConfig {
         private final ConfigProperty<Map<String, AdaptedItem>> iconPresets = this.addProperty(
                         ConfigTypes.forMapWithLowerKeys(ADAPTED_ITEM_CONFIG_TYPE),
                         "Home.Icon.Presets",
-                        HomeDefaults.getDefaultIconPresets(),
+                        java.util.Collections.emptyMap(),
                         "");
 
         private final ConfigProperty<Boolean> checkBuildAccess = this.addProperty(ConfigTypes.BOOLEAN,
@@ -119,9 +119,18 @@ public class HomesSettings extends AbstractConfig {
         }
 
         public AdaptedItem getIconOrDefault(String iconId) {
-                return Optional.ofNullable(this.getIconPreset(iconId))
-                                .or(() -> Optional.ofNullable(this.getIconPreset(this.getDefaultIconId())))
-                                .orElse(ItemBridge.get().adapt(new ItemStack(Material.RED_BED)));
+                AdaptedItem preset = this.getIconPreset(iconId);
+                if (preset != null) return preset;
+                AdaptedItem def = this.getIconPreset(this.getDefaultIconId());
+                if (def != null) return def;
+                try {
+                        AdaptedItem adapted = ItemBridge.get().adapt(new ItemStack(Material.RED_BED));
+                        if (adapted != null) return adapted;
+                }
+                catch (Throwable ignored) {
+                        // Broken third-party item provider; fall through to a non-adapting path.
+                }
+                return null;
         }
 
         public String getDefaultIconId() {
@@ -129,11 +138,17 @@ public class HomesSettings extends AbstractConfig {
         }
 
         public Map<String, AdaptedItem> getIconPresets() {
-                return Map.copyOf(this.iconPresets.get());
+                Map<String, AdaptedItem> configured = this.iconPresets.get();
+                if (configured == null || configured.isEmpty()) {
+                        return Map.copyOf(HomeDefaults.getDefaultIconPresets());
+                }
+                return Map.copyOf(configured);
         }
 
         public AdaptedItem getIconPreset(String iconId) {
-                return this.iconPresets.get().get(Utils.lowercase(iconId));
+                AdaptedItem configured = this.iconPresets.get().get(Utils.lowercase(iconId));
+                if (configured != null) return configured;
+                return HomeDefaults.getDefaultIconPresets().get(Utils.lowercase(iconId));
         }
 
         public boolean isCheckBuildAccess() {

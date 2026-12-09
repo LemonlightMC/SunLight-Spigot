@@ -109,7 +109,22 @@ public class ContainerCommandProvider extends CommandProvider<InventoriesModule>
                                 .withFullDescription(DESCRIPTION_ROOT.text())
                                 .withPermission(PERMISSION_ROOT)
                                 .withAliases("containers", "portablecontainers")
+                                .executesPlayer((player, arguments) -> {
+                                        this.module.openContainerPicker(player);
+                                })
                                 .withSubcommands(subcommands.toArray(new CommandAPICommand[0])));
+        }
+
+        public void openSelf(final org.bukkit.entity.Player player, final PortableContainer container) {
+                final SunNMS nms = this.module.getInternals();
+                if (nms == null) {
+                        return;
+                }
+                nms.openContainer(player, container);
+                VanillaSound.of(this.getSound(container)).play(player);
+                this.module.sendPrefixed(MESSAGE_NOTIFY, player, builder -> builder
+                                .with(SLPlaceholders.GENERIC_TYPE,
+                                                () -> CONTAINER_LOCALE.getLocalized(container)));
         }
 
         private int open(CommandSender sender, CommandArguments arguments, PortableContainer container) {

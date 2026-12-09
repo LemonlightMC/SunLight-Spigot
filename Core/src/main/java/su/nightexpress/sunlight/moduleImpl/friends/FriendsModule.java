@@ -678,27 +678,27 @@ public class FriendsModule extends Module implements FriendsProvider {
     }
 
     public boolean openFriends(final Player player) {
-        return this.listMenu.show(player, player.getUniqueId());
+        return this.listMenu != null && this.listMenu.show(player, player.getUniqueId());
     }
 
     public boolean openFriends(final Player player, final UUID targetId) {
-        return this.listMenu.show(player, targetId);
+        return this.listMenu != null && this.listMenu.show(player, targetId);
     }
 
     public boolean openPending(final Player player) {
-        return this.pendingMenu.show(player);
+        return this.pendingMenu != null && this.pendingMenu.show(player);
     }
 
     public boolean openBlocked(final Player player) {
-        return this.blockedMenu.show(player);
+        return this.blockedMenu != null && this.blockedMenu.show(player);
     }
 
     public boolean openSettings(final Player player) {
-        return this.settingsMenu.show(player);
+        return this.settingsMenu != null && this.settingsMenu.show(player);
     }
 
     public boolean openOptions(final Player player, final UUID friendId) {
-        return this.optionsMenu.show(player, friendId);
+        return this.optionsMenu != null && this.optionsMenu.show(player, friendId);
     }
 
     /**

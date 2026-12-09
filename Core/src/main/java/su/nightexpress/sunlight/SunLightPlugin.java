@@ -70,6 +70,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
     private TeleportManager teleportManager;
 
     private SunNMS sunNMS;
+    private boolean modulesRegistered;
 
     public static SunLightPlugin getInstance() {
         return api;
@@ -137,34 +138,45 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
             exception.printStackTrace();
         }
 
-        try {
-            this.dataHandler = new DataHandler(this);
-            this.dataHandler.setup();
-        } catch (Exception exception) {
-            this.error("Database setup failed, disabling plugin: " + exception.getMessage());
-            exception.printStackTrace();
-            return;
+        boolean freshDataHandler = this.dataHandler == null;
+        if (freshDataHandler) {
+            try {
+                this.dataHandler = new DataHandler(this);
+                this.dataHandler.setup();
+            } catch (Exception exception) {
+                this.error("Database setup failed, disabling plugin: " + exception.getMessage());
+                exception.printStackTrace();
+                return;
+            }
+        }
+
+        boolean freshUserManager = this.userManager == null;
+        if (freshUserManager) {
+            try {
+                this.userManager = new UserManager(this, this.dataHandler);
+                this.userManager.setup();
+            } catch (Exception exception) {
+                this.error("User manager setup failed, disabling plugin: " + exception.getMessage());
+                exception.printStackTrace();
+                return;
+            }
+        }
+
+        if (this.teleportManager == null) {
+            try {
+                this.teleportManager = new TeleportManager(this, this.sunNMS);
+                this.teleportManager.setup();
+            } catch (Exception exception) {
+                this.error("Teleport manager setup failed, continuing without it: " + exception.getMessage());
+                exception.printStackTrace();
+            }
         }
 
         try {
-            this.userManager = new UserManager(this, this.dataHandler);
-            this.userManager.setup();
-        } catch (Exception exception) {
-            this.error("User manager setup failed, disabling plugin: " + exception.getMessage());
-            exception.printStackTrace();
-            return;
-        }
-
-        try {
-            this.teleportManager = new TeleportManager(this, this.sunNMS);
-            this.teleportManager.setup();
-        } catch (Exception exception) {
-            this.error("Teleport manager setup failed, continuing without it: " + exception.getMessage());
-            exception.printStackTrace();
-        }
-
-        try {
-            this.registerModules(moduleManager);
+            if (!this.modulesRegistered) {
+                this.registerModules(moduleManager);
+                this.modulesRegistered = true;
+            }
             moduleManager.loadAll();
         } catch (Exception exception) {
             this.error("Module loading failed: " + exception.getMessage());
@@ -212,8 +224,10 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
             }
         }
         try {
-            if (this.teleportManager != null)
+            if (this.teleportManager != null) {
                 this.teleportManager.shutdown();
+                this.teleportManager = null;
+            }
         } catch (Exception ignored) {
         }
         if (this.userManager != null) {
@@ -222,6 +236,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
             } catch (Exception exception) {
                 this.error("Error during user shutdown: " + exception.getMessage());
             }
+            this.userManager = null;
         }
         if (this.dataHandler != null) {
             try {
@@ -229,6 +244,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
             } catch (Exception exception) {
                 this.error("Error during database shutdown: " + exception.getMessage());
             }
+            this.dataHandler = null;
         }
         if (this.commandRegistry != null) {
             try {

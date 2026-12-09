@@ -53,6 +53,10 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
                 register(new CommandAPICommand("fly")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
                                 .withPermission("sunlight.command.fly")
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes((sender, arguments) -> {
+                                        return this.toggleFly(sender, arguments, ToggleMode.TOGGLE);
+                                })
                                 .withSubcommands(
                                                 this.buildCommand("toggle", DESCRIPTION_TOGGLE, ToggleMode.TOGGLE),
                                                 this.buildCommand("on", DESCRIPTION_ON, ToggleMode.ON),

@@ -138,6 +138,8 @@ public class ReportsStaffCommandProvider extends CommandProvider<ReportsModule> 
         register(new CommandAPICommand("reports")
                 .withFullDescription(ReportsLang.COMMAND_REPORTS_ROOT_DESC.text())
                 .withPermission(ReportsPerms.COMMAND_REPORTS)
+                .withRequirement(sender -> sender instanceof Player)
+                .executes(this::list)
                 .withSubcommands(list, view, claim, release, resolve, deny, note, teleport, delete, stats, reportCase));
     }
 

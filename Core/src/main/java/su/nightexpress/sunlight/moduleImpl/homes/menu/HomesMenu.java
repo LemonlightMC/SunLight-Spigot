@@ -87,7 +87,15 @@ public class HomesMenu extends AbstractObjectMenu<UUID> {
                 })
                 .itemProvider((context, home) -> {
                     AdaptedItem adaptedItem = this.module.getSettings().getIconOrDefault(home.getIconId());
-                    ItemStack itemStack = adaptedItem.createItem();
+                    ItemStack itemStack = null;
+                    if (adaptedItem != null) {
+                        try {
+                            itemStack = adaptedItem.createItem();
+                        }
+                        catch (Throwable ignored) {
+                            // Broken external item provider; fall back to vanilla icon.
+                        }
+                    }
                     NightItem item = itemStack != null ? NightItem.fromItemStack(itemStack) : NightItem.fromType(Material.RED_BED);
                     IconLocale locale = home.isFavorite() ? HomesLang.UI_HOMES_FAVORITE : HomesLang.UI_HOMES_NORMAL;
 

@@ -39,7 +39,19 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 .withFullDescription(EconomyLang.COMMAND_ECO_DESC.text())
                 .withPermission(EconomyPerms.COMMAND)
                 .withAliases("eco")
+                .executes((dev.jorel.commandapi.executors.ResultingCommandExecutor) (s, a) -> runIntegrity(s))
                 .withSubcommands(buildAdminSubcommands().toArray(new CommandAPICommand[0])));
+    }
+
+    private int runIntegrity(final CommandSender sender) {
+        if (!sender.hasPermission(EconomyPerms.COMMAND_ECO_INTEGRITY)) {
+            su.nightexpress.nightcore.core.config.CoreLang.ERROR_NO_PERMISSION.message().send(sender);
+            return 0;
+        }
+        for (final String line : service.integrityCheck()) {
+            sender.sendMessage("§7- §f" + line);
+        }
+        return 1;
     }
 
     public List<CommandAPICommand> buildAdminSubcommands() {

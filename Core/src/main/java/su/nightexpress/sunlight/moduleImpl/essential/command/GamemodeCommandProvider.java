@@ -56,6 +56,10 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
                                 .withFullDescription(DESCRIPTION_ROOT.text())
                                 .withPermission(PERM_ROOT)
                                 .withAliases("gamemode")
+                                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                                .executes((sender, arguments) -> {
+                                        return this.toggleGameMode(sender, arguments);
+                                })
                                 .withSubcommands(
                                                 this.buildTypeCommand("survival", PERM_SURVIVAL,
                                                                 GameMode.SURVIVAL),
@@ -65,6 +69,48 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
                                                                 GameMode.ADVENTURE),
                                                 this.buildTypeCommand("creative", PERM_CREATIVE,
                                                                 GameMode.CREATIVE)));
+        }
+
+        private int toggleGameMode(final CommandSender sender, final CommandArguments arguments) {
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                if (target == null) {
+                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
+                        return 0;
+                }
+
+                return target.runAs(this.module, sender, PERM_OTEHRS, (user, player) -> {
+                        final GameMode current = player.getGameMode();
+                        final GameMode next = (current == GameMode.CREATIVE || current == GameMode.SPECTATOR)
+                                        ? GameMode.SURVIVAL
+                                        : GameMode.CREATIVE;
+
+                        final String needed = switch (next) {
+                                case SURVIVAL -> PERM_SURVIVAL;
+                                case CREATIVE -> PERM_CREATIVE;
+                                case ADVENTURE -> PERM_ADVENTURE;
+                                case SPECTATOR -> PERM_SPECTATOR;
+                        };
+                        if (!sender.hasPermission(needed)) {
+                                this.module.sendPrefixed(CoreLang.ERROR_NO_PERMISSION, sender);
+                                return;
+                        }
+
+                        module.setGamemode(player, next);
+
+                        if (sender != player) {
+                                this.module.sendPrefixed(MESSAGE_SET_FEEDBACK, sender,
+                                                builder -> builder
+                                                                .with(CommonPlaceholders.PLAYER.resolver(player))
+                                                                .with(SLPlaceholders.GENERIC_TYPE, () -> Lang.GAME_MODE
+                                                                                .getLocalized(next)));
+                        }
+
+                        if (!target.silent()) {
+                                this.module.sendPrefixed(MESSAGE_SET_NOTIFY, player, builder -> builder
+                                                .with(SLPlaceholders.GENERIC_TYPE,
+                                                                () -> Lang.GAME_MODE.getLocalized(next)));
+                        }
+                });
         }
 
         private CommandAPICommand buildTypeCommand(final String name, final String permission, final GameMode mode) {
