@@ -23,7 +23,6 @@ import su.nightexpress.sunlight.api.provider.PtpProvider;
 import su.nightexpress.sunlight.api.provider.ReportsProvider;
 import su.nightexpress.sunlight.api.provider.RtpProvider;
 import su.nightexpress.sunlight.api.provider.SocialsProvider;
-import su.nightexpress.sunlight.api.provider.SpawnsProvider;
 import su.nightexpress.sunlight.api.provider.TextsProvider;
 import su.nightexpress.sunlight.api.provider.TimerProvider;
 import su.nightexpress.sunlight.api.provider.VanishProvider;
@@ -96,10 +95,6 @@ public interface SunlightAPI {
      }
 
      default Optional<? extends BansProvider> bansProvider() {
-          return Optional.empty();
-     }
-
-     default Optional<? extends SpawnsProvider> spawnsProvider() {
           return Optional.empty();
      }
 

@@ -1,6 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.spawns.dialog.impl;
 
-import java.util.Arrays;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.bukkit.entity.Player;
@@ -18,63 +18,72 @@ import su.nightexpress.nightcore.ui.dialog.build.DialogButtons;
 import su.nightexpress.nightcore.ui.dialog.build.DialogInputs;
 import su.nightexpress.nightcore.ui.dialog.build.DialogTypes;
 import su.nightexpress.nightcore.ui.dialog.wrap.Dialog;
-import su.nightexpress.sunlight.moduleImpl.spawns.Spawn;
+import su.nightexpress.sunlight.moduleImpl.spawns.model.Spawn;
 import su.nightexpress.sunlight.moduleImpl.spawns.model.SpawnRule;
 
 public class SpawnRulesDialog extends Dialog<Spawn> {
 
-    private static final TextLocale TITLE = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Title").text(title("Spawn",
-            "Login Rules"));
+        private static final TextLocale TITLE = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Title")
+                        .text(title("Spawn",
+                                        "Login Rules"));
 
-    private static final DialogElementLocale BODY = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Body")
-            .dialogElement(400,
-                    " ");
+        private static final DialogElementLocale BODY = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Body")
+                        .dialogElement(400,
+                                        " ");
 
-    private static final TextLocale INPUT_ENABLED = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Input.Enabled")
-            .text("Enabled");
-    private static final TextLocale INPUT_RANKS = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Input.Ranks").text(
-            "Affected Ranks");
+        private static final TextLocale INPUT_ENABLED = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Input.Enabled")
+                        .text("Enabled");
+        private static final TextLocale INPUT_RANKS = LangEntry.builder("Spawns.Dialog.SpawnLoginRules.Input.Ranks")
+                        .text(
+                                        "Affected Ranks");
 
-    private static final String JSON_ENABLED = "enabled";
-    private static final String JSON_RANKS = "ranks";
+        private static final String JSON_ENABLED = "enabled";
+        private static final String JSON_RANKS = "ranks";
 
-    private final Function<Spawn, SpawnRule> ruleFunction;
+        private final Function<Spawn, SpawnRule> ruleFunction;
 
-    public SpawnRulesDialog(Function<Spawn, SpawnRule> ruleFunction) {
-        this.ruleFunction = ruleFunction;
-    }
+        public SpawnRulesDialog(final Function<Spawn, SpawnRule> ruleFunction) {
+                this.ruleFunction = ruleFunction;
+        }
 
-    @Override
+        @Override
 
-    public WrappedDialog create(Player player, Spawn spawn) {
-        return Dialogs.builder()
-                .base(DialogBases.builder(TITLE)
-                        .body(DialogBodies.plainMessage(BODY))
-                        .inputs(
-                                DialogInputs.bool(JSON_ENABLED, INPUT_ENABLED)
-                                        .initial(this.ruleFunction.apply(spawn).isEnabled())
-                                        .build(),
-                                DialogInputs.text(JSON_RANKS, INPUT_RANKS)
-                                        .multiline(new WrappedMultilineOptions(10, 100))
-                                        .initial(String.join("\n", this.ruleFunction.apply(spawn).getRanks()))
-                                        .maxLength(200)
-                                        .build())
-                        .build())
-                .type(DialogTypes.multiAction(DialogButtons.ok()).exitAction(DialogButtons.back()).build())
-                .handleResponse(DialogActions.OK, (viewer, identifier, nbtHolder) -> {
-                    if (nbtHolder == null)
-                        return;
+        public WrappedDialog create(final Player player, final Spawn spawn) {
+                return Dialogs.builder()
+                                .base(DialogBases.builder(TITLE)
+                                                .body(DialogBodies.plainMessage(BODY))
+                                                .inputs(
+                                                                DialogInputs.bool(JSON_ENABLED, INPUT_ENABLED)
+                                                                                .initial(this.ruleFunction.apply(spawn)
+                                                                                                .enabled())
+                                                                                .build(),
+                                                                DialogInputs.text(JSON_RANKS, INPUT_RANKS)
+                                                                                .multiline(new WrappedMultilineOptions(
+                                                                                                10, 100))
+                                                                                .initial(String.join("\n",
+                                                                                                this.ruleFunction.apply(
+                                                                                                                spawn)
+                                                                                                                .ranks()))
+                                                                                .maxLength(200)
+                                                                                .build())
+                                                .build())
+                                .type(DialogTypes.multiAction(DialogButtons.ok()).exitAction(DialogButtons.back())
+                                                .build())
+                                .handleResponse(DialogActions.OK, (viewer, identifier, nbtHolder) -> {
+                                        if (nbtHolder == null)
+                                                return;
 
-                    SpawnRule rule = this.ruleFunction.apply(spawn);
-                    boolean enabled = nbtHolder.getBoolean(JSON_ENABLED, rule.isEnabled());
-                    String ranksRaw = nbtHolder.getText(JSON_RANKS, String.join("\n", rule.getRanks()));
+                                        final SpawnRule rule = this.ruleFunction.apply(spawn);
+                                        final boolean enabled = nbtHolder.getBoolean(JSON_ENABLED, rule.enabled());
+                                        final String ranksRaw = nbtHolder.getText(JSON_RANKS,
+                                                        String.join("\n", rule.ranks()));
 
-                    rule.setEnabled(enabled);
-                    rule.setRanks(Arrays.asList(ranksRaw.split("\n")));
-                    spawn.markDirty();
+                                        rule.setEnabled(enabled);
+                                        rule.setRanks(Set.of(ranksRaw.split("\n")));
+                                        spawn.markDirty();
 
-                    viewer.callback();
-                })
-                .build();
-    }
+                                        viewer.callback();
+                                })
+                                .build();
+        }
 }

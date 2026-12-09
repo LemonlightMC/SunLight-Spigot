@@ -1,5 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.spawns.command;
 
+import java.util.stream.Collectors;
+
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -10,7 +12,7 @@ import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
 import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
-import su.nightexpress.sunlight.moduleImpl.spawns.Spawn;
+import su.nightexpress.sunlight.moduleImpl.spawns.model.Spawn;
 import su.nightexpress.sunlight.moduleImpl.spawns.SpawnsModule;
 import su.nightexpress.sunlight.moduleImpl.spawns.config.SpawnsLang;
 import su.nightexpress.sunlight.moduleImpl.spawns.config.SpawnsPerms;
@@ -23,6 +25,7 @@ public class SpawnCommands extends CommandProvider<SpawnsModule> {
     private static final String COMMAND_DELETE = "delete";
     private static final String COMMAND_EDITOR = "editor";
     private static final String COMMAND_TELEPORT = "teleport";
+    private static final String COMMAND_LIST = "list";
 
     public SpawnCommands(final SpawnsModule module) {
         super(module, "spawn");
@@ -56,6 +59,11 @@ public class SpawnCommands extends CommandProvider<SpawnsModule> {
                                 .withRequirement(sender -> sender instanceof Player)
                                 .withAliases("spawn_editor", "editspawn")
                                 .executes(this::openEditor),
+                        new CommandAPICommand(COMMAND_LIST)
+                                .withFullDescription(SpawnsLang.COMMAND_SPAWN_LIST_DESC.text())
+                                .withPermission(SpawnsPerms.COMMAND_SPAWNS_LIST)
+                                .withAliases("spawn_list")
+                                .executes(this::listSpawns),
                         new CommandAPICommand(COMMAND_TELEPORT)
                                 .withFullDescription(SpawnsLang.COMMAND_SPAWN_TELEPORT_DESC.text())
                                 .withPermission(SpawnsPerms.COMMAND_SPAWNS_TELEPORT)
@@ -97,6 +105,27 @@ public class SpawnCommands extends CommandProvider<SpawnsModule> {
             return 0;
         }
         this.module.openEditor(player);
+        return 1;
+    }
+
+    private int listSpawns(final CommandSender sender, final CommandArguments arguments) {
+        final java.util.List<Spawn> spawns = this.module.listSpawns();
+        if (spawns.isEmpty()) {
+            this.module.sendPrefixed(SpawnsLang.SPAWN_LIST_EMPTY, sender);
+            return 0;
+        }
+
+        final String entries = spawns.stream()
+                .sorted(java.util.Comparator.comparingInt(Spawn::priority).reversed().thenComparing(Spawn::name))
+                .map(spawn -> SpawnsLang.SPAWN_LIST_ENTRY.text()
+                        .replace(su.nightexpress.sunlight.moduleImpl.spawns.SpawnsPlaceholders.SPAWN_ID, spawn.id())
+                        .replace(su.nightexpress.sunlight.moduleImpl.spawns.SpawnsPlaceholders.SPAWN_NAME, spawn.name())
+                        .replace(SLPlaceholders.GENERIC_AMOUNT, String.valueOf(spawn.priority())))
+                .collect(Collectors.joining("\n"));
+
+        this.module.sendPrefixed(SpawnsLang.SPAWN_LIST, sender, replacer -> replacer
+                .with(SLPlaceholders.GENERIC_ENTRY, () -> entries)
+                .with(SLPlaceholders.GENERIC_AMOUNT, () -> String.valueOf(spawns.size())));
         return 1;
     }
 

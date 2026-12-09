@@ -71,7 +71,7 @@ public class Lang implements LangContainer {
             SOFT_RED.wrap("You don't have enough funds to use " + WHITE.wrap(GENERIC_COMMAND) + ". Required: "
                     + WHITE.wrap(GENERIC_AMOUNT) + "."));
 
-    public static final MessageLocale PLUGIN_HELP = LangEntry.builder("Plugin.Help").message(
+    public static final MessageLocale PLUGIN_HELP = LangEntry.builder("Plugin.Help.List").message(
             MessageData.CHAT_NO_PREFIX,
             DARK_GRAY.and(STRIKETHROUGH).wrap("-".repeat(32)),
             GREEN.wrap(BOLD.wrap(GENERIC_NAME + " Commands")),

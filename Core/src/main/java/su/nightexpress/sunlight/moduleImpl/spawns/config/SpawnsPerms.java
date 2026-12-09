@@ -12,6 +12,7 @@ public class SpawnsPerms {
     public static final String COMMAND_SPAWNS_TELEPORT        = COMMAND + ".spawns.teleport";
     public static final String COMMAND_SPAWNS_TELEPORT_OTHERS = COMMAND + ".spawns.teleport.others";
     public static final String COMMAND_SPAWNS_EDITOR          = COMMAND + ".spawns.editor";
+    public static final String COMMAND_SPAWNS_LIST            = COMMAND + ".spawns.list";
 
     public static final String BYPASS_COST     = BYPASS + ".cost";
     public static final String BYPASS_COOLDOWN = BYPASS + ".cooldown";

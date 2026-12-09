@@ -5,7 +5,7 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 
-import su.nightexpress.sunlight.moduleImpl.spawns.Spawn;
+import su.nightexpress.sunlight.moduleImpl.spawns.model.Spawn;
 
 public class PlayerSpawnTeleportEvent extends Event implements Cancellable {
 

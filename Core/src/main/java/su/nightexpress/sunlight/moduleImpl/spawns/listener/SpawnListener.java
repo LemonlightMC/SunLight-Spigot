@@ -1,17 +1,16 @@
 package su.nightexpress.sunlight.moduleImpl.spawns.listener;
 
-import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.world.WorldLoadEvent;
-import org.bukkit.event.world.WorldUnloadEvent;
 
 import su.nightexpress.nightcore.manager.AbstractListener;
 import su.nightexpress.sunlight.SunLightPlugin;
-import su.nightexpress.sunlight.moduleImpl.spawns.Spawn;
+import su.nightexpress.sunlight.moduleImpl.spawns.model.Spawn;
 import su.nightexpress.sunlight.moduleImpl.spawns.SpawnsModule;
+import su.nightexpress.sunlight.user.SunUser;
 
 public class SpawnListener extends AbstractListener<SunLightPlugin> {
 
@@ -22,27 +21,35 @@ public class SpawnListener extends AbstractListener<SunLightPlugin> {
         this.module = module;
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onWorldLoad(WorldLoadEvent event) {
-        World world = event.getWorld();
-
-        this.module.getSpawns().stream().filter(spawn -> spawn.isWorld(world)).forEach(spawn -> spawn.activate(world));
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onWorldUnload(WorldUnloadEvent event) {
-        World world = event.getWorld();
-
-        this.module.getSpawns().stream().filter(spawn -> spawn.isWorld(world)).forEach(Spawn::deactivate);
-    }
-
     @EventHandler(priority = EventPriority.NORMAL)
     public void onSpawnJoin(PlayerJoinEvent event) {
-        this.module.handleJoin(event);
+        Player player = event.getPlayer();
+        SunUser user = this.plugin.userManager().getOrFetch(player);
+        Spawn spawn;
+        if (!user.hasPlayedBefore()) {
+            if (!this.module.settings.isNewPlayersSpawnEnabled())
+                return;
+
+            spawn = this.module.getNewbieSpawn(player);
+        } else
+            spawn = this.module.getLoginSpawn(player);
+
+        if (spawn == null || !spawn.isActive())
+            return;
+
+        this.module.teleport(spawn, player, true, true);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onSpawnRespawn(PlayerRespawnEvent event) {
-        this.module.handleRespawn(event);
+        Player player = event.getPlayer();
+        if (player.getRespawnLocation() != null && !this.module.settings.isOverridePlayerRespawnLocation())
+            return;
+
+        Spawn spawn = this.module.getDeathSpawn(player);
+        if (spawn == null || !spawn.isActive())
+            return;
+
+        event.setRespawnLocation(spawn.getLocation());
     }
 }

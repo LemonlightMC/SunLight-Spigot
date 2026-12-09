@@ -22,7 +22,7 @@ import su.nightexpress.sunlight.moduleImpl.extras.ExtrasPerms;
 import su.nightexpress.sunlight.moduleImpl.extras.StarterKitEffect;
 import su.nightexpress.sunlight.moduleImpl.extras.StarterKitSettings;
 import su.nightexpress.sunlight.moduleImpl.extras.StarterKitSoundAudience;
-import su.nightexpress.sunlight.moduleImpl.spawns.Spawn;
+import su.nightexpress.sunlight.moduleImpl.spawns.model.Spawn;
 import su.nightexpress.sunlight.moduleImpl.spawns.SpawnsModule;
 import su.nightexpress.sunlight.teleport.TeleportContext;
 import su.nightexpress.sunlight.teleport.TeleportFlag;

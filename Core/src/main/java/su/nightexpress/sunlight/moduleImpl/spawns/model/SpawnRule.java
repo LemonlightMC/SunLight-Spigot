@@ -4,13 +4,10 @@ import org.bukkit.entity.Player;
 
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.config.Writeable;
-import su.nightexpress.nightcore.util.Lists;
 import su.nightexpress.nightcore.util.LowerCase;
 import su.nightexpress.nightcore.util.Players;
 import su.nightexpress.sunlight.SLPlaceholders;
 
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.Set;
 
 public class SpawnRule implements Writeable {
@@ -19,13 +16,14 @@ public class SpawnRule implements Writeable {
     private Set<String> ranks;
 
     public SpawnRule(boolean enabled, Set<String> ranks) {
-        this.setEnabled(enabled);
-        this.setRanks(ranks);
+        this.enabled = enabled;
+        this.ranks = ranks;
     }
 
     public static SpawnRule read(FileConfig config, String path) {
         boolean enabled = config.getBoolean(path + ".Enabled");
-        Set<String> ranks = Lists.modify(config.getStringSet(path + ".Ranks"), LowerCase.INTERNAL::apply);
+        Set<String> ranks = Set.of(config.getStringSet(path + ".Ranks").stream().map(LowerCase.INTERNAL::apply)
+                .toArray(String[]::new));
 
         return new SpawnRule(enabled, ranks);
     }
@@ -46,7 +44,7 @@ public class SpawnRule implements Writeable {
         return playerRanks.stream().anyMatch(this.ranks::contains);
     }
 
-    public boolean isEnabled() {
+    public boolean enabled() {
         return this.enabled;
     }
 
@@ -54,11 +52,11 @@ public class SpawnRule implements Writeable {
         this.enabled = enabled;
     }
 
-    public Set<String> getRanks() {
+    public Set<String> ranks() {
         return this.ranks;
     }
 
-    public void setRanks(Collection<String> ranks) {
-        this.ranks = new HashSet<>(ranks);
+    public void setRanks(Set<String> ranks) {
+        this.ranks = ranks;
     }
 }

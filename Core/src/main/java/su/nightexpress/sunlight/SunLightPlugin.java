@@ -451,11 +451,6 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
     }
 
     @Override
-    public Optional<? extends SpawnsProvider> spawnsProvider() {
-        return this.moduleManager.getByType(SpawnsModule.class);
-    }
-
-    @Override
     public Optional<? extends PtpProvider> ptpProvider() {
         return this.moduleManager.getByType(PTPModule.class);
     }

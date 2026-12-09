@@ -24,9 +24,9 @@ import su.nightexpress.nightcore.ui.inventory.item.MenuItem;
 import su.nightexpress.nightcore.ui.inventory.menu.AbstractMenu;
 import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.sunlight.SunLightPlugin;
-import su.nightexpress.sunlight.moduleImpl.spawns.Spawn;
 import su.nightexpress.sunlight.moduleImpl.spawns.SpawnsModule;
 import su.nightexpress.sunlight.moduleImpl.spawns.config.SpawnsLang;
+import su.nightexpress.sunlight.moduleImpl.spawns.model.Spawn;
 
 public class SpawnListEditor extends AbstractMenu implements LangContainer {
 
@@ -49,7 +49,7 @@ public class SpawnListEditor extends AbstractMenu implements LangContainer {
         this.spawnPopulator = ItemPopulator.builder(Spawn.class)
                 .slots(IntStream.range(0, 36).toArray())
                 .itemProvider((context, spawn) -> {
-                    return spawn.getIcon()
+                    return spawn.icon()
                             .hideAllComponents()
                             .localized(SPAWN_OBJECT)
                             .replace(builder -> builder.with(spawn.placeholders()));
@@ -100,8 +100,8 @@ public class SpawnListEditor extends AbstractMenu implements LangContainer {
 
     @Override
     public void onPrepare(ViewerContext context, InventoryView view, Inventory inventory, List<MenuItem> items) {
-        List<Spawn> spawns = this.module.getSpawns().stream()
-                .sorted(Comparator.comparingInt(Spawn::getPriority).reversed().thenComparing(Spawn::getName))
+        List<Spawn> spawns = this.module.listSpawns().stream()
+                .sorted(Comparator.comparingInt(Spawn::priority).reversed().thenComparing(Spawn::name))
                 .toList();
 
         this.spawnPopulator.populateTo(context, spawns, items);
