@@ -36,7 +36,7 @@ public class VaultEconomyProvider implements Economy {
         final UUID id = player.getUniqueId();
         final String name = player.getName() != null ? player.getName() : id.toString();
         final EconomyAccount account = this.module.dataManager().getOrCreateAccount(id, name);
-        if (player.getName() != null && !player.getName().equals(account.getOwnerName())) {
+        if (player.getName() != null && !player.getName().equals(account.ownerName())) {
             account.setOwnerName(player.getName());
             account.markDirty();
         }
@@ -83,13 +83,13 @@ public class VaultEconomyProvider implements Economy {
     @Override
     public String currencyNamePlural() {
         final Currency currency = this.currency();
-        return currency == null ? "" : currency.getNamePlural();
+        return currency == null ? "" : currency.namePlural();
     }
 
     @Override
     public String currencyNameSingular() {
         final Currency currency = this.currency();
-        return currency == null ? "" : currency.getName();
+        return currency == null ? "" : currency.name();
     }
 
     @Override
@@ -125,7 +125,7 @@ public class VaultEconomyProvider implements Economy {
         final Currency currency = this.currency();
         if (currency == null || player == null)
             return 0D;
-        return this.account(player).getBalance(currency.getId());
+        return this.account(player).getBalance(currency.id());
     }
 
     @Override
@@ -178,14 +178,14 @@ public class VaultEconomyProvider implements Economy {
             return ok(0D, this.getBalance(player));
 
         final EconomyAccount account = this.account(player);
-        final double balance = account.getBalance(currency.getId());
+        final double balance = account.getBalance(currency.id());
         if (balance < amount)
             return fail(amount, balance, "Insufficient funds.");
-        if (!account.withdraw(currency.getId(), amount, currency)) {
-            return fail(amount, account.getBalance(currency.getId()), "Withdrawal failed.");
+        if (!account.withdraw(currency.id(), amount, currency)) {
+            return fail(amount, account.getBalance(currency.id()), "Withdrawal failed.");
         }
         this.module.dataManager().saveAccount(account);
-        return ok(amount, account.getBalance(currency.getId()));
+        return ok(amount, account.getBalance(currency.id()));
     }
 
     @Override
@@ -216,11 +216,11 @@ public class VaultEconomyProvider implements Economy {
             return ok(0D, this.getBalance(player));
 
         final EconomyAccount account = this.account(player);
-        if (!account.deposit(currency.getId(), amount, currency)) {
-            return fail(amount, account.getBalance(currency.getId()), "Deposit failed.");
+        if (!account.deposit(currency.id(), amount, currency)) {
+            return fail(amount, account.getBalance(currency.id()), "Deposit failed.");
         }
         this.module.dataManager().saveAccount(account);
-        return ok(amount, account.getBalance(currency.getId()));
+        return ok(amount, account.getBalance(currency.id()));
     }
 
     @Override
@@ -260,7 +260,7 @@ public class VaultEconomyProvider implements Economy {
         final BankAccount bank = this.bank(name);
         if (bank == null)
             return fail(0D, 0D, "Bank not found.");
-        this.module.dataManager().getBanks().remove(bank.getId());
+        this.module.dataManager().getBanks().remove(bank.id());
         this.module.dataManager().deleteBank(bank);
         return ok(0D, 0D);
     }
@@ -273,7 +273,7 @@ public class VaultEconomyProvider implements Economy {
             return fail(0D, 0D, "No currency configured.");
         if (bank == null)
             return fail(0D, 0D, "Bank not found.");
-        final double balance = bank.getBalance(currency.getId());
+        final double balance = bank.getBalance(currency.id());
         return ok(0D, balance);
     }
 
@@ -285,7 +285,7 @@ public class VaultEconomyProvider implements Economy {
             return fail(amount, 0D, "No currency configured.");
         if (bank == null)
             return fail(amount, 0D, "Bank not found.");
-        final double balance = bank.getBalance(currency.getId());
+        final double balance = bank.getBalance(currency.id());
         if (balance >= amount)
             return ok(amount, balance);
         return fail(amount, balance, "Insufficient funds.");
@@ -300,14 +300,14 @@ public class VaultEconomyProvider implements Economy {
         if (bank == null)
             return fail(amount, 0D, "Bank not found.");
         if (amount < 0D)
-            return fail(amount, bank.getBalance(currency.getId()), "Cannot withdraw negative amount.");
-        final double balance = bank.getBalance(currency.getId());
+            return fail(amount, bank.getBalance(currency.id()), "Cannot withdraw negative amount.");
+        final double balance = bank.getBalance(currency.id());
         final double next = balance - amount;
-        if (next < currency.getMinBalance())
+        if (next < currency.minBalance())
             return fail(amount, balance, "Insufficient funds.");
-        bank.setBalance(currency.getId(), currency.normalize(next));
+        bank.setBalance(currency.id(), currency.normalize(next));
         this.module.dataManager().saveBank(bank);
-        return ok(amount, bank.getBalance(currency.getId()));
+        return ok(amount, bank.getBalance(currency.id()));
     }
 
     @Override
@@ -319,14 +319,14 @@ public class VaultEconomyProvider implements Economy {
         if (bank == null)
             return fail(amount, 0D, "Bank not found.");
         if (amount < 0D)
-            return fail(amount, bank.getBalance(currency.getId()), "Cannot deposit negative amount.");
-        final double balance = bank.getBalance(currency.getId());
+            return fail(amount, bank.getBalance(currency.id()), "Cannot deposit negative amount.");
+        final double balance = bank.getBalance(currency.id());
         final double next = balance + amount;
-        if (next > currency.getMaxBalance())
+        if (next > currency.maxBalance())
             return fail(amount, balance, "Exceeds maximum balance.");
-        bank.setBalance(currency.getId(), currency.normalize(next));
+        bank.setBalance(currency.id(), currency.normalize(next));
         this.module.dataManager().saveBank(bank);
-        return ok(amount, bank.getBalance(currency.getId()));
+        return ok(amount, bank.getBalance(currency.id()));
     }
 
     @Override
@@ -356,7 +356,7 @@ public class VaultEconomyProvider implements Economy {
         final BankAccount bank = this.bank(name);
         if (bank == null)
             return fail(0D, 0D, "Bank not found.");
-        if (player != null && bank.getMembers().containsKey(player.getUniqueId()))
+        if (player != null && bank.members().containsKey(player.getUniqueId()))
             return ok(0D, bankBalanceAmount(bank));
         return fail(0D, bankBalanceAmount(bank), "Not member.");
     }
@@ -399,6 +399,6 @@ public class VaultEconomyProvider implements Economy {
 
     private double bankBalanceAmount(final BankAccount bank) {
         final Currency currency = this.currency();
-        return currency == null ? 0D : bank.getBalance(currency.getId());
+        return currency == null ? 0D : bank.getBalance(currency.id());
     }
 }

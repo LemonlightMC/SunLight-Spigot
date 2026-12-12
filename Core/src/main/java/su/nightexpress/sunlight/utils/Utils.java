@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -43,6 +44,14 @@ public class Utils {
     if (throwable != null) {
       throwable.printStackTrace();
     }
+  }
+
+  public static String prepareLowercase(String str) {
+    if (str == null || str.isEmpty()) {
+      return null;
+    }
+    str = str.trim().toLowerCase(Locale.ROOT);
+    return str.isEmpty() ? null : str;
   }
 
   public static String lowercase(String str) {
@@ -94,7 +103,7 @@ public class Utils {
   }
 
   public static Player getPlayer(String name) {
-    return Bukkit.getServer().getPlayer(name);
+    return Bukkit.getServer().getPlayerExact(name);
   }
 
   public static Player getPlayer(UUID uuid) {
@@ -109,6 +118,26 @@ public class Utils {
     return Set.copyOf(Bukkit.getServer().getOnlinePlayers());
   }
 
+  public static String nameOf(final UUID id) {
+    if (id == null)
+      return "SYSTEM";
+    if (id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0)
+      return "SYSTEM";
+    final OfflinePlayer off = Bukkit.getOfflinePlayer(id);
+    return off != null && off.getName() != null ? off.getName() : id.toString().substring(0, 8);
+  }
+
+  public static String nameOfUUID(final String id) {
+    if (id == null) {
+      return null;
+    }
+    try {
+      return nameOf(UUID.fromString(id));
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
   public static void broadcastActionbar(
       final String msg) {
     for (final Player player : Bukkit.getOnlinePlayers()) {
@@ -116,6 +145,7 @@ public class Utils {
     }
   }
 
+  @SuppressWarnings("deprecation")
   public static void sendActionbar(
       final Player p,
       final String msg) {

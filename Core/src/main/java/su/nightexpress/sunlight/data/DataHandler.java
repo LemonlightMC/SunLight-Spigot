@@ -19,6 +19,8 @@ import su.nightexpress.nightcore.user.data.UserDataSchema;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.command.CommandKey;
 import su.nightexpress.sunlight.data.serialize.CommandKeySerializer;
+import su.nightexpress.sunlight.data.serialize.EnumSetSerializer;
+import su.nightexpress.sunlight.data.serialize.InstantSerializer;
 import su.nightexpress.sunlight.data.serialize.UserInfoSerializer;
 import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.user.UserDataCleanup;
@@ -30,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Instant;
 
 public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> implements UserDataSchema<SunUser> {
 
@@ -37,6 +40,8 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
             .enableComplexMapKeySerialization() // To trigger adapters for custom Map keys (used by commandCooldowns).
             .registerTypeAdapter(UserInfo.class, new UserInfoSerializer())
             .registerTypeAdapter(CommandKey.class, new CommandKeySerializer())
+            .registerTypeAdapter(Instant.class, new InstantSerializer())
+            .registerTypeHierarchyAdapter(java.util.EnumSet.class, new EnumSetSerializer())
             .create();
 
     private final Table usersTable;

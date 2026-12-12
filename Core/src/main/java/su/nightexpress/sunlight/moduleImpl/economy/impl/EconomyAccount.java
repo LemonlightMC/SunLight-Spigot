@@ -1,12 +1,21 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
+import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyResult;
+import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyResult.EconomyResultMessage;
 
 public class EconomyAccount {
 
-    private final UUID ownerId;
+    private UUID ownerId;
     private String ownerName;
     private final Map<String, Double> balances = new ConcurrentHashMap<>();
     private boolean payEnabled = true;
@@ -14,123 +23,190 @@ public class EconomyAccount {
     private boolean frozen = false;
     private final Set<UUID> trusted = ConcurrentHashMap.newKeySet();
 
-    // Limits/cooldowns: key = yyyy-MM-dd|OP|CURRENCY, value = aggregate amount/count encoded as amount;count not needed now
-    private final Map<String, Double> dailyTotals = new ConcurrentHashMap<>();
-    private final Map<String, Integer> dailyCounts = new ConcurrentHashMap<>();
-    private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Map<String, TransactionRecord> dailyTransactions = new ConcurrentHashMap<>();
 
     private String selectedBankId = "";
 
-    private boolean dirty;
+    private transient boolean dirty;
 
-    public EconomyAccount(UUID ownerId, String ownerName) {
+    // No-arg constructor for Gson deserialization.
+    @SuppressWarnings("unused")
+    private EconomyAccount() {
+    }
+
+    public EconomyAccount(final UUID ownerId, final String ownerName) {
         this.ownerId = ownerId;
         this.ownerName = ownerName == null ? "Unknown" : ownerName;
     }
 
-    public double getBalance(String currencyId) {
-        return this.balances.getOrDefault(currencyId.toLowerCase(Locale.ROOT), 0D);
-    }
-
-    public void setBalance(String currencyId, double amount) {
-        this.balances.put(currencyId.toLowerCase(Locale.ROOT), amount);
+    public EconomyResult deposit(String currencyId, final double amount, final Currency currency) {
+        if (amount <= 0D) {
+            return EconomyResult.fail(EconomyResultMessage.INVALID_ACCOUNT);
+        }
+        currencyId = Currency.prepare(currencyId);
+        final double current = this.balances.getOrDefault(currencyId, 0d);
+        final double normalizedNext = currency.normalize(current + amount);
+        if (current + amount > currency.maxBalance()) {
+            return EconomyResult.warn(EconomyResultMessage.MAX_BALANCE, amount, current, normalizedNext);
+        }
+        this.balances.put(currencyId, normalizedNext);
         this.dirty = true;
+        return EconomyResult.ok(amount, current, normalizedNext);
     }
 
-    public boolean deposit(String currencyId, double amount, Currency currency) {
-        if (amount <= 0D) return false;
-        double next = getBalance(currencyId) + amount;
-        if (next > currency.getMaxBalance()) return false;
-        setBalance(currencyId, currency.normalize(next));
-        return true;
+    public EconomyResult withdraw(String currencyId, final double amount, final Currency currency) {
+        if (amount <= 0D) {
+            return EconomyResult.fail(EconomyResultMessage.INVALID_ACCOUNT);
+        }
+        currencyId = Currency.prepare(currencyId);
+        final double current = this.balances.getOrDefault(currencyId, 0d);
+        final double normalizedNext = currency.normalize(current - amount);
+        if (current - amount > currency.minBalance()) {
+            return EconomyResult.warn(EconomyResultMessage.MIN_BALANCE, amount, current, normalizedNext);
+        }
+        this.balances.put(currencyId, normalizedNext);
+        this.dirty = true;
+        return EconomyResult.ok(amount, current, normalizedNext);
     }
 
-    public boolean withdraw(String currencyId, double amount, Currency currency) {
-        if (amount <= 0D) return false;
-        double current = getBalance(currencyId);
-        double next = current - amount;
-        if (next < currency.getMinBalance()) return false;
-        setBalance(currencyId, currency.normalize(next));
-        return true;
-    }
-
-    public boolean canReceiveFrom(UUID senderId, boolean requireTrustedMode) {
-        if (!this.payEnabled) return false;
-        if (!requireTrustedMode) return true;
+    public boolean canReceiveFrom(final UUID senderId, final boolean requireTrustedMode) {
+        if (!this.payEnabled) {
+            return false;
+        }
+        if (!requireTrustedMode) {
+            return true;
+        }
         return this.trusted.contains(senderId);
     }
 
-    private String dayKey(String op, String currencyId) {
-        return LocalDate.now().toString() + "|" + op.toUpperCase(Locale.ROOT) + "|" + currencyId.toLowerCase(Locale.ROOT);
-    }
-
-    public synchronized void recordDaily(String op, String currencyId, double amount) {
-        String k = dayKey(op, currencyId);
-        dailyTotals.merge(k, Math.max(0D, amount), Double::sum);
-        dailyCounts.merge(k, 1, Integer::sum);
+    public synchronized void recordDaily(final TransactionRecord record) {
+        dailyTransactions.put(record.id(), record);
         this.dirty = true;
-    }
-
-    public synchronized double getDailyTotal(String op, String currencyId) {
-        return dailyTotals.getOrDefault(dayKey(op, currencyId), 0D);
-    }
-
-    public synchronized int getDailyCount(String op, String currencyId) {
-        return dailyCounts.getOrDefault(dayKey(op, currencyId), 0);
     }
 
     public synchronized void pruneOldDaily() {
-        String today = LocalDate.now().toString();
-        dailyTotals.keySet().removeIf(k -> !k.startsWith(today + "|"));
-        dailyCounts.keySet().removeIf(k -> !k.startsWith(today + "|"));
-    }
-
-    public boolean isOnCooldown(String key, long cooldownMillis) {
-        if (cooldownMillis <= 0) return false;
-        long last = cooldowns.getOrDefault(key, 0L);
-        return System.currentTimeMillis() - last < cooldownMillis;
-    }
-
-    public long cooldownRemaining(String key, long cooldownMillis) {
-        long last = cooldowns.getOrDefault(key, 0L);
-        return Math.max(0L, cooldownMillis - (System.currentTimeMillis() - last));
-    }
-
-    public void touchCooldown(String key) {
-        cooldowns.put(key, System.currentTimeMillis());
+        final Instant today = LocalDate.now().atStartOfDay().toInstant(java.time.ZoneOffset.UTC);
+        dailyTransactions.entrySet().removeIf(entry -> {
+            return entry.getValue().timestamp().isBefore(today);
+        });
         this.dirty = true;
     }
 
-    public UUID getOwnerId() { return ownerId; }
-    public String getOwnerName() { return ownerName; }
-    public void setOwnerName(String ownerName) { this.ownerName = ownerName; this.dirty = true; }
-    public Map<String, Double> getBalances() { return new HashMap<>(balances); }
-    public boolean isPayEnabled() { return payEnabled; }
-    public void setPayEnabled(boolean payEnabled) { this.payEnabled = payEnabled; this.dirty = true; }
-    public boolean isBaltopHidden() { return baltopHidden; }
-    public void setBaltopHidden(boolean baltopHidden) { this.baltopHidden = baltopHidden; this.dirty = true; }
-    public boolean isFrozen() { return frozen; }
-    public void setFrozen(boolean frozen) { this.frozen = frozen; this.dirty = true; }
-    public Set<UUID> getTrusted() { return new HashSet<>(trusted); }
-    public boolean isTrusted(UUID uuid) { return trusted.contains(uuid); }
-    public void addTrusted(UUID uuid) { if (trusted.add(uuid)) this.dirty = true; }
-    public void removeTrusted(UUID uuid) { if (trusted.remove(uuid)) this.dirty = true; }
-    public boolean isTrustedMode() { return !trusted.isEmpty() && !payEnabled == false && trustedModeFlag; }
+    public UUID ownerId() {
+        return ownerId;
+    }
+
+    public String ownerName() {
+        return ownerName;
+    }
+
+    public void setOwnerName(final String ownerName) {
+        this.ownerName = ownerName;
+        this.dirty = true;
+    }
+
+    public double getBalance(final String currencyId) {
+        return this.balances.getOrDefault(Currency.prepare(currencyId), 0D);
+    }
+
+    public void setBalance(final String currencyId, final double amount) {
+        this.balances.put(Currency.prepare(currencyId), amount);
+        this.dirty = true;
+    }
+
+    public Map<String, Double> balances() {
+        return new HashMap<>(balances);
+    }
+
+    public boolean isPayEnabled() {
+        return payEnabled;
+    }
+
+    public void setPayEnabled(final boolean payEnabled) {
+        this.payEnabled = payEnabled;
+        this.dirty = true;
+    }
+
+    public boolean isBaltopHidden() {
+        return baltopHidden;
+    }
+
+    public void setBaltopHidden(final boolean baltopHidden) {
+        this.baltopHidden = baltopHidden;
+        this.dirty = true;
+    }
+
+    public boolean isFrozen() {
+        return frozen;
+    }
+
+    public void setFrozen(final boolean frozen) {
+        this.frozen = frozen;
+        this.dirty = true;
+    }
+
+    public Set<UUID> trusted() {
+        return new HashSet<>(trusted);
+    }
+
+    public boolean isTrusted(final UUID uuid) {
+        return trusted.contains(uuid);
+    }
+
+    public void addTrusted(final UUID uuid) {
+        if (trusted.add(uuid))
+            this.dirty = true;
+    }
+
+    public void removeTrusted(final UUID uuid) {
+        if (trusted.remove(uuid))
+            this.dirty = true;
+    }
+
+    public boolean isTrustedMode() {
+        return !trusted.isEmpty() && !payEnabled == false && trustedModeFlag;
+    }
+
     // explicit trusted-only receiving flag persisted separately for clarity
     private boolean trustedModeFlag = false;
-    public boolean isTrustedOnly() { return trustedModeFlag; }
-    public void setTrustedOnly(boolean trustedModeFlag) { this.trustedModeFlag = trustedModeFlag; this.dirty = true; }
 
-    public Map<String, Double> getDailyTotals() { return new HashMap<>(dailyTotals); }
-    public Map<String, Integer> getDailyCounts() { return new HashMap<>(dailyCounts); }
-    public Map<String, Long> getCooldowns() { return new HashMap<>(cooldowns); }
-    public String getSelectedBankId() { return selectedBankId == null || selectedBankId.isBlank() ? null : selectedBankId; }
-    public void setSelectedBankId(String selectedBankId) { this.selectedBankId = selectedBankId == null ? "" : selectedBankId.toLowerCase(Locale.ROOT); this.dirty = true; }
-    public void setDailyTotals(Map<String, Double> map) { dailyTotals.clear(); if (map!=null) dailyTotals.putAll(map); }
-    public void setDailyCounts(Map<String, Integer> map) { dailyCounts.clear(); if (map!=null) dailyCounts.putAll(map); }
-    public void setCooldowns(Map<String, Long> map) { cooldowns.clear(); if (map!=null) cooldowns.putAll(map); }
+    public boolean isTrustedOnly() {
+        return trustedModeFlag;
+    }
 
-    public boolean isDirty() { return dirty; }
-    public void markDirty() { this.dirty = true; }
-    public void markClean() { this.dirty = false; }
+    public void setTrustedOnly(final boolean trustedModeFlag) {
+        this.trustedModeFlag = trustedModeFlag;
+        this.dirty = true;
+    }
+
+    public String selectedBankId() {
+        return selectedBankId == null || selectedBankId.isBlank() ? null : selectedBankId;
+    }
+
+    public void setSelectedBankId(final String selectedBankId) {
+        this.selectedBankId = selectedBankId == null ? "" : selectedBankId.toLowerCase(Locale.ROOT);
+        this.dirty = true;
+    }
+
+    public Map<String, TransactionRecord> dailyTransactions() {
+        return dailyTransactions;
+    }
+
+    public void setDailyTransactions(final Map<String, TransactionRecord> map) {
+        this.dailyTransactions.clear();
+        this.dailyTransactions.putAll(map);
+        this.dirty = true;
+    }
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public void markDirty() {
+        this.dirty = true;
+    }
+
+    public void markClean() {
+        this.dirty = false;
+    }
 }

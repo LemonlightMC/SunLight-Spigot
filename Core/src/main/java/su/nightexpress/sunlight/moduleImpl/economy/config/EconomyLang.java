@@ -50,6 +50,10 @@ public class EconomyLang extends Lang {
             Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You can't pay yourself."));
     public static final MessageLocale ERROR_LIMIT_EXCEEDED = LangEntry.builder("Economy.Error.LimitExceeded").chatMessage(
             Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This operation would exceed a configured balance limit."));
+    public static final MessageLocale ERROR_MAX_BALANCE = LangEntry.builder("Economy.Error.MaxBalance").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This operation would exceed the maximum balance."));
+    public static final MessageLocale ERROR_MIN_BALANCE = LangEntry.builder("Economy.Error.MinBalance").chatMessage(
+            Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This operation would go below the minimum balance."));
     public static final MessageLocale ERROR_DAILY_LIMIT = LangEntry.builder("Economy.Error.DailyLimit").chatMessage(
             Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You have reached a daily limit for this operation."));
     public static final MessageLocale ERROR_COOLDOWN = LangEntry.builder("Economy.Error.Cooldown").chatMessage(

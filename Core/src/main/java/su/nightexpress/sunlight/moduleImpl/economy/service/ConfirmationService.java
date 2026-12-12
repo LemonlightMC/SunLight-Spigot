@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class ConfirmationService {
 
-    public static class Pending {
+    public static class ConfirmationPending {
         public final String token;
         public final UUID actorId;
         public final String operation;
@@ -21,8 +21,8 @@ public class ConfirmationService {
         public final Runnable action;
         public final long expiresAt;
 
-        public Pending(String token, UUID actorId, String operation, String targetId, String currencyId,
-                       double gross, double fee, double tax, double net, Runnable action, long expiresAt) {
+        public ConfirmationPending(String token, UUID actorId, String operation, String targetId, String currencyId,
+                double gross, double fee, double tax, double net, Runnable action, long expiresAt) {
             this.token = token;
             this.actorId = actorId;
             this.operation = operation;
@@ -37,18 +37,24 @@ public class ConfirmationService {
         }
     }
 
-    private final Map<UUID, Pending> pendingByActor = new ConcurrentHashMap<>();
+    private final Map<UUID, ConfirmationPending> pendingByActor = new ConcurrentHashMap<>();
 
-    public Pending create(UUID actorId, String operation, String targetId, Currency currency, double gross, double fee, double tax, double net, Runnable action, int timeoutSeconds) {
+    public ConfirmationPending create(UUID actorId, String operation, String targetId, Currency currency, double gross,
+            double fee,
+            double tax, double net, Runnable action, int timeoutSeconds) {
         String token = UUID.randomUUID().toString().substring(0, 8);
-        Pending p = new Pending(token, actorId, operation, targetId, currency.getId(), gross, fee, tax, net, action, System.currentTimeMillis() + timeoutSeconds * 1000L);
+        ConfirmationPending p = new ConfirmationPending(token, actorId, operation, targetId, currency.id(), gross, fee,
+                tax, net, action,
+                System.currentTimeMillis() + timeoutSeconds * 1000L);
         pendingByActor.put(actorId, p);
         return p;
     }
 
-    public Pending get(UUID actorId) {
-        Pending p = pendingByActor.get(actorId);
-        if (p == null) return null;
+    public ConfirmationPending get(UUID actorId) {
+        ConfirmationPending p = pendingByActor.get(actorId);
+        if (p == null) {
+            return null;
+        }
         if (System.currentTimeMillis() > p.expiresAt) {
             pendingByActor.remove(actorId);
             return null;
@@ -57,8 +63,10 @@ public class ConfirmationService {
     }
 
     public boolean confirm(UUID actorId) {
-        Pending p = get(actorId);
-        if (p == null) return false;
+        ConfirmationPending p = pendingByActor.get(actorId);
+        if (p == null) {
+            return false;
+        }
         pendingByActor.remove(actorId);
         try {
             p.action.run();

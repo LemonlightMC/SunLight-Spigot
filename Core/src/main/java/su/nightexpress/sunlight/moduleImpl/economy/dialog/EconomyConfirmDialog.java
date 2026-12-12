@@ -10,15 +10,15 @@ import su.nightexpress.nightcore.ui.dialog.build.*;
 import su.nightexpress.nightcore.ui.dialog.wrap.Dialog;
 import su.nightexpress.nightcore.ui.dialog.wrap.DialogKey;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
-import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationPending;
 
-public class EconomyConfirmDialog extends Dialog<ConfirmationService.Pending> {
+public class EconomyConfirmDialog extends Dialog<ConfirmationPending> {
 
     private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.Title").text("Confirm Operation");
     private static final DialogElementLocale BODY = LangEntry.builder("Economy.Dialog.Confirm.Body").dialogElement(420,
             "Operation: %operation%\nTarget: %target%\nCurrency: %currency%\nGross: %gross%\nFee: %fee%\nTax: %tax%\nNet: %net%\n\nDo you want to proceed?");
 
-    public static final DialogKey<ConfirmationService.Pending> CONFIRM = new DialogKey<>("economy_confirm");
+    public static final DialogKey<ConfirmationPending> CONFIRM = new DialogKey<>("economy_confirm");
 
     private final EconomyModule module;
 
@@ -27,7 +27,7 @@ public class EconomyConfirmDialog extends Dialog<ConfirmationService.Pending> {
     }
 
     @Override
-    public WrappedDialog create(Player player, ConfirmationService.Pending pending) {
+    public WrappedDialog create(Player player, ConfirmationPending pending) {
         DialogElementLocale body = BODY; // text already loaded by lang system; placeholders shown in chat too
         return Dialogs.builder()
                 .base(DialogBases.builder(TITLE)

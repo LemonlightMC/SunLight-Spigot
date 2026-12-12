@@ -3,6 +3,8 @@ package su.nightexpress.sunlight.moduleImpl.economy.command;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
+
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -15,6 +17,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPlaceholders;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
+import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.Map;
 import java.util.UUID;
@@ -32,7 +35,8 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
     @Override
     public void setup() {
-        // The "economy" root (alias "eco") and its admin subcommands are registered by AdminCommandProvider.
+        // The "economy" root (alias "eco") and its admin subcommands are registered by
+        // AdminCommandProvider.
 
         register(new CommandAPICommand("balance")
                 .withFullDescription(EconomyLang.COMMAND_BALANCE_DESC.text())
@@ -109,7 +113,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
                     module.sendPrefixed(
                             acc.isTrusted(targetId) ? EconomyLang.TRUSTED_ADDED : EconomyLang.TRUSTED_REMOVED,
-                            p, b -> b.with(EconomyPlaceholders.TARGET, () -> service.nameOf(targetId)));
+                            p, b -> b.with(EconomyPlaceholders.TARGET, () -> Utils.nameOf(targetId)));
                     return 1;
                 }));
 
@@ -161,7 +165,9 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         register(new CommandAPICommand("payrequest")
                 .withPermission(EconomyPerms.COMMAND_PAYREQUEST)
                 .withRequirement(s -> s instanceof Player)
-                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER, info -> CommandArgumentConstants.onlinePlayerNames()),
+                .withArguments(
+                        CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
+                                info -> CommandArgumentConstants.onlinePlayerNames()),
                         new DoubleArgument(ARG_AMOUNT, 0.01D))
                 .withOptionalArguments(CommandArgumentConstants.string(ARG_CURRENCY, info -> currencyIds(module)))
                 .executes(this::payRequest));
@@ -209,16 +215,16 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         final EconomyAccount acc = service.getAccount(targetId);
-        final String formatted = currency.format(acc.getBalance(currency.getId()));
+        final String formatted = currency.format(acc.getBalance(currency.id()));
         if (sender instanceof final Player p && p.getUniqueId().equals(targetId)) {
             module.sendPrefixed(EconomyLang.BALANCE_SELF, sender, b -> b
                     .with(EconomyPlaceholders.BALANCE, () -> formatted)
-                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::getName));
+                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::name));
         } else {
             module.sendPrefixed(EconomyLang.BALANCE_OTHER, sender, b -> b
-                    .with(EconomyPlaceholders.PLAYER, acc::getOwnerName)
+                    .with(EconomyPlaceholders.PLAYER, acc::ownerName)
                     .with(EconomyPlaceholders.BALANCE, () -> formatted)
-                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::getName));
+                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::name));
         }
         return 1;
     }
@@ -248,10 +254,10 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
 
-        final String tname = service.nameOf(target);
+        final String tname = Utils.nameOf(target);
         module.sendPrefixed(EconomyLang.PAY_SENT, player, b -> b
                 .with(EconomyPlaceholders.TARGET, () -> tname)
-                .with(EconomyPlaceholders.CURRENCY_NAME, currency::getName)
+                .with(EconomyPlaceholders.CURRENCY_NAME, currency::name)
                 .with(EconomyPlaceholders.GROSS, () -> currency.format(res.gross))
                 .with(EconomyPlaceholders.FEE, () -> currency.format(res.fee))
                 .with(EconomyPlaceholders.TAX, () -> currency.format(res.tax))
@@ -261,7 +267,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         if (tp != null) {
             module.sendPrefixed(EconomyLang.PAY_RECEIVED, tp, b -> b
                     .with(EconomyPlaceholders.PLAYER, player::getName)
-                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::getName)
+                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::name)
                     .with(EconomyPlaceholders.NET, () -> currency.format(res.net)));
         }
         return 1;
@@ -273,12 +279,12 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         if (currency == null)
             return 0;
 
-        final var list = service.getBaltop(currency.getId());
-        sender.sendMessage("§6§lTop " + currency.getNamePlural() + " §7(baltop)");
+        final var list = service.getBaltop(currency.id());
+        sender.sendMessage("§6§lTop " + currency.namePlural() + " §7(baltop)");
         int i = 1;
         for (final var e : list) {
             sender.sendMessage(
-                    "§e#" + i + " §f" + service.nameOf(e.getKey()) + " §8- §a" + currency.format(e.getValue()));
+                    "§e#" + i + " §f" + Utils.nameOf(e.getKey()) + " §8- §a" + currency.format(e.getValue()));
             i++;
         }
         if (list.isEmpty())
@@ -308,37 +314,42 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
         module.sendPrefixed(EconomyLang.EXCHANGE_DONE, player, b -> b
                 .with(EconomyPlaceholders.GROSS, () -> from.format(res.gross))
-                .with(EconomyPlaceholders.CURRENCY_NAME, from::getName)
+                .with(EconomyPlaceholders.CURRENCY_NAME, from::name)
                 .with(EconomyPlaceholders.NET, () -> to.format(res.net))
-                .with(EconomyPlaceholders.TARGET, to::getName)
+                .with(EconomyPlaceholders.TARGET, to::name)
                 .with(EconomyPlaceholders.FEE, () -> from.format(res.fee)));
         return 1;
     }
 
     private int history(final CommandSender sender, final CommandArguments args) {
-        String raw = (String) args.get(ARG_FILTERS);
-        Map<String, String> flags = parseFlags(raw);
+        final String raw = (String) args.get(ARG_FILTERS);
+        final Map<String, String> flags = parseFlags(raw);
         int page = Math.max(1, parseIntFlag(flags, "page", 1));
         String targetName = flag(flags, "player", "target");
-        String currency = flag(flags, "currency");
-        String bank = flag(flags, "bank");
-        String payer = flag(flags, "payer");
-        String receiver = flag(flags, "receiver");
+        final String currency = flag(flags, "currency");
+        final String bank = flag(flags, "bank");
+        final String payer = flag(flags, "payer");
+        final String receiver = flag(flags, "receiver");
 
         if (raw != null && !raw.isBlank() && flags.isEmpty()) {
-            String[] parts = raw.trim().split("\\s+");
-            for (String p : parts) {
-                if (p.matches("\\d+")) page = Math.max(1, Integer.parseInt(p));
-                else if (targetName == null) targetName = p;
+            final String[] parts = raw.trim().split("\\s+");
+            for (final String p : parts) {
+                if (p.matches("\\d+"))
+                    page = Math.max(1, Integer.parseInt(p));
+                else if (targetName == null)
+                    targetName = p;
             }
         } else if (raw != null && !raw.isBlank()) {
-            int idx = raw.indexOf("--");
+            final int idx = raw.indexOf("--");
             if (idx > 0) {
-                String head = raw.substring(0, idx).trim();
-                for (String p : head.split("\\s+")) {
-                    if (p.isBlank()) continue;
-                    if (p.matches("\\d+")) page = Math.max(1, Integer.parseInt(p));
-                    else if (targetName == null) targetName = p;
+                final String head = raw.substring(0, idx).trim();
+                for (final String p : head.split("\\s+")) {
+                    if (p.isBlank())
+                        continue;
+                    if (p.matches("\\d+"))
+                        page = Math.max(1, Integer.parseInt(p));
+                    else if (targetName == null)
+                        targetName = p;
                 }
             }
         }
@@ -350,7 +361,8 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 return 0;
             }
             final UUID resolved = resolvePlayerOrNotify(module, service, sender, targetName);
-            if (resolved == null) return 0;
+            if (resolved == null)
+                return 0;
             targetId = resolved;
         } else {
             if (!(sender instanceof final Player p)) {
@@ -360,7 +372,8 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             targetId = p.getUniqueId();
         }
 
-        module.openHistory(sender, targetId, page, currency, bank, payer, receiver);
+        module.openHistory(sender, targetId, page, currency, Bukkit.getOfflinePlayer(payer),
+                Bukkit.getOfflinePlayer(receiver), bank);
         return 1;
     }
 
@@ -394,15 +407,26 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         final String targetName = (String) args.get(CommandArgumentConstants.PLAYER);
         final double amount = (double) args.get(ARG_AMOUNT);
         final Currency currency = currencyOrDefault(module, service, sender, (String) args.get(ARG_CURRENCY));
-        if (currency == null) return 0;
+        if (currency == null)
+            return 0;
         final UUID targetId = resolvePlayerOrNotify(module, service, sender, targetName);
-        if (targetId == null) return 0;
-        if (targetId.equals(player.getUniqueId())) { module.sendPrefixed(EconomyLang.ERROR_SELF_PAY, player); return 0; }
-        service.createPayRequest(player.getUniqueId(), targetId, currency.getId(), amount);
-        module.sendPrefixed(EconomyLang.PAYREQUEST_SENT, player, b -> b.with(EconomyPlaceholders.TARGET, () -> service.nameOf(targetId)).with(EconomyPlaceholders.AMOUNT, () -> currency.format(amount)).with(EconomyPlaceholders.CURRENCY_NAME, currency::getName));
-        Player target = player.getServer().getPlayer(targetId);
+        if (targetId == null)
+            return 0;
+        if (targetId.equals(player.getUniqueId())) {
+            module.sendPrefixed(EconomyLang.ERROR_SELF_PAY, player);
+            return 0;
+        }
+        service.createPayRequest(player.getUniqueId(), targetId, currency.id(), amount);
+        module.sendPrefixed(EconomyLang.PAYREQUEST_SENT, player,
+                b -> b.with(EconomyPlaceholders.TARGET, () -> Utils.nameOf(targetId))
+                        .with(EconomyPlaceholders.AMOUNT, () -> currency.format(amount))
+                        .with(EconomyPlaceholders.CURRENCY_NAME, currency::name));
+        final Player target = player.getServer().getPlayer(targetId);
         if (target != null) {
-            module.sendPrefixed(EconomyLang.PAYREQUEST_RECEIVED, target, b -> b.with(EconomyPlaceholders.PLAYER, player::getName).with(EconomyPlaceholders.AMOUNT, () -> currency.format(amount)).with(EconomyPlaceholders.CURRENCY_NAME, currency::getName));
+            module.sendPrefixed(EconomyLang.PAYREQUEST_RECEIVED, target,
+                    b -> b.with(EconomyPlaceholders.PLAYER, player::getName)
+                            .with(EconomyPlaceholders.AMOUNT, () -> currency.format(amount))
+                            .with(EconomyPlaceholders.CURRENCY_NAME, currency::name));
         }
         return 1;
     }
@@ -429,5 +453,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         return 1;
     }
 
-    private String formatLimit(double v) { return v < 0D ? "unlimited" : String.valueOf(v); }
+    private String formatLimit(final double v) {
+        return v < 0D ? "unlimited" : String.valueOf(v);
+    }
 }

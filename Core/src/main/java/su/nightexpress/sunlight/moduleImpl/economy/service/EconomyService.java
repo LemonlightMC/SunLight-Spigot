@@ -9,6 +9,9 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyTransactionEvent;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.*;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest.BankWithdrawalStatus;
+import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationPending;
+import su.nightexpress.sunlight.utils.Utils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -43,12 +46,12 @@ public class EconomyService {
         public final double tax;
         public final double net;
         public final String txId;
-        public final ConfirmationService.Pending confirmation;
+        public final ConfirmationPending confirmation;
         public final String requestId;
 
         private OperationResult(final boolean success, final String messageKey, final double gross, final double fee,
                 final double tax, final double net,
-                final String txId, final ConfirmationService.Pending confirmation, final String requestId) {
+                final String txId, final ConfirmationPending confirmation, final String requestId) {
             this.success = success;
             this.messageKey = messageKey;
             this.gross = gross;
@@ -69,7 +72,7 @@ public class EconomyService {
             return new OperationResult(false, key, 0, 0, 0, 0, null, null, null);
         }
 
-        public static OperationResult confirm(final ConfirmationService.Pending p) {
+        public static OperationResult confirm(final ConfirmationPending p) {
             return new OperationResult(false, "CONFIRM", p.gross, p.fee, p.tax, p.net, null, p, null);
         }
 
@@ -114,7 +117,7 @@ public class EconomyService {
         final OfflinePlayer off = Bukkit.getOfflinePlayer(id);
         final String name = off.getName() != null ? off.getName() : "Unknown";
         final EconomyAccount acc = module.dataManager().getOrCreateAccount(id, name);
-        if (off.getName() != null && !off.getName().equals(acc.getOwnerName())) {
+        if (off.getName() != null && !off.getName().equals(acc.ownerName())) {
             acc.setOwnerName(off.getName());
             acc.markDirty();
         }
@@ -128,8 +131,8 @@ public class EconomyService {
         if (online != null)
             return Optional.of(online.getUniqueId());
         for (final EconomyAccount acc : dataManager.getAccounts().values()) {
-            if (acc.getOwnerName() != null && acc.getOwnerName().equalsIgnoreCase(name))
-                return Optional.of(acc.getOwnerId());
+            if (acc.ownerName() != null && acc.ownerName().equalsIgnoreCase(name))
+                return Optional.of(acc.ownerId());
         }
         final OfflinePlayer off = Bukkit.getOfflinePlayer(name);
         if (off != null && (off.hasPlayedBefore() || off.isOnline()))
@@ -141,8 +144,8 @@ public class EconomyService {
         return confirmations;
     }
 
-    public PayRequest createPayRequest(UUID from, UUID to, String currencyId, double amount) {
-        PayRequest req = new PayRequest(from, to, currencyId, amount, System.currentTimeMillis(),
+    public PayRequest createPayRequest(final UUID from, final UUID to, final String currencyId, final double amount) {
+        final PayRequest req = new PayRequest(from, to, currencyId, amount, System.currentTimeMillis(),
                 System.currentTimeMillis() + 15 * 60 * 1000L);
         payRequests.computeIfAbsent(to, k -> Collections.synchronizedList(new ArrayList<>()))
                 .removeIf(PayRequest::isExpired);
@@ -150,8 +153,8 @@ public class EconomyService {
         return req;
     }
 
-    public List<PayRequest> getPayRequests(UUID to) {
-        List<PayRequest> list = payRequests.getOrDefault(to, List.of());
+    public List<PayRequest> getPayRequests(final UUID to) {
+        final List<PayRequest> list = payRequests.getOrDefault(to, List.of());
         synchronized (list) {
             list.removeIf(PayRequest::isExpired);
             return new ArrayList<>(list);
@@ -183,32 +186,31 @@ public class EconomyService {
             final Currency currency,
             final double gross, final double feeAmt, final double tax, final double net, final String status,
             final String reason) {
-        final String txId = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        final TransactionRecord rec = TransactionRecord.of(txId, settings.getServerId(), type, actorId, actorName, src,
+        final TransactionRecord record = TransactionRecord.of(settings.getServerId(), type, actorId, actorName, src,
                 tgt,
-                currency.getId(), gross, feeAmt, tax, net, status, reason);
-        dataManager.appendHistory(rec);
+                currency.id(), gross, feeAmt, tax, net, status, reason);
+        dataManager.appendHistory(record);
         if (settings.isLoggingEnabled()) {
-            module.transactionLogger().log(rec);
+            module.transactionLogger().log(record);
         }
         if ("OK".equalsIgnoreCase(status)) {
-            checkAlerts(rec);
+            checkAlerts(record);
             UUID actor = null;
             try {
                 if (actorId != null)
                     actor = UUID.fromString(actorId);
             } catch (final Exception ignored) {
             }
-            EconomyTransactionEvent event = new EconomyTransactionEvent(false, type, actor, src, tgt,
-                    currency.getId(), gross, feeAmt, tax, net, reason);
+            final EconomyTransactionEvent event = new EconomyTransactionEvent(false, type, actor, src, tgt,
+                    currency.id(), gross, feeAmt, tax, net, reason);
             if (Bukkit.isPrimaryThread()) {
-                Bukkit.getScheduler().runTaskAsynchronously(this.module.plugin(), () -> Bukkit.getPluginManager().callEvent(event));
-            }
-            else {
+                Bukkit.getScheduler().runTaskAsynchronously(this.module.plugin(),
+                        () -> Bukkit.getPluginManager().callEvent(event));
+            } else {
                 Bukkit.getPluginManager().callEvent(event);
             }
         }
-        return txId;
+        return record.id();
     }
 
     private void checkAlerts(final TransactionRecord rec) {
@@ -240,34 +242,34 @@ public class EconomyService {
     }
 
     private double payFeePercent(final Currency c) {
-        return c.getPayFeePercent() >= 0D ? c.getPayFeePercent() : settings.getPaymentFeePercent();
+        return c.payFeePercent() >= 0D ? c.payFeePercent() : settings.getPaymentFeePercent();
     }
 
     private double payFeeFixed(final Currency c) {
-        return c.getPayFeeFixed() >= 0D ? c.getPayFeeFixed() : settings.getPaymentFeeFixed();
+        return c.payFeeFixed() >= 0D ? c.payFeeFixed() : settings.getPaymentFeeFixed();
     }
 
     private double payTaxPercent(final Currency c) {
-        return c.getPayTaxPercent() >= 0D ? c.getPayTaxPercent() : settings.getPaymentTaxPercent();
+        return c.payTaxPercent() >= 0D ? c.payTaxPercent() : settings.getPaymentTaxPercent();
     }
 
     private double exFeePercent(final Currency c) {
-        return c.getExchangeFeePercent() >= 0D ? c.getExchangeFeePercent() : settings.getExchangeFeePercent();
+        return c.exchangeFeePercent() >= 0D ? c.exchangeFeePercent() : settings.getExchangeFeePercent();
     }
 
     private double depFeePercent(final Currency c) {
-        return c.getDepositFeePercent() >= 0D ? c.getDepositFeePercent() : settings.getDepositFeePercent();
+        return c.depositFeePercent() >= 0D ? c.depositFeePercent() : settings.getDepositFeePercent();
     }
 
     private double wdFeePercent(final Currency c) {
-        return c.getWithdrawFeePercent() >= 0D ? c.getWithdrawFeePercent() : settings.getWithdrawFeePercent();
+        return c.withdrawFeePercent() >= 0D ? c.withdrawFeePercent() : settings.getWithdrawFeePercent();
     }
 
     private void routeToTreasury(final Currency currency, final double amount, final String reason) {
         if (!settings.isTreasuryEnabled() || amount <= 0D)
             return;
         final BankAccount treasury = getOrCreateTreasury();
-        treasury.setBalance(currency.getId(), round2(treasury.getBalance(currency.getId()) + amount));
+        treasury.setBalance(currency.id(), round2(treasury.getBalance(currency.id()) + amount));
         treasury.addAudit("treasury +" + currency.format(amount) + " reason=" + reason);
         treasury.markDirty();
     }
@@ -300,13 +302,13 @@ public class EconomyService {
         final double net = round2(gross);
         if (totalDebit <= 0D)
             return OperationResult.fail("AMOUNT");
-        if (from.getBalance(currency.getId()) + 1e-9 < totalDebit)
+        if (from.getBalance(currency.id()) + 1e-9 < totalDebit)
             return OperationResult.fail("FUNDS");
-        if (to.getBalance(currency.getId()) + net > currency.getMaxBalance())
+        if (to.getBalance(currency.id()) + net > currency.maxBalance())
             return OperationResult.fail("LIMIT");
 
         if (needsConfirm(actor, gross, bypassConfirm)) {
-            final ConfirmationService.Pending p = confirmations.create(actor, "PAY", to.getOwnerName(), currency, gross,
+            final ConfirmationPending p = confirmations.create(actor, "PAY", to.ownerName(), currency, gross,
                     fees,
                     tax, net, () -> {
                         executePay(actor, target, currency, gross, fees, tax, net);
@@ -323,12 +325,12 @@ public class EconomyService {
         if (gross <= 0D)
             return OperationResult.fail("AMOUNT");
         final double min = Math.max(settings.getPayMinAmount(),
-                currency.getMinPayAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.getMinPayAmount());
+                currency.minPayAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.minPayAmount());
         if (gross < min)
             return OperationResult.fail("AMOUNT");
         double max = settings.getPayMaxAmount();
-        if (currency.getMaxPayAmount() >= 0D)
-            max = max < 0D ? currency.getMaxPayAmount() : Math.min(max, currency.getMaxPayAmount());
+        if (currency.maxPayAmount() >= 0D)
+            max = max < 0D ? currency.maxPayAmount() : Math.min(max, currency.maxPayAmount());
         if (max >= 0D && gross > max)
             return OperationResult.fail("LIMIT");
         final EconomyAccount from = getAccount(actor);
@@ -352,13 +354,11 @@ public class EconomyService {
         final Player tp = Bukkit.getPlayer(target);
         if (!rPerm.isBlank() && tp != null && !tp.hasPermission(rPerm) && !apHasAdmin(target))
             return OperationResult.fail("NO_PERMISSION");
-        if (settings.getPayCooldownSeconds() > 0 && from.isOnCooldown("pay", settings.getPayCooldownSeconds() * 1000L))
-            return OperationResult.fail("COOLDOWN");
         if (settings.getPayDailyLimit() >= 0D
-                && from.getDailyTotal("PAY", currency.getId()) + gross > settings.getPayDailyLimit())
+                && from.dailyTotal("PAY", currency.id()) + gross > settings.getPayDailyLimit())
             return OperationResult.fail("DAILY_LIMIT");
         if (settings.getPayDailyCount() >= 0
-                && from.getDailyCount("PAY", currency.getId()) + 1 > settings.getPayDailyCount())
+                && from.dailyCount("PAY", currency.id()) + 1 > settings.getPayDailyCount())
             return OperationResult.fail("DAILY_LIMIT");
         return null;
     }
@@ -372,17 +372,15 @@ public class EconomyService {
         if (v != null)
             return v;
         final double totalDebit = round2(gross + fees + tax);
-        if (!from.withdraw(currency.getId(), totalDebit, currency))
+        if (!from.withdraw(currency.id(), totalDebit, currency))
             return OperationResult.fail("FUNDS");
-        if (!to.deposit(currency.getId(), net, currency)) {
-            from.deposit(currency.getId(), totalDebit, currency);
+        if (!to.deposit(currency.id(), net, currency)) {
+            from.deposit(currency.id(), totalDebit, currency);
             return OperationResult.fail("LIMIT");
         }
-        from.recordDaily("PAY", currency.getId(), gross);
-        if (settings.getPayCooldownSeconds() > 0)
-            from.touchCooldown("pay");
-        routeToTreasury(currency, round2(fees + tax), "pay:" + from.getOwnerName() + "->" + to.getOwnerName());
-        final String txId = record(TransactionType.PAY, actor.toString(), from.getOwnerName(), actor.toString(),
+        from.recordDaily(TransactionType.PAY, currency.id(), gross);
+        routeToTreasury(currency, round2(fees + tax), "pay:" + from.ownerName() + "->" + to.ownerName());
+        final String txId = record(TransactionType.PAY, actor.toString(), from.ownerName(), actor.toString(),
                 target.toString(), currency, gross, fees, tax, net, "OK", "pay");
         return OperationResult.ok(gross, fees, tax, net, txId);
     }
@@ -393,9 +391,9 @@ public class EconomyService {
         if (amount <= 0D)
             return OperationResult.fail("AMOUNT");
         final EconomyAccount to = getAccount(target);
-        if (!to.deposit(currency.getId(), amount, currency))
+        if (!to.deposit(currency.id(), amount, currency))
             return OperationResult.fail("LIMIT");
-        final String txId = record(TransactionType.ADMIN_GIVE, actor.toString(), nameOf(actor), "SERVER",
+        final String txId = record(TransactionType.ADMIN_GIVE, actor.toString(), Utils.nameOf(actor), "SERVER",
                 target.toString(),
                 currency, amount, 0, 0, amount, "OK", reason);
         return OperationResult.ok(amount, 0, 0, amount, txId);
@@ -407,9 +405,9 @@ public class EconomyService {
         if (amount <= 0D)
             return OperationResult.fail("AMOUNT");
         final EconomyAccount to = getAccount(target);
-        if (!to.withdraw(currency.getId(), amount, currency))
+        if (!to.withdraw(currency.id(), amount, currency))
             return OperationResult.fail("FUNDS");
-        final String txId = record(TransactionType.ADMIN_TAKE, actor.toString(), nameOf(actor), target.toString(),
+        final String txId = record(TransactionType.ADMIN_TAKE, actor.toString(), Utils.nameOf(actor), target.toString(),
                 "SERVER",
                 currency, amount, 0, 0, amount, "OK", reason);
         return OperationResult.ok(amount, 0, 0, amount, txId);
@@ -418,12 +416,12 @@ public class EconomyService {
     public synchronized OperationResult adminSet(final UUID actor, final UUID target, final Currency currency,
             final double amount,
             final String reason) {
-        if (amount < currency.getMinBalance() || amount > currency.getMaxBalance())
+        if (amount < currency.minBalance() || amount > currency.maxBalance())
             return OperationResult.fail("LIMIT");
         final EconomyAccount to = getAccount(target);
-        final double old = to.getBalance(currency.getId());
-        to.setBalance(currency.getId(), currency.normalize(amount));
-        final String txId = record(TransactionType.ADMIN_SET, actor.toString(), nameOf(actor), target.toString(),
+        final double old = to.getBalance(currency.id());
+        to.setBalance(currency.id(), currency.normalize(amount));
+        final String txId = record(TransactionType.ADMIN_SET, actor.toString(), Utils.nameOf(actor), target.toString(),
                 target.toString(), currency, Math.abs(amount - old), 0, 0, amount, "OK", reason);
         return OperationResult.ok(amount, 0, 0, amount, txId);
     }
@@ -431,7 +429,7 @@ public class EconomyService {
     public synchronized OperationResult exchange(final UUID actor, final Currency fromCur, final Currency toCur,
             final double gross,
             final boolean bypassConfirm, final boolean bypassFees) {
-        if (fromCur.getId().equals(toCur.getId()))
+        if (fromCur.id().equals(toCur.id()))
             return OperationResult.fail("SAME");
         if (gross <= 0D)
             return OperationResult.fail("AMOUNT");
@@ -439,12 +437,12 @@ public class EconomyService {
             return OperationResult.fail("EXCHANGE_DISABLED");
         if (!fromCur.isExchangeAllowed() || !toCur.isExchangeAllowed())
             return OperationResult.fail("EXCHANGE_DISABLED");
-        final double min = Math.max(settings.getExchangeMinAmount(), Math.max(fromCur.getMinExchangeAmount(), 0D));
+        final double min = Math.max(settings.getExchangeMinAmount(), Math.max(fromCur.minExchangeAmount(), 0D));
         if (gross < min)
             return OperationResult.fail("AMOUNT");
         double max = settings.getExchangeMaxAmount();
-        if (fromCur.getMaxExchangeAmount() >= 0D)
-            max = max < 0D ? fromCur.getMaxExchangeAmount() : Math.min(max, fromCur.getMaxExchangeAmount());
+        if (fromCur.maxExchangeAmount() >= 0D)
+            max = max < 0D ? fromCur.maxExchangeAmount() : Math.min(max, fromCur.maxExchangeAmount());
         if (max >= 0D && gross > max)
             return OperationResult.fail("LIMIT");
         final EconomyAccount acc = getAccount(actor);
@@ -452,20 +450,20 @@ public class EconomyService {
             return OperationResult.fail("FROZEN");
         final double feeAmt = bypassFees ? 0D : fee(gross, exFeePercent(fromCur), 0D);
         final double debit = round2(gross + feeAmt);
-        final double raw = gross * (fromCur.getExchangeRate() / Math.max(0.0000001D, toCur.getExchangeRate()));
-        final double spread = bypassFees ? 0D : (raw * Math.max(0D, toCur.getExchangeSpreadPercent()) / 100D);
+        final double raw = gross * (fromCur.exchangeRate() / Math.max(0.0000001D, toCur.exchangeRate()));
+        final double spread = bypassFees ? 0D : (raw * Math.max(0D, toCur.exchangeSpreadPercent()) / 100D);
         final double netTo = toCur.normalize(Math.max(0D, raw - spread));
         if (netTo <= 0D)
             return OperationResult.fail("AMOUNT");
         if (settings.getExchangeDailyLimit() >= 0D
-                && acc.getDailyTotal("EXCHANGE", fromCur.getId()) + gross > settings.getExchangeDailyLimit())
+                && acc.dailyTotal("EXCHANGE", fromCur.id()) + gross > settings.getExchangeDailyLimit())
             return OperationResult.fail("DAILY_LIMIT");
-        if (acc.getBalance(fromCur.getId()) + 1e-9 < debit)
+        if (acc.getBalance(fromCur.id()) + 1e-9 < debit)
             return OperationResult.fail("FUNDS");
-        if (acc.getBalance(toCur.getId()) + netTo > toCur.getMaxBalance())
+        if (acc.getBalance(toCur.id()) + netTo > toCur.maxBalance())
             return OperationResult.fail("LIMIT");
         if (needsConfirm(actor, gross, bypassConfirm)) {
-            final ConfirmationService.Pending p = confirmations.create(actor, "EXCHANGE", toCur.getName(), fromCur,
+            final ConfirmationPending p = confirmations.create(actor, "EXCHANGE", toCur.name(), fromCur,
                     gross,
                     feeAmt, 0, netTo, () -> {
                         executeExchange(actor, fromCur, toCur, gross, feeAmt, netTo);
@@ -480,16 +478,16 @@ public class EconomyService {
             final double feeAmt, final double netTo) {
         final EconomyAccount acc = getAccount(actor);
         final double debit = round2(gross + feeAmt);
-        if (!acc.withdraw(fromCur.getId(), debit, fromCur))
+        if (!acc.withdraw(fromCur.id(), debit, fromCur))
             return OperationResult.fail("FUNDS");
-        if (!acc.deposit(toCur.getId(), netTo, toCur)) {
-            acc.deposit(fromCur.getId(), debit, fromCur);
+        if (!acc.deposit(toCur.id(), netTo, toCur)) {
+            acc.deposit(fromCur.id(), debit, fromCur);
             return OperationResult.fail("LIMIT");
         }
-        acc.recordDaily("EXCHANGE", fromCur.getId(), gross);
-        routeToTreasury(fromCur, feeAmt, "exchange:" + acc.getOwnerName());
-        final String txId = record(TransactionType.EXCHANGE, actor.toString(), acc.getOwnerName(), actor.toString(),
-                actor.toString(), fromCur, gross, feeAmt, 0, netTo, "OK", "to=" + toCur.getId() + ";net=" + netTo);
+        acc.recordDaily("EXCHANGE", fromCur.id(), gross);
+        routeToTreasury(fromCur, feeAmt, "exchange:" + acc.ownerName());
+        final String txId = record(TransactionType.EXCHANGE, actor.toString(), acc.ownerName(), actor.toString(),
+                actor.toString(), fromCur, gross, feeAmt, 0, netTo, "OK", "to=" + toCur.id() + ";net=" + netTo);
         return OperationResult.ok(gross, feeAmt, 0, netTo, txId);
     }
 
@@ -500,19 +498,19 @@ public class EconomyService {
         if (gross <= 0D)
             return OperationResult.fail("AMOUNT");
         final double min = Math.max(settings.getWithdrawMinAmount(),
-                currency.getMinWithdrawAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.getMinWithdrawAmount());
+                currency.minWithdrawAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.minWithdrawAmount());
         if (gross < min)
             return OperationResult.fail("AMOUNT");
         double max = settings.getWithdrawMaxAmount();
-        if (currency.getMaxWithdrawAmount() >= 0D)
-            max = max < 0D ? currency.getMaxWithdrawAmount() : Math.min(max, currency.getMaxWithdrawAmount());
+        if (currency.maxWithdrawAmount() >= 0D)
+            max = max < 0D ? currency.maxWithdrawAmount() : Math.min(max, currency.maxWithdrawAmount());
         if (max >= 0D && gross > max)
             return OperationResult.fail("LIMIT");
         if (!bank.canWithdraw(actor))
             return OperationResult.fail("NO_PERMISSION");
-        if (!bank.canWithdrawAmount(actor, currency.getId(), gross))
+        if (!bank.canWithdrawAmount(actor, currency.id(), gross))
             return OperationResult.fail("DAILY_LIMIT");
-        if (!ignoreApproval && bank.getApprovalThreshold() >= 0D && gross >= bank.getApprovalThreshold()
+        if (!ignoreApproval && bank.approvalThreshold() >= 0D && gross >= bank.approvalThreshold()
                 && !bank.canApprove(actor))
             return OperationResult.fail("APPROVAL_REQUIRED");
         return null;
@@ -527,7 +525,7 @@ public class EconomyService {
             return OperationResult.fail("AMOUNT");
         if (!bank.canDeposit(actor))
             return OperationResult.fail("NO_PERMISSION");
-        if (!bank.canDepositAmount(currency.getId(), gross))
+        if (!bank.canDepositAmount(currency.id(), gross))
             return OperationResult.fail("DAILY_LIMIT");
         final EconomyAccount acc = getAccount(actor);
         if (acc.isFrozen())
@@ -535,12 +533,12 @@ public class EconomyService {
         final double feeAmt = bypassFees ? 0D : fee(gross, depFeePercent(currency), 0D);
         final double debit = round2(gross + feeAmt);
         final double net = round2(gross);
-        if (acc.getBalance(currency.getId()) + 1e-9 < debit)
+        if (acc.getBalance(currency.id()) + 1e-9 < debit)
             return OperationResult.fail("FUNDS");
-        if (bank.getBalance(currency.getId()) + net > currency.getMaxBalance())
+        if (bank.getBalance(currency.id()) + net > currency.maxBalance())
             return OperationResult.fail("LIMIT");
         if (needsConfirm(actor, gross, bypassConfirm)) {
-            final ConfirmationService.Pending p = confirmations.create(actor, "BANK_DEPOSIT", bank.getName(), currency,
+            final ConfirmationPending p = confirmations.create(actor, "BANK_DEPOSIT", bank.name(), currency,
                     gross,
                     feeAmt, 0, net, () -> executeBankDeposit(actor, bank, currency, gross, feeAmt, net),
                     settings.getConfirmTimeoutSeconds());
@@ -554,14 +552,14 @@ public class EconomyService {
             final double gross, final double feeAmt, final double net) {
         final EconomyAccount acc = getAccount(actor);
         final double debit = round2(gross + feeAmt);
-        if (!acc.withdraw(currency.getId(), debit, currency))
+        if (!acc.withdraw(currency.id(), debit, currency))
             return OperationResult.fail("FUNDS");
-        bank.setBalance(currency.getId(), round2(bank.getBalance(currency.getId()) + net));
-        bank.recordDeposit(currency.getId(), gross);
-        bank.addAudit(acc.getOwnerName() + " deposited " + currency.format(net));
-        routeToTreasury(currency, feeAmt, "bank_deposit:" + bank.getId());
-        final String txId = record(TransactionType.BANK_DEPOSIT, actor.toString(), acc.getOwnerName(), actor.toString(),
-                "bank:" + bank.getId(), currency, gross, feeAmt, 0, net, "OK", bank.getId());
+        bank.setBalance(currency.id(), round2(bank.getBalance(currency.id()) + net));
+        bank.recordDeposit(actor, currency.id(), gross);
+        bank.addAudit(acc.ownerName() + " deposited " + currency.format(net));
+        routeToTreasury(currency, feeAmt, "bank_deposit:" + bank.id());
+        final String txId = record(TransactionType.BANK_DEPOSIT, actor.toString(), acc.ownerName(), actor.toString(),
+                "bank:" + bank.id(), currency, gross, feeAmt, 0, net, "OK", bank.id());
         return OperationResult.ok(gross, feeAmt, 0, net, txId);
     }
 
@@ -578,30 +576,31 @@ public class EconomyService {
         final double net = round2(gross - feeAmt);
         if (net < 0D)
             return OperationResult.fail("AMOUNT");
-        if (bank.getBalance(currency.getId()) + 1e-9 < gross)
+        if (bank.getBalance(currency.id()) + 1e-9 < gross)
             return OperationResult.fail("FUNDS");
-        if (acc.getBalance(currency.getId()) + net > currency.getMaxBalance())
+        if (acc.getBalance(currency.id()) + net > currency.maxBalance())
             return OperationResult.fail("LIMIT");
 
-        final boolean needsApproval = bank.getApprovalThreshold() >= 0D && gross >= bank.getApprovalThreshold()
+        final boolean needsApproval = bank.approvalThreshold() >= 0D && gross >= bank.approvalThreshold()
                 && !bank.canApprove(actor);
         if (needsApproval) {
-            String requestId = UUID.randomUUID().toString().substring(0, 8);
-            long now = System.currentTimeMillis();
-            long expires = now + Math.max(60, settings.getConfirmTimeoutSeconds()) * 1000L * 30L; // 30x confirm
-                                                                                                  // timeout, min 30min
-            BankWithdrawalRequest req = new BankWithdrawalRequest(requestId, bank.getId(), actor, currency.getId(),
-                    round2(gross), round2(feeAmt), 0D, round2(net), now, expires, "PENDING", null, "");
+            final String requestId = UUID.randomUUID().toString().substring(0, 8);
+            final long now = System.currentTimeMillis();
+            final long expires = now + Math.max(60, settings.getConfirmTimeoutSeconds()) * 1000L * 30L; // 30x confirm
+            // timeout, min 30min
+            final BankWithdrawalRequest req = new BankWithdrawalRequest(requestId, bank.id(), actor,
+                    currency.id(),
+                    round2(gross), round2(feeAmt), 0D, round2(net), now, expires);
             bank.addWithdrawalRequest(req);
             bank.addAudit(
-                    acc.getOwnerName() + " requested withdrawal " + currency.format(gross) + " [" + requestId + "]");
+                    acc.ownerName() + " requested withdrawal " + currency.format(gross) + " [" + requestId + "]");
             bank.markDirty();
             dataManager.saveBank(bank);
             return OperationResult.pendingApproval(requestId, gross, feeAmt, 0D, net);
         }
 
         if (needsConfirm(actor, gross, bypassConfirm)) {
-            final ConfirmationService.Pending p = confirmations.create(actor, "BANK_WITHDRAW", bank.getName(), currency,
+            final ConfirmationPending p = confirmations.create(actor, "BANK_WITHDRAW", bank.name(), currency,
                     gross, feeAmt, 0, net, () -> executeBankWithdraw(actor, bank, currency, gross, feeAmt, net, true),
                     settings.getConfirmTimeoutSeconds());
             return OperationResult.confirm(p);
@@ -611,60 +610,55 @@ public class EconomyService {
 
     private synchronized OperationResult executeBankWithdraw(final UUID actor, final BankAccount bank,
             final Currency currency,
-            final double gross, final double feeAmt, final double net) {
-        return executeBankWithdraw(actor, bank, currency, gross, feeAmt, net, false);
-    }
-
-    private synchronized OperationResult executeBankWithdraw(final UUID actor, final BankAccount bank,
-            final Currency currency,
             final double gross, final double feeAmt, final double net, final boolean ignoreApproval) {
         final EconomyAccount acc = getAccount(actor);
         final OperationResult v = validateBankWithdraw(actor, bank, currency, gross, ignoreApproval);
         if (v != null)
             return v;
-        if (bank.getBalance(currency.getId()) + 1e-9 < gross)
+        if (bank.getBalance(currency.id()) + 1e-9 < gross)
             return OperationResult.fail("FUNDS");
-        bank.setBalance(currency.getId(), round2(bank.getBalance(currency.getId()) - gross));
-        if (!acc.deposit(currency.getId(), net, currency)) {
-            bank.setBalance(currency.getId(), round2(bank.getBalance(currency.getId()) + gross));
+        bank.setBalance(currency.id(), round2(bank.getBalance(currency.id()) - gross));
+        if (!acc.deposit(currency.id(), net, currency)) {
+            bank.setBalance(currency.id(), round2(bank.getBalance(currency.id()) + gross));
             return OperationResult.fail("LIMIT");
         }
-        bank.recordWithdraw(actor, currency.getId(), gross);
-        bank.addAudit(acc.getOwnerName() + " withdrew " + currency.format(gross));
-        routeToTreasury(currency, feeAmt, "bank_withdraw:" + bank.getId());
-        final String txId = record(TransactionType.BANK_WITHDRAW, actor.toString(), acc.getOwnerName(),
-                "bank:" + bank.getId(), actor.toString(), currency, gross, feeAmt, 0, net, "OK", bank.getId());
+        bank.recordWithdraw(actor, currency.id(), gross);
+        bank.addAudit(acc.ownerName() + " withdrew " + currency.format(gross));
+        routeToTreasury(currency, feeAmt, "bank_withdraw:" + bank.id());
+        final String txId = record(TransactionType.BANK_WITHDRAW, actor.toString(), acc.ownerName(),
+                "bank:" + bank.id(), actor.toString(), currency, gross, feeAmt, 0, net, "OK", bank.id());
         return OperationResult.ok(gross, feeAmt, 0, net, txId);
     }
 
     public synchronized OperationResult approveBankWithdrawal(final UUID approverId, final BankAccount bank,
             final String requestId) {
         bank.pruneExpired();
-        Optional<BankWithdrawalRequest> opt = bank.getWithdrawalRequest(requestId);
+        final Optional<BankWithdrawalRequest> opt = bank.getWithdrawalRequest(requestId);
         if (opt.isEmpty())
             return OperationResult.fail("NOT_FOUND");
-        BankWithdrawalRequest req = opt.get();
+        final BankWithdrawalRequest req = opt.get();
         if (!req.isPending())
             return OperationResult.fail("NOT_PENDING");
         if (!bank.canApprove(approverId))
             return OperationResult.fail("NO_PERMISSION");
-        Currency currency = dataManager.getCurrency(req.currencyId());
+        final Currency currency = dataManager.getCurrency(req.currencyId());
         if (currency == null || !currency.isUsable())
             return OperationResult.fail("UNKNOWN_CURRENCY");
 
-        OperationResult res = executeBankWithdraw(req.actorId(), bank, currency, req.gross(), req.fee(), req.net(),
+        final OperationResult res = executeBankWithdraw(req.actorId(), bank, currency, req.gross(), req.fee(),
+                req.net(),
                 true);
         if (!res.success) {
-            BankWithdrawalRequest failed = req.withStatus("FAILED", approverId,
+            final BankWithdrawalRequest failed = req.withStatus("FAILED", approverId,
                     res.messageKey == null ? "failed" : res.messageKey);
             bank.updateWithdrawalRequest(failed);
             bank.addAudit("withdraw request " + req.id() + " failed: " + failed.note());
             dataManager.saveBank(bank);
             return res;
         }
-        BankWithdrawalRequest done = req.withStatus("EXECUTED", approverId, "approved");
+        final BankWithdrawalRequest done = req.withStatus("EXECUTED", approverId, "approved");
         bank.updateWithdrawalRequest(done);
-        bank.addAudit(nameOf(approverId) + " approved withdrawal request " + req.id());
+        bank.addAudit(Utils.nameOf(approverId) + " approved withdrawal request " + req.id());
         dataManager.saveBank(bank);
         return OperationResult.ok(req.gross(), req.fee(), req.tax(), req.net(), res.txId);
     }
@@ -672,17 +666,17 @@ public class EconomyService {
     public synchronized OperationResult denyBankWithdrawal(final UUID approverId, final BankAccount bank,
             final String requestId, final String note) {
         bank.pruneExpired();
-        Optional<BankWithdrawalRequest> opt = bank.getWithdrawalRequest(requestId);
+        final Optional<BankWithdrawalRequest> opt = bank.getWithdrawalRequest(requestId);
         if (opt.isEmpty())
             return OperationResult.fail("NOT_FOUND");
-        BankWithdrawalRequest req = opt.get();
+        final BankWithdrawalRequest req = opt.get();
         if (!req.isPending())
             return OperationResult.fail("NOT_PENDING");
         if (!bank.canApprove(approverId))
             return OperationResult.fail("NO_PERMISSION");
-        BankWithdrawalRequest denied = req.withStatus("DENIED", approverId, note == null ? "" : note);
+        final BankWithdrawalRequest denied = req.withStatus("DENIED", approverId, note == null ? "" : note);
         bank.updateWithdrawalRequest(denied);
-        bank.addAudit(nameOf(approverId) + " denied withdrawal request " + req.id());
+        bank.addAudit(Utils.nameOf(approverId) + " denied withdrawal request " + req.id());
         dataManager.saveBank(bank);
         return OperationResult.ok(req.gross(), req.fee(), req.tax(), req.net(), null);
     }
@@ -692,7 +686,7 @@ public class EconomyService {
         if (amount <= 0D)
             return OperationResult.fail("AMOUNT");
         final double min = Math.max(settings.getWithdrawMinAmount(),
-                currency.getMinWithdrawAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.getMinWithdrawAmount());
+                currency.minWithdrawAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.minWithdrawAmount());
         if (amount < min)
             return OperationResult.fail("AMOUNT");
         final EconomyAccount acc = getAccount(actor);
@@ -700,10 +694,10 @@ public class EconomyService {
             return OperationResult.fail("FROZEN");
         final double feeAmt = bypassFees ? 0D : fee(amount, wdFeePercent(currency), 0D);
         final double total = round2(amount + feeAmt);
-        if (acc.getBalance(currency.getId()) + 1e-9 < total)
+        if (acc.getBalance(currency.id()) + 1e-9 < total)
             return OperationResult.fail("FUNDS");
         if (needsConfirm(actor, amount, bypassConfirm)) {
-            final ConfirmationService.Pending p = confirmations.create(actor, "ITEM_WITHDRAW", currency.getName(),
+            final ConfirmationPending p = confirmations.create(actor, "ITEM_WITHDRAW", currency.name(),
                     currency,
                     amount, feeAmt, 0, amount, () -> executeWithdrawToItem(actor, currency, amount, feeAmt),
                     settings.getConfirmTimeoutSeconds());
@@ -716,15 +710,18 @@ public class EconomyService {
             final double amount,
             final double feeAmt) {
         final Player player = Bukkit.getPlayer(actor);
-        if (player == null)
+        if (player == null) {
             return OperationResult.fail("OFFLINE");
+        }
         final EconomyAccount acc = getAccount(actor);
         final double total = round2(amount + feeAmt);
-        if (!acc.withdraw(currency.getId(), total, currency))
+        if (!acc.withdraw(currency.id(), total, currency)) {
             return OperationResult.fail("FUNDS");
-        player.getInventory().addItem(ItemCurrencyUtil.create(module.plugin(), currency, amount));
-        routeToTreasury(currency, feeAmt, "item_withdraw:" + acc.getOwnerName());
-        final String txId = record(TransactionType.ITEM_WITHDRAW, actor.toString(), acc.getOwnerName(),
+        }
+        player.getInventory().addItem(new ItemCurrency(currency, amount).toItem());
+
+        routeToTreasury(currency, feeAmt, "item_withdraw:" + acc.ownerName());
+        final String txId = record(TransactionType.ITEM_WITHDRAW, actor.toString(), acc.ownerName(),
                 actor.toString(),
                 "ITEM", currency, amount, feeAmt, 0, amount, "OK", "item withdraw");
         return OperationResult.ok(amount, feeAmt, 0, amount, txId);
@@ -733,10 +730,11 @@ public class EconomyService {
     public synchronized void depositRaw(final UUID target, final Currency currency, final double amount,
             final TransactionType type,
             final String reason) {
-        if (amount <= 0D)
+        if (amount <= 0D) {
             return;
+        }
         final EconomyAccount acc = getAccount(target);
-        if (acc.deposit(currency.getId(), amount, currency)) {
+        if (acc.deposit(currency.id(), amount, currency)) {
             record(type, "SYSTEM", "SYSTEM", "SYSTEM", target.toString(), currency, amount, 0, 0, amount, "OK", reason);
         }
     }
@@ -747,9 +745,9 @@ public class EconomyService {
         if (amount <= 0D)
             return false;
         final EconomyAccount acc = getAccount(target);
-        if (!acc.withdraw(currency.getId(), amount, currency))
+        if (!acc.withdraw(currency.id(), amount, currency))
             return false;
-        record(type, target.toString(), acc.getOwnerName(), target.toString(), "SYSTEM", currency, amount, 0, 0, amount,
+        record(type, target.toString(), acc.ownerName(), target.toString(), "SYSTEM", currency, amount, 0, 0, amount,
                 "OK", reason);
         return true;
     }
@@ -761,7 +759,7 @@ public class EconomyService {
             for (final Currency c : dataManager.getCurrencies().values()) {
                 if (!c.isUsable())
                     continue;
-                final double bal = bank.getBalance(c.getId());
+                final double bal = bank.getBalance(c.id());
                 if (bal <= 0D)
                     continue;
                 double interest = round2(bal * settings.getBankInterestPercent() / 100D);
@@ -769,13 +767,13 @@ public class EconomyService {
                     interest = Math.min(interest, settings.getBankInterestCap());
                 if (interest <= 0D)
                     continue;
-                if (bal + interest > c.getMaxBalance())
-                    interest = Math.max(0D, c.getMaxBalance() - bal);
+                if (bal + interest > c.maxBalance())
+                    interest = Math.max(0D, c.maxBalance() - bal);
                 if (interest <= 0D)
                     continue;
-                bank.setBalance(c.getId(), round2(bal + interest));
+                bank.setBalance(c.id(), round2(bal + interest));
                 bank.addAudit("interest +" + c.format(interest));
-                record(TransactionType.INTEREST, "SYSTEM", "SYSTEM", "SYSTEM", "bank:" + bank.getId(), c, interest, 0,
+                record(TransactionType.INTEREST, "SYSTEM", "SYSTEM", "SYSTEM", "bank:" + bank.id(), c, interest, 0,
                         0, interest, "OK", "bank interest");
             }
             bank.markDirty();
@@ -789,20 +787,20 @@ public class EconomyService {
             for (final Currency c : dataManager.getCurrencies().values()) {
                 if (!c.isUsable())
                     continue;
-                final double bal = bank.getBalance(c.getId());
+                final double bal = bank.getBalance(c.id());
                 if (bal <= 0D)
                     continue;
                 double tax = round2(bal * settings.getBankUpkeepPercent() / 100D);
                 if (tax <= 0D)
                     continue;
-                final double next = Math.max(c.getMinBalance(), bal - tax);
+                final double next = Math.max(c.minBalance(), bal - tax);
                 tax = round2(bal - next);
                 if (tax <= 0D)
                     continue;
-                bank.setBalance(c.getId(), next);
+                bank.setBalance(c.id(), next);
                 bank.addAudit("upkeep -" + c.format(tax));
-                routeToTreasury(c, tax, "bank_upkeep:" + bank.getId());
-                record(TransactionType.TAX, "SYSTEM", "SYSTEM", "bank:" + bank.getId(), "TREASURY", c, tax, 0, 0, tax,
+                routeToTreasury(c, tax, "bank_upkeep:" + bank.id());
+                record(TransactionType.TAX, "SYSTEM", "SYSTEM", "bank:" + bank.id(), "TREASURY", c, tax, 0, 0, tax,
                         "OK", "bank upkeep");
             }
             bank.markDirty();
@@ -858,18 +856,18 @@ public class EconomyService {
             for (final EconomyAccount account : dataManager.getAccounts().values()) {
                 if (account.isBaltopHidden())
                     continue;
-                if (settings.getBaltopExcluded().contains(account.getOwnerName().toLowerCase(Locale.ROOT)))
+                if (settings.getBaltopExcluded().contains(account.ownerName().toLowerCase(Locale.ROOT)))
                     continue;
-                final double bal = account.getBalance(currency.getId());
+                final double bal = account.getBalance(currency.id());
                 if (bal <= 0D)
                     continue;
-                list.add(Map.entry(account.getOwnerId(), bal));
+                list.add(Map.entry(account.ownerId(), bal));
             }
             list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
             if (list.size() > Math.max(1, settings.getBaltopSize())) {
                 list = new ArrayList<>(list.subList(0, Math.max(1, settings.getBaltopSize())));
             }
-            next.put(currency.getId(), list);
+            next.put(currency.id(), list);
         }
         baltopCache.clear();
         baltopCache.putAll(next);
@@ -879,159 +877,16 @@ public class EconomyService {
         return baltopCache.getOrDefault(currencyId.toLowerCase(Locale.ROOT), Collections.emptyList());
     }
 
-    public List<TransactionRecord> historyFor(final UUID playerId, final int page, final int pageSize) {
-        return historyFor(playerId, page, pageSize, null, null, null, null);
-    }
-
-    public record HistoryPage(List<TransactionRecord> records, int page, int pages, int total) {
-    }
-
-    public HistoryPage historyPage(final UUID playerId, final int page, final int pageSize, String currency,
-            String bank, String payer, String receiver) {
-        List<TransactionRecord> filtered = dataManager.getHistoryForPlayer(playerId).stream()
-                .filter(r -> matchesHistoryFilters(r, currency, bank, payer, receiver))
-                .sorted(Comparator.comparingLong(TransactionRecord::timestamp).reversed())
-                .collect(Collectors.toList());
-        int pages = Math.max(1, (filtered.size() + pageSize - 1) / pageSize);
-        int p = Math.min(Math.max(1, page), pages);
-        int from = Math.max(0, (p - 1) * pageSize);
-        int to = Math.min(filtered.size(), from + pageSize);
-        List<TransactionRecord> records = from >= to ? Collections.emptyList()
-                : new ArrayList<>(filtered.subList(from, to));
-        return new HistoryPage(records, p, pages, filtered.size());
-    }
-
-    public List<TransactionRecord> historyFor(final UUID playerId, final int page, final int pageSize, String currency,
-            String bank, String payer, String receiver) {
-        return historyPage(playerId, page, pageSize, currency, bank, payer, receiver).records();
-    }
-
-    private boolean matchesHistoryFilters(TransactionRecord r, String currency, String bank, String payer,
-            String receiver) {
-        if (currency != null && !currency.isBlank()
-                && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(currency)))
-            return false;
-        if (bank != null && !bank.isBlank()) {
-            String b = bank.toLowerCase(Locale.ROOT);
-            String src = String.valueOf(r.sourceId()).toLowerCase(Locale.ROOT);
-            String tgt = String.valueOf(r.targetId()).toLowerCase(Locale.ROOT);
-            if (!src.equals("bank:" + b) && !tgt.equals("bank:" + b) && !src.contains(b) && !tgt.contains(b))
-                return false;
-        }
-        if (payer != null && !payer.isBlank()) {
-            String p = payer.toLowerCase(Locale.ROOT);
-            String actor = String.valueOf(r.actorName()).toLowerCase(Locale.ROOT);
-            String actorId = String.valueOf(r.actorId()).toLowerCase(Locale.ROOT);
-            String src = String.valueOf(r.sourceId()).toLowerCase(Locale.ROOT);
-            if (!actor.contains(p) && !actorId.contains(p) && !src.contains(p))
-                return false;
-        }
-        if (receiver != null && !receiver.isBlank()) {
-            String rec = receiver.toLowerCase(Locale.ROOT);
-            String tgt = String.valueOf(r.targetId()).toLowerCase(Locale.ROOT);
-            if (!tgt.contains(rec) && !nameOfSafe(r.targetId()).toLowerCase(Locale.ROOT).contains(rec))
-                return false;
-        }
-        return true;
-    }
-
-    private String nameOfSafe(String id) {
-        if (id == null)
-            return "";
-        try {
-            return nameOf(UUID.fromString(id));
-        } catch (Exception ignored) {
-        }
-        return id;
-    }
-
-    public List<TransactionRecord> historyAll(final int page, final int pageSize) {
-        return paginate(new ArrayList<>(dataManager.getHistory()), page, pageSize);
-    }
-
-    public List<TransactionRecord> filterHistory(final java.util.function.Predicate<TransactionRecord> base,
-            final TransactionType type, final String currencyId, final String actor, final Long fromTs, final Long toTs,
-            final Double minAmount) {
-        return dataManager.getHistory().stream()
-                .filter(base == null ? r -> true : base)
-                .filter(r -> type == null || r.type() == type)
-                .filter(r -> currencyId == null || r.currencyId().equalsIgnoreCase(currencyId))
-                .filter(r -> actor == null || (r.actorName() != null && r.actorName().equalsIgnoreCase(actor))
-                        || actor.equalsIgnoreCase(r.actorId()))
-                .filter(r -> fromTs == null || r.timestamp() >= fromTs)
-                .filter(r -> toTs == null || r.timestamp() <= toTs)
-                .filter(r -> minAmount == null || r.gross() >= minAmount)
-                .sorted(Comparator.comparingLong(TransactionRecord::timestamp).reversed())
-                .collect(Collectors.toList());
-    }
-
-    private List<TransactionRecord> paginate(final List<TransactionRecord> all, final int page, final int pageSize) {
-        all.sort(Comparator.comparingLong(TransactionRecord::timestamp).reversed());
-        final int from = Math.max(0, (page - 1) * pageSize);
-        final int to = Math.min(all.size(), from + pageSize);
-        if (from >= to)
-            return Collections.emptyList();
-        return new ArrayList<>(all.subList(from, to));
-    }
-
-    public int historyPages(final UUID playerId, final int pageSize) {
-        return historyPages(playerId, pageSize, null, null, null, null);
-    }
-
-    public int historyPages(final UUID playerId, final int pageSize, String currency, String bank, String payer,
-            String receiver) {
-        long count = dataManager.getHistoryForPlayer(playerId).stream()
-                .filter(r -> matchesHistoryFilters(r, currency, bank, payer, receiver))
-                .count();
-        return (int) Math.max(1, (count + pageSize - 1) / pageSize);
-    }
-
-    public String exportHistoryCsv(final java.util.function.Predicate<TransactionRecord> filter) throws IOException {
-        final Path out = Path.of(module.plugin().getDataFolder().getParent(),
-                module.plugin().getName(), "modules", "economy", "exports");
-        Files.createDirectories(out);
-        final String name = "history-"
-                + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault()).format(Instant.now())
-                + ".csv";
-        final Path file = out.resolve(name);
-        final StringBuilder sb = new StringBuilder();
-        sb.append(
-                "id,timestamp,server,type,actorId,actorName,source,target,currency,gross,fee,tax,net,status,reason\n");
-        for (final TransactionRecord r : filterHistory(filter == null ? r -> true : filter, null, null, null, null,
-                null,
-                null)) {
-            sb.append(csv(r.id())).append(',').append(r.timestamp()).append(',').append(csv(r.serverId())).append(',')
-                    .append(csv(r.type().name())).append(',').append(csv(r.actorId())).append(',')
-                    .append(csv(r.actorName())).append(',')
-                    .append(csv(r.sourceId())).append(',').append(csv(r.targetId())).append(',')
-                    .append(csv(r.currencyId())).append(',')
-                    .append(r.gross()).append(',').append(r.fee()).append(',').append(r.tax()).append(',')
-                    .append(r.net()).append(',')
-                    .append(csv(r.status())).append(',').append(csv(r.reason())).append('\n');
-        }
-        Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
-        return file.toString();
-    }
-
-    private String csv(final String s) {
-        if (s == null)
-            return "";
-        final String v = s.replace("\"", "\"\"");
-        if (v.contains(",") || v.contains("\n") || v.contains("\r") || v.contains("\""))
-            return "\"" + v + "\"";
-        return v;
-    }
-
     public Map<String, Object> moneySupplyReport() {
         final Map<String, Double> totals = new LinkedHashMap<>();
         for (final Currency c : dataManager.getCurrencies().values())
-            totals.put(c.getId(), 0D);
+            totals.put(c.id(), 0D);
         for (final EconomyAccount a : dataManager.getAccounts().values()) {
-            for (final Map.Entry<String, Double> e : a.getBalances().entrySet())
+            for (final Map.Entry<String, Double> e : a.balances().entrySet())
                 totals.merge(e.getKey(), e.getValue() == null ? 0D : e.getValue(), Double::sum);
         }
         for (final BankAccount b : dataManager.getBanks().values()) {
-            for (final Map.Entry<String, Double> e : b.getBalances().entrySet())
+            for (final Map.Entry<String, Double> e : b.balances().entrySet())
                 totals.merge(e.getKey(), e.getValue() == null ? 0D : e.getValue(), Double::sum);
         }
         final Map<String, Object> report = new LinkedHashMap<>();
@@ -1044,31 +899,31 @@ public class EconomyService {
     public List<String> integrityCheck() {
         final List<String> issues = new ArrayList<>();
         for (final EconomyAccount a : dataManager.getAccounts().values()) {
-            for (final Map.Entry<String, Double> e : a.getBalances().entrySet()) {
+            for (final Map.Entry<String, Double> e : a.balances().entrySet()) {
                 final Currency c = dataManager.getCurrency(e.getKey());
                 if (c == null) {
-                    issues.add("Account " + a.getOwnerName() + " has unknown currency " + e.getKey());
+                    issues.add("Account " + a.ownerName() + " has unknown currency " + e.getKey());
                     continue;
                 }
                 final double v = e.getValue() == null ? 0D : e.getValue();
-                if (v < c.getMinBalance() || v > c.getMaxBalance())
-                    issues.add("Account " + a.getOwnerName() + " balance out of bounds for " + c.getId() + ": " + v);
+                if (v < c.minBalance() || v > c.maxBalance())
+                    issues.add("Account " + a.ownerName() + " balance out of bounds for " + c.id() + ": " + v);
                 if (Double.isNaN(v) || Double.isInfinite(v))
-                    issues.add("Account " + a.getOwnerName() + " has invalid balance for " + c.getId());
+                    issues.add("Account " + a.ownerName() + " has invalid balance for " + c.id());
             }
         }
         for (final BankAccount b : dataManager.getBanks().values()) {
-            if (!b.getMembers().containsKey(b.getOwnerId()))
-                issues.add("Bank " + b.getId() + " missing owner member entry");
-            for (final Map.Entry<String, Double> e : b.getBalances().entrySet()) {
+            if (!b.members().containsKey(b.ownerId()))
+                issues.add("Bank " + b.id() + " missing owner member entry");
+            for (final Map.Entry<String, Double> e : b.balances().entrySet()) {
                 final Currency c = dataManager.getCurrency(e.getKey());
                 if (c == null) {
-                    issues.add("Bank " + b.getId() + " has unknown currency " + e.getKey());
+                    issues.add("Bank " + b.id() + " has unknown currency " + e.getKey());
                     continue;
                 }
                 final double v = e.getValue() == null ? 0D : e.getValue();
                 if (v < 0D || Double.isNaN(v) || Double.isInfinite(v))
-                    issues.add("Bank " + b.getId() + " invalid balance for " + c.getId());
+                    issues.add("Bank " + b.id() + " invalid balance for " + c.id());
             }
         }
         if (issues.isEmpty())
@@ -1076,22 +931,14 @@ public class EconomyService {
         return issues;
     }
 
-    public String nameOf(final UUID id) {
-        if (id == null)
-            return "SYSTEM";
-        if (id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0)
-            return "SYSTEM";
-        final OfflinePlayer off = Bukkit.getOfflinePlayer(id);
-        return off.getName() != null ? off.getName() : id.toString().substring(0, 8);
-    }
-
     public void saveDirty() {
-        CompletableFuture.allOf(
-                dataManager.saveAccounts(true),
-                dataManager.saveBanks(true)).exceptionally(ex -> {
-                    ex.printStackTrace();
-                    return null;
-                });
+        try {
+            CompletableFuture.allOf(
+                    dataManager.saveAccounts(true),
+                    dataManager.saveBanks(true)).join();
+        } catch (final Exception ex) {
+            ex.printStackTrace();
+        }
         dataManager.saveHistory();
     }
 
@@ -1101,7 +948,7 @@ public class EconomyService {
                     dataManager.saveCurrencies(),
                     dataManager.saveAccounts(false),
                     dataManager.saveBanks(false)).join();
-        } catch (Exception ex) {
+        } catch (final Exception ex) {
             ex.printStackTrace();
         }
         dataManager.saveHistory();

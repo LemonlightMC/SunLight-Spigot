@@ -1,6 +1,5 @@
 package su.nightexpress.sunlight.moduleImpl.economy.command;
 
-import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
@@ -44,8 +43,9 @@ public final class EconomyCommandUtil {
     }
 
     public static List<String> bankIds(final EconomyModule module, final Player player) {
-        if (player == null) return new ArrayList<>(module.dataManager().getBanks().keySet());
-        return module.banksOf(player.getUniqueId()).stream().map(BankAccount::getId).toList();
+        if (player == null)
+            return new ArrayList<>(module.dataManager().getBanks().keySet());
+        return module.banksOf(player.getUniqueId()).stream().map(BankAccount::id).toList();
     }
 
     public static Currency currencyOrDefault(final EconomyModule module, final EconomyService service,
@@ -72,33 +72,37 @@ public final class EconomyCommandUtil {
     }
 
     public static BankAccount resolveBankArg(final EconomyModule module, final Player player, final String bankArg) {
-        if (bankArg == null || bankArg.isBlank()) return module.primaryBank(player);
-        BankAccount bank = module.resolveBank(player, bankArg);
+        if (bankArg == null || bankArg.isBlank())
+            return module.primaryBank(player);
+        final BankAccount bank = module.resolveBank(player, bankArg);
         if (bank == null) {
             module.sendPrefixed(EconomyLang.ERROR_BANK_NOT_FOUND, player, b -> b.with(GENERIC_INPUT, () -> bankArg));
         }
         return bank;
     }
 
-    public static BankAccount resolveBankArgOrOpen(final EconomyModule module, final Player player, final String bankArg) {
+    public static BankAccount resolveBankArgOrOpen(final EconomyModule module, final Player player,
+            final String bankArg) {
         if (bankArg == null || bankArg.isBlank()) {
-            Optional<BankAccount> bankOpt = primaryBankOrOpen(module, player);
+            final Optional<BankAccount> bankOpt = primaryBankOrOpen(module, player);
             return bankOpt.orElse(null);
         }
         return resolveBankArg(module, player, bankArg);
     }
 
     public static Map<String, String> parseFlags(final String raw) {
-        Map<String, String> map = new LinkedHashMap<>();
-        if (raw == null || raw.isBlank()) return map;
-        List<String> tokens = tokenize(raw);
+        final Map<String, String> map = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank())
+            return map;
+        final List<String> tokens = tokenize(raw);
         for (int i = 0; i < tokens.size(); i++) {
-            String t = tokens.get(i);
-            if (!t.startsWith("--")) continue;
-            String body = t.substring(2);
+            final String t = tokens.get(i);
+            if (!t.startsWith("--"))
+                continue;
+            final String body = t.substring(2);
             String key;
             String value;
-            int eq = body.indexOf('=');
+            final int eq = body.indexOf('=');
             if (eq >= 0) {
                 key = body.substring(0, eq).toLowerCase(Locale.ROOT);
                 value = body.substring(eq + 1);
@@ -115,39 +119,55 @@ public final class EconomyCommandUtil {
         return map;
     }
 
-    private static List<String> tokenize(String raw) {
-        List<String> out = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
+    private static List<String> tokenize(final String raw) {
+        final List<String> out = new ArrayList<>();
+        final StringBuilder cur = new StringBuilder();
         boolean quote = false;
         char quoteChar = 0;
         for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
+            final char c = raw.charAt(i);
             if (quote) {
-                if (c == quoteChar) { quote = false; }
-                else cur.append(c);
+                if (c == quoteChar) {
+                    quote = false;
+                } else
+                    cur.append(c);
                 continue;
             }
-            if (c == '"' || c == '\'') { quote = true; quoteChar = c; continue; }
+            if (c == '"' || c == '\'') {
+                quote = true;
+                quoteChar = c;
+                continue;
+            }
             if (Character.isWhitespace(c)) {
-                if (cur.length() > 0) { out.add(cur.toString()); cur.setLength(0); }
+                if (cur.length() > 0) {
+                    out.add(cur.toString());
+                    cur.setLength(0);
+                }
                 continue;
             }
             cur.append(c);
         }
-        if (cur.length() > 0) out.add(cur.toString());
+        if (cur.length() > 0)
+            out.add(cur.toString());
         return out;
     }
 
-    public static int parseIntFlag(Map<String, String> flags, String key, int def) {
-        String v = flags.get(key);
-        if (v == null) return def;
-        try { return Integer.parseInt(v); } catch (Exception e) { return def; }
+    public static int parseIntFlag(final Map<String, String> flags, final String key, final int def) {
+        final String v = flags.get(key);
+        if (v == null)
+            return def;
+        try {
+            return Integer.parseInt(v);
+        } catch (final Exception e) {
+            return def;
+        }
     }
 
-    public static String flag(Map<String, String> flags, String... keys) {
-        for (String k : keys) {
-            String v = flags.get(k);
-            if (v != null && !v.isBlank()) return v;
+    public static String flag(final Map<String, String> flags, final String... keys) {
+        for (final String k : keys) {
+            final String v = flags.get(k);
+            if (v != null && !v.isBlank())
+                return v;
         }
         return null;
     }
@@ -157,7 +177,7 @@ public final class EconomyCommandUtil {
         module.openConfirmDialog(player, result.confirmation);
         module.sendPrefixed(EconomyLang.ERROR_CONFIRM_REQUIRED, player, b -> b
                 .with(EconomyPlaceholders.OPERATION, () -> operation)
-                .with(EconomyPlaceholders.CURRENCY_NAME, () -> currency.getName())
+                .with(EconomyPlaceholders.CURRENCY_NAME, () -> currency.name())
                 .with(EconomyPlaceholders.GROSS, () -> currency.format(result.gross))
                 .with(EconomyPlaceholders.FEE, () -> currency.format(result.fee))
                 .with(EconomyPlaceholders.TAX, () -> currency.format(result.tax))
@@ -171,10 +191,10 @@ public final class EconomyCommandUtil {
             case "SELF" -> module.sendPrefixed(EconomyLang.ERROR_SELF_PAY, player);
             case "FUNDS" -> module.sendPrefixed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, player, b -> b
                     .with(EconomyPlaceholders.AMOUNT, () -> currency.format(0))
-                    .with(EconomyPlaceholders.CURRENCY_NAME, () -> currency.getName())
+                    .with(EconomyPlaceholders.CURRENCY_NAME, () -> currency.name())
                     .with(EconomyPlaceholders.BALANCE,
                             () -> currency.format(service.getAccount(player.getUniqueId())
-                                    .getBalance(currency.getId()))));
+                                    .getBalance(currency.id()))));
             case "PAY_DISABLED" -> module.sendPrefixed(EconomyLang.ERROR_PAY_DISABLED, player,
                     b -> b.with(EconomyPlaceholders.TARGET,
                             () -> targetName == null ? "target" : targetName));
