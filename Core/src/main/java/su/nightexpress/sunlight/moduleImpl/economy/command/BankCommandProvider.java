@@ -500,12 +500,12 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         final Object amtObj = args.get(ARG_AMOUNT);
         if (!(amtObj instanceof final Double d)) {
-            final double cur = bank.memberDailyWithdrawLimit().getOrDefault(targetId, -1D);
+            final double cur = bank.dailyWithdrawLimit(targetId);
             player.sendMessage(
                     "§6Member daily withdraw limit for §f" + Utils.nameOf(targetId) + "§6: §f" + formatLimit(cur));
             return 1;
         }
-        bank.setMemberDailyWithdrawLimit(targetId, d);
+        bank.setDailyWithdrawLimit(targetId, d);
         bank.addAudit(player.getName() + " set member limit for " + Utils.nameOf(targetId)
                 + " to " + d);
         module.dataManager().saveBank(bank);

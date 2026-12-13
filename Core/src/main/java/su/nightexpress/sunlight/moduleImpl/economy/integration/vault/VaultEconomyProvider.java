@@ -181,7 +181,7 @@ public class VaultEconomyProvider implements Economy {
         final double balance = account.getBalance(currency.id());
         if (balance < amount)
             return fail(amount, balance, "Insufficient funds.");
-        if (!account.withdraw(currency.id(), amount, currency)) {
+        if (!account.withdraw(currency.id(), amount, currency).success) {
             return fail(amount, account.getBalance(currency.id()), "Withdrawal failed.");
         }
         this.module.dataManager().saveAccount(account);
@@ -216,7 +216,7 @@ public class VaultEconomyProvider implements Economy {
             return ok(0D, this.getBalance(player));
 
         final EconomyAccount account = this.account(player);
-        if (!account.deposit(currency.id(), amount, currency)) {
+        if (!account.deposit(currency.id(), amount, currency).success) {
             return fail(amount, account.getBalance(currency.id()), "Deposit failed.");
         }
         this.module.dataManager().saveAccount(account);

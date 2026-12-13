@@ -479,7 +479,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final double balance = account.getBalance(c.id());
         if (balance < value)
             return fail(amount, bd(balance), "Insufficient funds.");
-        if (!account.withdraw(c.id(), value, c)) {
+        if (!account.withdraw(c.id(), value, c).success) {
             return fail(amount, bd(account.getBalance(c.id())), "Withdrawal failed.");
         }
         this.module.dataManager().saveAccount(account);
@@ -528,7 +528,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
         }
 
         final EconomyAccount account = this.account(accountID);
-        if (!account.deposit(c.id(), value, c)) {
+        if (!account.deposit(c.id(), value, c).success) {
             return fail(amount, bd(account.getBalance(c.id())), "Deposit failed.");
         }
         this.module.dataManager().saveAccount(account);

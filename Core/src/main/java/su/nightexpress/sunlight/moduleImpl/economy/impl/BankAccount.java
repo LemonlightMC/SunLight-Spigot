@@ -493,12 +493,24 @@ public class BankAccount {
         return name;
     }
 
-    public void setName(String name) {
+    public void setName(final String name) {
         this.name = name;
     }
 
     public UUID ownerId() {
         return ownerId;
+    }
+
+    public String ownerName() {
+        final BankMember owner = this.ownerId == null ? null : this.members.get(this.ownerId);
+        if (owner != null && owner.name() != null && !owner.name().isBlank()) {
+            return owner.name();
+        }
+        if (this.ownerId == null) {
+            return "Unknown";
+        }
+        final org.bukkit.OfflinePlayer off = org.bukkit.Bukkit.getOfflinePlayer(this.ownerId);
+        return off.getName() != null ? off.getName() : this.ownerId.toString();
     }
 
     public void setOwner(final UUID newOwnerId) {
@@ -572,6 +584,11 @@ public class BankAccount {
         return dailyWithdrawLimit;
     }
 
+    public double dailyWithdrawLimit(final UUID uuid) {
+        final BankMember member = members.get(uuid);
+        return member != null ? member.dailyWithdrawLimit() : dailyWithdrawLimit;
+    }
+
     public void setDailyWithdrawLimit(final double dailyWithdrawLimit) {
         this.dailyWithdrawLimit = dailyWithdrawLimit;
         dirty = true;
@@ -587,6 +604,11 @@ public class BankAccount {
 
     public double dailyDepositLimit() {
         return dailyDepositLimit;
+    }
+
+    public double dailyDepositLimit(final UUID uuid) {
+        final BankMember member = members.get(uuid);
+        return member != null ? member.dailyDepositLimit() : dailyDepositLimit;
     }
 
     public void setDailyDepositLimit(final double dailyDepositLimit) {

@@ -13,17 +13,9 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest.Ba
 import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationPending;
 import su.nightexpress.sunlight.utils.Utils;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -34,7 +26,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 public class EconomyService {
 
@@ -372,9 +363,9 @@ public class EconomyService {
         if (v != null)
             return v;
         final double totalDebit = round2(gross + fees + tax);
-        if (!from.withdraw(currency.id(), totalDebit, currency))
+        if (!from.withdraw(currency.id(), totalDebit, currency).success)
             return OperationResult.fail("FUNDS");
-        if (!to.deposit(currency.id(), net, currency)) {
+        if (!to.deposit(currency.id(), net, currency).success) {
             from.deposit(currency.id(), totalDebit, currency);
             return OperationResult.fail("LIMIT");
         }
@@ -391,7 +382,7 @@ public class EconomyService {
         if (amount <= 0D)
             return OperationResult.fail("AMOUNT");
         final EconomyAccount to = getAccount(target);
-        if (!to.deposit(currency.id(), amount, currency))
+        if (!to.deposit(currency.id(), amount, currency).success)
             return OperationResult.fail("LIMIT");
         final String txId = record(TransactionType.ADMIN_GIVE, actor.toString(), Utils.nameOf(actor), "SERVER",
                 target.toString(),
@@ -405,7 +396,7 @@ public class EconomyService {
         if (amount <= 0D)
             return OperationResult.fail("AMOUNT");
         final EconomyAccount to = getAccount(target);
-        if (!to.withdraw(currency.id(), amount, currency))
+        if (!to.withdraw(currency.id(), amount, currency).success)
             return OperationResult.fail("FUNDS");
         final String txId = record(TransactionType.ADMIN_TAKE, actor.toString(), Utils.nameOf(actor), target.toString(),
                 "SERVER",
@@ -478,9 +469,9 @@ public class EconomyService {
             final double feeAmt, final double netTo) {
         final EconomyAccount acc = getAccount(actor);
         final double debit = round2(gross + feeAmt);
-        if (!acc.withdraw(fromCur.id(), debit, fromCur))
+        if (!acc.withdraw(fromCur.id(), debit, fromCur).success)
             return OperationResult.fail("FUNDS");
-        if (!acc.deposit(toCur.id(), netTo, toCur)) {
+        if (!acc.deposit(toCur.id(), netTo, toCur).success) {
             acc.deposit(fromCur.id(), debit, fromCur);
             return OperationResult.fail("LIMIT");
         }
@@ -552,14 +543,16 @@ public class EconomyService {
             final double gross, final double feeAmt, final double net) {
         final EconomyAccount acc = getAccount(actor);
         final double debit = round2(gross + feeAmt);
-        if (!acc.withdraw(currency.id(), debit, currency))
+        if (!acc.withdraw(currency.id(), debit, currency).success)
             return OperationResult.fail("FUNDS");
         bank.setBalance(currency.id(), round2(bank.getBalance(currency.id()) + net));
         bank.recordDeposit(actor, currency.id(), gross);
         bank.addAudit(acc.ownerName() + " deposited " + currency.format(net));
+        bank.markDirty();
         routeToTreasury(currency, feeAmt, "bank_deposit:" + bank.id());
         final String txId = record(TransactionType.BANK_DEPOSIT, actor.toString(), acc.ownerName(), actor.toString(),
                 "bank:" + bank.id(), currency, gross, feeAmt, 0, net, "OK", bank.id());
+        dataManager.saveBank(bank);
         return OperationResult.ok(gross, feeAmt, 0, net, txId);
     }
 
@@ -618,15 +611,17 @@ public class EconomyService {
         if (bank.getBalance(currency.id()) + 1e-9 < gross)
             return OperationResult.fail("FUNDS");
         bank.setBalance(currency.id(), round2(bank.getBalance(currency.id()) - gross));
-        if (!acc.deposit(currency.id(), net, currency)) {
+        if (!acc.deposit(currency.id(), net, currency).success) {
             bank.setBalance(currency.id(), round2(bank.getBalance(currency.id()) + gross));
             return OperationResult.fail("LIMIT");
         }
         bank.recordWithdraw(actor, currency.id(), gross);
         bank.addAudit(acc.ownerName() + " withdrew " + currency.format(gross));
+        bank.markDirty();
         routeToTreasury(currency, feeAmt, "bank_withdraw:" + bank.id());
         final String txId = record(TransactionType.BANK_WITHDRAW, actor.toString(), acc.ownerName(),
                 "bank:" + bank.id(), actor.toString(), currency, gross, feeAmt, 0, net, "OK", bank.id());
+        dataManager.saveBank(bank);
         return OperationResult.ok(gross, feeAmt, 0, net, txId);
     }
 
@@ -649,14 +644,14 @@ public class EconomyService {
                 req.net(),
                 true);
         if (!res.success) {
-            final BankWithdrawalRequest failed = req.withStatus("FAILED", approverId,
+            final BankWithdrawalRequest failed = req.withStatus(BankWithdrawalStatus.FAILED, approverId,
                     res.messageKey == null ? "failed" : res.messageKey);
             bank.updateWithdrawalRequest(failed);
             bank.addAudit("withdraw request " + req.id() + " failed: " + failed.note());
             dataManager.saveBank(bank);
             return res;
         }
-        final BankWithdrawalRequest done = req.withStatus("EXECUTED", approverId, "approved");
+        final BankWithdrawalRequest done = req.withStatus(BankWithdrawalStatus.EXECUTED, approverId, "approved");
         bank.updateWithdrawalRequest(done);
         bank.addAudit(Utils.nameOf(approverId) + " approved withdrawal request " + req.id());
         dataManager.saveBank(bank);
@@ -674,7 +669,7 @@ public class EconomyService {
             return OperationResult.fail("NOT_PENDING");
         if (!bank.canApprove(approverId))
             return OperationResult.fail("NO_PERMISSION");
-        final BankWithdrawalRequest denied = req.withStatus("DENIED", approverId, note == null ? "" : note);
+        final BankWithdrawalRequest denied = req.withStatus(BankWithdrawalStatus.DENIED, approverId, note == null ? "" : note);
         bank.updateWithdrawalRequest(denied);
         bank.addAudit(Utils.nameOf(approverId) + " denied withdrawal request " + req.id());
         dataManager.saveBank(bank);
@@ -715,7 +710,7 @@ public class EconomyService {
         }
         final EconomyAccount acc = getAccount(actor);
         final double total = round2(amount + feeAmt);
-        if (!acc.withdraw(currency.id(), total, currency)) {
+        if (!acc.withdraw(currency.id(), total, currency).success) {
             return OperationResult.fail("FUNDS");
         }
         player.getInventory().addItem(new ItemCurrency(currency, amount).toItem());
@@ -734,7 +729,7 @@ public class EconomyService {
             return;
         }
         final EconomyAccount acc = getAccount(target);
-        if (acc.deposit(currency.id(), amount, currency)) {
+        if (acc.deposit(currency.id(), amount, currency).success) {
             record(type, "SYSTEM", "SYSTEM", "SYSTEM", target.toString(), currency, amount, 0, 0, amount, "OK", reason);
         }
     }
@@ -745,7 +740,7 @@ public class EconomyService {
         if (amount <= 0D)
             return false;
         final EconomyAccount acc = getAccount(target);
-        if (!acc.withdraw(currency.id(), amount, currency))
+        if (!acc.withdraw(currency.id(), amount, currency).success)
             return false;
         record(type, target.toString(), acc.ownerName(), target.toString(), "SYSTEM", currency, amount, 0, 0, amount,
                 "OK", reason);

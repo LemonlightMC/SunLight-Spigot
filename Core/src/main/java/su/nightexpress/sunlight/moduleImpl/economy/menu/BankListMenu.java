@@ -92,7 +92,7 @@ public class BankListMenu extends AbstractMenu {
             lore.add("");
             lore.add(YELLOW.wrap("Click to open/select this bank"));
             final Material mat = bank.isFrozen() ? Material.ICE : Material.CHEST;
-            final NightItem item = NightItem.fromType(mat).setDisplayName(AQUA.wrap(bank.ownerName())).setLore(lore);
+            final NightItem item = NightItem.fromType(mat).setDisplayName(AQUA.wrap(bank.name())).setLore(lore);
             list.add(MenuItem.builder().defaultState(item, e -> {
                 module.selectBank(player, bank);
                 module.openBank(player, bank);

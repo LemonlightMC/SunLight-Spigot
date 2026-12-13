@@ -372,8 +372,18 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             targetId = p.getUniqueId();
         }
 
-        module.openHistory(sender, targetId, page, currency, Bukkit.getOfflinePlayer(payer),
-                Bukkit.getOfflinePlayer(receiver), bank);
+        final UUID payerId = payer == null ? null : service.resolvePlayerId(payer).orElse(null);
+        final UUID receiverId = receiver == null ? null : service.resolvePlayerId(receiver).orElse(null);
+        if (payer != null && payerId == null) {
+            module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender);
+            return 0;
+        }
+        if (receiver != null && receiverId == null) {
+            module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender);
+            return 0;
+        }
+
+        module.openHistory(sender, targetId, page, currency, payerId, receiverId, bank);
         return 1;
     }
 

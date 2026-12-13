@@ -41,13 +41,14 @@ public class EconomyAccount {
 
     public EconomyResult deposit(String currencyId, final double amount, final Currency currency) {
         if (amount <= 0D) {
-            return EconomyResult.fail(EconomyResultMessage.INVALID_ACCOUNT);
+            return EconomyResult.fail(EconomyResultMessage.INVALID_AMOUNT);
         }
         currencyId = Currency.prepare(currencyId);
         final double current = this.balances.getOrDefault(currencyId, 0d);
-        final double normalizedNext = currency.normalize(current + amount);
-        if (current + amount > currency.maxBalance()) {
-            return EconomyResult.warn(EconomyResultMessage.MAX_BALANCE, amount, current, normalizedNext);
+        final double next = current + amount;
+        final double normalizedNext = currency.normalize(next);
+        if (next > currency.maxBalance()) {
+            return EconomyResult.warn(EconomyResultMessage.MAX_BALANCE, amount, current, current);
         }
         this.balances.put(currencyId, normalizedNext);
         this.dirty = true;
@@ -56,13 +57,14 @@ public class EconomyAccount {
 
     public EconomyResult withdraw(String currencyId, final double amount, final Currency currency) {
         if (amount <= 0D) {
-            return EconomyResult.fail(EconomyResultMessage.INVALID_ACCOUNT);
+            return EconomyResult.fail(EconomyResultMessage.INVALID_AMOUNT);
         }
         currencyId = Currency.prepare(currencyId);
         final double current = this.balances.getOrDefault(currencyId, 0d);
-        final double normalizedNext = currency.normalize(current - amount);
-        if (current - amount > currency.minBalance()) {
-            return EconomyResult.warn(EconomyResultMessage.MIN_BALANCE, amount, current, normalizedNext);
+        final double next = current - amount;
+        final double normalizedNext = currency.normalize(next);
+        if (next < currency.minBalance()) {
+            return EconomyResult.warn(EconomyResultMessage.MIN_BALANCE, amount, current, current);
         }
         this.balances.put(currencyId, normalizedNext);
         this.dirty = true;
@@ -80,15 +82,62 @@ public class EconomyAccount {
     }
 
     public synchronized void recordDaily(final TransactionRecord record) {
+        if (record == null) return;
         dailyTransactions.put(record.id(), record);
         this.dirty = true;
     }
 
+    public synchronized void recordDaily(final TransactionType type, final String currencyId, final double gross) {
+        final String cid = Currency.prepare(currencyId);
+        final TransactionRecord rec = TransactionRecord.of("local", type == null ? TransactionType.OTHER : type,
+                ownerId == null ? "" : ownerId.toString(), ownerName,
+                ownerId == null ? "" : ownerId.toString(), ownerId == null ? "" : ownerId.toString(),
+                cid, gross, 0D, 0D, gross, "OK", "daily");
+        recordDaily(rec);
+    }
+
+    public synchronized void recordDaily(final String typeName, final String currencyId, final double gross) {
+        TransactionType type = TransactionType.OTHER;
+        if (typeName != null) {
+            try {
+                type = TransactionType.valueOf(typeName.toUpperCase(Locale.ROOT));
+            } catch (Exception ignored) {
+            }
+        }
+        recordDaily(type, currencyId, gross);
+    }
+
+    public synchronized double dailyTotal(final String typeName, final String currencyId) {
+        pruneOldDaily();
+        final String c = Currency.prepare(currencyId);
+        double sum = 0D;
+        for (final TransactionRecord r : dailyTransactions.values()) {
+            if (r == null) continue;
+            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName))) continue;
+            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c))) continue;
+            sum += r.gross();
+        }
+        return sum;
+    }
+
+    public synchronized int dailyCount(final String typeName, final String currencyId) {
+        pruneOldDaily();
+        final String c = Currency.prepare(currencyId);
+        int n = 0;
+        for (final TransactionRecord r : dailyTransactions.values()) {
+            if (r == null) continue;
+            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName))) continue;
+            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c))) continue;
+            n++;
+        }
+        return n;
+    }
+
     public synchronized void pruneOldDaily() {
         final Instant today = LocalDate.now().atStartOfDay().toInstant(java.time.ZoneOffset.UTC);
-        dailyTransactions.entrySet().removeIf(entry -> {
-            return entry.getValue().timestamp().isBefore(today);
-        });
+        dailyTransactions.entrySet().removeIf(entry -> entry.getValue() == null
+                || entry.getValue().timestamp() == null
+                || entry.getValue().timestamp().isBefore(today));
         this.dirty = true;
     }
 

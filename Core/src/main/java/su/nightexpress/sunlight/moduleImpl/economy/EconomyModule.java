@@ -33,7 +33,6 @@ import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.TransactionLogger;
 import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationPending;
-import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.History;
 import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.Locale;
@@ -230,10 +229,11 @@ public class EconomyModule extends Module {
                 && this.historyMenu.open(player, targetId, page, currency, payer, receiver, bank)) {
             return;
         }
-        final History history = historyService.history(targetId, currency, payer, receiver, bank);
-        sender.sendMessage("§6§lTransactions §7- §f" + Utils.nameOf(targetId) + " §7(page " + page + "/"
-                + history.pageCount() + ", " + history.recordCount() + " total)");
-        if (!history.hasRecords()) {
+
+        final HistoryService.HistoryPage history = historyService.getPage(targetId, page, currency, payer, receiver, bank);
+        sender.sendMessage("§6§lTransactions §7- §f" + Utils.nameOf(targetId) + " §7(page " + history.page() + "/"
+                + history.pages() + ", " + history.total() + " total)");
+        if (history.isEmpty()) {
             sender.sendMessage("§7No transactions found.");
             return;
         }
@@ -249,7 +249,6 @@ public class EconomyModule extends Module {
                             + " §7net §a" + net + " §8"
                             + record.status());
         }
-
     }
 
     public void openExchange(final Player player) {

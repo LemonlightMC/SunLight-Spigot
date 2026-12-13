@@ -105,7 +105,7 @@ public class BankMenu extends AbstractMenu {
         infoLore.add(YELLOW.wrap("Click to switch bank"));
         list.add(MenuItem.builder()
                 .defaultState(
-                        NightItem.fromType(Material.CHEST).setDisplayName(AQUA.wrap(bank.ownerName())).setLore(infoLore),
+                        NightItem.fromType(Material.CHEST).setDisplayName(AQUA.wrap(bank.name())).setLore(infoLore),
                         e -> {
                             final List<BankAccount> banks = module.banksOf(player.getUniqueId());
                             if (banks.size() <= 1) {
@@ -203,7 +203,7 @@ public class BankMenu extends AbstractMenu {
                             if (b == null)
                                 return;
                             final List<BankWithdrawalRequest> reqs = b.pendingWithdrawalRequests();
-                            player.sendMessage("§6Pending requests for §f" + b.ownerName() + "§6: §f" + reqs.size());
+                            player.sendMessage("§6Pending requests for §f" + b.name() + "§6: §f" + reqs.size());
                             for (final BankWithdrawalRequest r : reqs) {
                                 final Currency c = module.dataManager().getCurrency(r.currencyId());
                                 final String amt = c == null ? String.valueOf(r.gross()) : c.format(r.gross());
@@ -223,7 +223,7 @@ public class BankMenu extends AbstractMenu {
                             final BankAccount b = module.primaryBank(player);
                             if (b == null)
                                 return;
-                            player.sendMessage("§6Members of §f" + b.ownerName() + "§6:");
+                            player.sendMessage("§6Members of §f" + b.name() + "§6:");
                             b.members().forEach((uid, role) -> player.sendMessage(" §e"
                                     + Utils.nameOf(uid) + " §8- §f" + role.name()));
                         })

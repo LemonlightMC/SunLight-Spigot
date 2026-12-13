@@ -20,6 +20,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
+import java.util.Locale;
 
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 
