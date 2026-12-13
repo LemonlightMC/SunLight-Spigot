@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.economy;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.config.FileConfig;
+import su.nightexpress.nightcore.ui.dialog.wrap.DialogRegistry;
 import su.nightexpress.nightcore.util.NumberUtil;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.exception.ModuleLoadException;
@@ -13,10 +14,15 @@ import su.nightexpress.sunlight.moduleImpl.economy.command.AdminCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.economy.command.BankCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.economy.command.EconomyCommandProvider;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankAmountDialog;
-import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyConfirmDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankDepositConfirmDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankWithdrawConfirmDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyExchangeConfirmDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyItemWithdrawConfirmDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyPayConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.ExchangeAmountDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
@@ -32,7 +38,8 @@ import su.nightexpress.sunlight.moduleImpl.economy.menu.WalletMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.TransactionLogger;
-import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationPending;
+import su.nightexpress.sunlight.moduleImpl.economy.service.BankService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService;
 import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.Locale;
@@ -42,10 +49,13 @@ public class EconomyModule extends Module {
 
     private final EconomySettings settings;
     private EconomyDataManager dataManager;
+
     private EconomyService service;
+    private BankService bankService;
     private HistoryService historyService;
     private TransactionLogger transactionLogger;
     private EconomyVaultHook vaultHook;
+    private ConfirmationService confirmationService;
 
     private WalletMenu walletMenu;
     private BankMenu bankMenu;
@@ -61,16 +71,18 @@ public class EconomyModule extends Module {
     @Override
     protected void loadModule(final FileConfig config) throws ModuleLoadException {
         this.settings.load(config);
+        this.settings.validate(this.plugin::warn);
         this.plugin.injectLang(EconomyLang.class);
 
-        this.dataManager = new EconomyDataManager(this.plugin.dataHandler());
-        this.dataManager.init("sunlight_eco");
-        this.dataManager.setHistoryRetention(this.settings.getHistoryRetention());
+        this.dataManager = new EconomyDataManager(this);
+        this.dataManager.setHistoryRetention(this.settings.historyRetention());
 
         this.service = new EconomyService(this);
-        this.historyService = new HistoryService(this, settings.getHistoryPageSize());
+        this.bankService = new BankService(this);
+        this.historyService = new HistoryService(this, settings.historyPageSize());
+        this.confirmationService = new ConfirmationService(this);
 
-        this.transactionLogger = new TransactionLogger(path.resolve(this.settings.getLogFileName()));
+        this.transactionLogger = new TransactionLogger(path.resolve(this.settings.logFileName()));
         if (this.settings.isTreasuryEnabled()) {
             this.service.getOrCreateTreasury();
         }
@@ -82,8 +94,15 @@ public class EconomyModule extends Module {
         this.historyMenu = new HistoryMenu(this.plugin, this);
         this.exchangeMenu = new ExchangeMenu(this.plugin, this);
 
-        this.dialogRegistry.register(EconomyConfirmDialog.CONFIRM, () -> new EconomyConfirmDialog(this));
-        this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog(this));
+        this.dialogRegistry.register(EconomyPayConfirmDialog.KEY, () -> new EconomyPayConfirmDialog(this));
+        this.dialogRegistry.register(EconomyBankDepositConfirmDialog.KEY,
+                () -> new EconomyBankDepositConfirmDialog(this));
+        this.dialogRegistry.register(EconomyBankWithdrawConfirmDialog.KEY,
+                () -> new EconomyBankWithdrawConfirmDialog(this));
+        this.dialogRegistry.register(EconomyExchangeConfirmDialog.KEY, () -> new EconomyExchangeConfirmDialog(this));
+        this.dialogRegistry.register(EconomyItemWithdrawConfirmDialog.KEY,
+                () -> new EconomyItemWithdrawConfirmDialog(this));
+        this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog());
         this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
 
         this.commandRegistry.addProvider(new EconomyCommandProvider(this));
@@ -91,20 +110,20 @@ public class EconomyModule extends Module {
         this.commandRegistry.addProvider(new BankCommandProvider(this));
         this.addListener(new EconomyListener(this.plugin, this));
 
-        this.addAsyncTask(() -> this.service.saveDirty(), Math.max(30, this.settings.getDataSaveInterval()));
-        this.addAsyncTask(() -> this.service.rebuildBaltop(), Math.max(60, this.settings.getBaltopRefreshInterval()));
+        this.addAsyncTask(() -> this.service.saveDirty(), Math.max(30, this.settings.dataSaveInterval()));
+        this.addAsyncTask(() -> this.service.rebuildBaltop(), Math.max(60, this.settings.baltopRefreshInterval()));
 
-        if (this.settings.getBankInterestPercent() > 0D) {
-            this.addAsyncTask(() -> this.plugin.runTask(this.service::processBankInterest),
-                    Math.max(300, this.settings.getBankInterestInterval()));
+        if (this.settings.bankInterestPercent() > 0D) {
+            this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankInterest),
+                    Math.max(300, this.settings.bankInterestInterval()));
         }
-        if (this.settings.getBankUpkeepPercent() > 0D) {
-            this.addAsyncTask(() -> this.plugin.runTask(this.service::processBankUpkeep),
-                    Math.max(300, this.settings.getBankUpkeepInterval()));
+        if (this.settings.bankUpkeepPercent() > 0D) {
+            this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankUpkeep),
+                    Math.max(300, this.settings.bankUpkeepInterval()));
         }
         if (this.settings.isSalaryEnabled()) {
             this.addAsyncTask(() -> this.plugin.runTask(this.service::processSalaries),
-                    Math.max(300, this.settings.getSalaryInterval()));
+                    Math.max(300, this.settings.salaryInterval()));
         }
 
         this.vaultHook = new EconomyVaultHook(this);
@@ -134,12 +153,24 @@ public class EconomyModule extends Module {
         return settings;
     }
 
+    public DialogRegistry dialogRegistry() {
+        return dialogRegistry;
+    }
+
     public EconomyService service() {
         return service;
     }
 
+    public BankService bankService() {
+        return bankService;
+    }
+
     public HistoryService historyService() {
         return historyService;
+    }
+
+    public ConfirmationService confirmationService() {
+        return confirmationService;
     }
 
     public EconomyDataManager dataManager() {
@@ -152,8 +183,10 @@ public class EconomyModule extends Module {
 
     public void reloadEconomy() {
         this.settings.load(this.getConfig());
+        this.settings.validate(this.plugin::warn);
         this.dataManager.loadCurrencies();
-        this.dataManager.setHistoryRetention(this.settings.getHistoryRetention());
+        this.dataManager.setHistoryRetention(this.settings.historyRetention());
+        this.historyService = new HistoryService(this, this.settings.historyPageSize());
         this.service.rebuildBaltop();
     }
 
@@ -173,13 +206,14 @@ public class EconomyModule extends Module {
     }
 
     public void openBank(final Player player) {
-        BankAccount bank = primaryBank(player);
+        BankAccount bank = bankService.primaryBank(player.getUniqueId());
         if (bank == null) {
-            if (ownedBankCount(player.getUniqueId()) >= settings.getMaxBanksPerPlayer()) {
+            if (bankService.ownedBankCount(player.getUniqueId()) >= settings.maxBanksPerPlayer()) {
                 player.sendMessage("§cYou cannot create more banks.");
                 return;
             }
-            bank = createBank(player, player.getName() + "'s Bank", BankAccount.Type.PERSONAL);
+            bank = bankService.createBank(player
+                    .getUniqueId(), player.getName() + "'s Bank", BankAccount.Type.PERSONAL);
             if (bank == null) {
                 player.sendMessage("§cYou cannot create more banks.");
                 return;
@@ -194,9 +228,10 @@ public class EconomyModule extends Module {
             openBank(player);
             return;
         }
-        selectBank(player, bank);
-        if (this.bankMenu != null && this.bankMenu.open(player, bank))
+        bankService.selectBank(player, bank);
+        if (this.bankMenu.open(player, bank)) {
             return;
+        }
         player.sendMessage("§6§l" + bank.name() + " §7(" + bank.id() + ", " + bank.type() + ")");
         for (final Currency currency : dataManager.getCurrencies().values()) {
             if (!currency.isUsable())
@@ -209,7 +244,7 @@ public class EconomyModule extends Module {
     public void openBankList(final Player viewer, final UUID targetId) {
         if (this.bankListMenu != null && this.bankListMenu.open(viewer, targetId))
             return;
-        final java.util.List<BankAccount> banks = banksOf(targetId);
+        final java.util.List<BankAccount> banks = bankService.banksOf(targetId);
         viewer.sendMessage("§6§lBanks of §f" + Utils.nameOf(targetId) + " §7(" + banks.size() + ")");
         for (final BankAccount bank : banks) {
             viewer.sendMessage(" §e" + bank.id() + " §7- §f" + bank.name() + " §8("
@@ -230,7 +265,8 @@ public class EconomyModule extends Module {
             return;
         }
 
-        final HistoryService.HistoryPage history = historyService.getPage(targetId, page, currency, payer, receiver, bank);
+        final HistoryService.HistoryPage history = historyService.getPage(targetId, page, currency, payer, receiver,
+                bank);
         sender.sendMessage("§6§lTransactions §7- §f" + Utils.nameOf(targetId) + " §7(page " + history.page() + "/"
                 + history.pages() + ", " + history.total() + " total)");
         if (history.isEmpty()) {
@@ -256,106 +292,6 @@ public class EconomyModule extends Module {
             this.exchangeMenu.open(player);
     }
 
-    public BankAccount primaryBank(final Player player) {
-        if (player == null)
-            return null;
-        final EconomyAccount acc = service == null ? null : service.getAccount(player.getUniqueId());
-        final String selected = acc == null ? null : acc.selectedBankId();
-        if (selected != null) {
-            final BankAccount bank = dataManager.getBanks().get(selected.toLowerCase(Locale.ROOT));
-            if (bank != null && bank.members().containsKey(player.getUniqueId()))
-                return bank;
-            if (acc != null) {
-                acc.setSelectedBankId(null);
-                dataManager.saveAccount(acc);
-            }
-        }
-        return dataManager.getBanks().values().stream()
-                .filter(b -> b.members().containsKey(player.getUniqueId()))
-                .sorted(java.util.Comparator.comparing(BankAccount::id))
-                .findFirst().orElse(null);
-    }
-
-    public BankAccount resolveBank(final Player player, final String idOrName) {
-        if (idOrName == null || idOrName.isBlank())
-            return primaryBank(player);
-        final BankAccount bank = findBank(idOrName);
-        if (bank == null)
-            return null;
-        if (player.hasPermission(su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms.COMMAND_BANK_ADMIN))
-            return bank;
-        return bank.members().containsKey(player.getUniqueId()) ? bank : null;
-    }
-
-    public boolean selectBank(final Player player, final BankAccount bank) {
-        if (player == null || bank == null)
-            return false;
-        if (!bank.members().containsKey(player.getUniqueId()) && !player
-                .hasPermission(su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms.COMMAND_BANK_ADMIN))
-            return false;
-        final EconomyAccount acc = service.getAccount(player.getUniqueId());
-        acc.setSelectedBankId(bank.id());
-        dataManager.saveAccount(acc);
-        return true;
-    }
-
-    public java.util.List<BankAccount> banksOf(final UUID playerId) {
-        return dataManager.getBanks().values().stream()
-                .filter(b -> b.members().containsKey(playerId))
-                .sorted(java.util.Comparator.comparing(BankAccount::name, String.CASE_INSENSITIVE_ORDER))
-                .toList();
-    }
-
-    public BankAccount createBank(final Player owner, final String name, final BankAccount.Type type) {
-        if (owner == null || name == null || name.isBlank())
-            return null;
-        if (ownedBankCount(owner.getUniqueId()) >= settings.getMaxBanksPerPlayer())
-            return null;
-        String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "-").replaceAll("-+", "-")
-                .replaceAll("^-|-$", "");
-        if (base.isBlank())
-            base = "bank";
-        String id = base;
-        int i = 2;
-        while (dataManager.getBanks().containsKey(id))
-            id = base + "-" + i++;
-        final BankAccount bank = new BankAccount(id, name.trim(), owner.getUniqueId());
-        if (type != null)
-            bank.setType(type);
-        dataManager.getBanks().put(bank.id(), bank);
-        dataManager.saveBank(bank);
-        selectBank(owner, bank);
-        return bank;
-    }
-
-    public boolean disbandBank(final BankAccount bank) {
-        if (bank == null)
-            return false;
-        dataManager.getBanks().remove(bank.id());
-        dataManager.deleteBank(bank);
-        for (final EconomyAccount acc : dataManager.getAccounts().values()) {
-            if (bank.id().equalsIgnoreCase(acc.selectedBankId())) {
-                acc.setSelectedBankId(null);
-                acc.markDirty();
-            }
-        }
-        return true;
-    }
-
-    public BankAccount findBank(final String idOrName) {
-        if (idOrName == null)
-            return null;
-        final BankAccount direct = dataManager.getBanks().get(idOrName.toLowerCase(Locale.ROOT));
-        if (direct != null)
-            return direct;
-        return dataManager.getBanks().values().stream().filter(b -> b.name().equalsIgnoreCase(idOrName)).findFirst()
-                .orElse(null);
-    }
-
-    public long ownedBankCount(final UUID ownerId) {
-        return dataManager.getBanks().values().stream().filter(b -> b.ownerId().equals(ownerId)).count();
-    }
-
     public void openBankAmountDialog(final Player player, final BankAccount bank, final Currency currency,
             final String action, final java.util.function.BiConsumer<Player, Double> onAmount) {
         if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
@@ -375,13 +311,4 @@ public class EconomyModule extends Module {
         this.dialogRegistry.show(player, ExchangeAmountDialog.KEY, new ExchangeAmountDialog.Data(from, to), null);
     }
 
-    public void openConfirmDialog(final Player player, final ConfirmationPending pending) {
-        this.dialogRegistry.show(player, EconomyConfirmDialog.CONFIRM, pending, null);
-        final Currency c = dataManager.getCurrency(pending.currencyId);
-        final String gross = c == null ? NumberUtil.format(pending.gross) : c.format(pending.gross);
-        final String net = c == null ? NumberUtil.format(pending.net) : c.format(pending.net);
-        player.sendMessage("§eConfirm: §f" + pending.operation + " §7gross §e" + gross + " §7fee §c"
-                + NumberUtil.format(pending.fee) + " §7tax §c" + NumberUtil.format(pending.tax) + " §7net §a" + net
-                + " §8(/eco confirm)");
-    }
 }

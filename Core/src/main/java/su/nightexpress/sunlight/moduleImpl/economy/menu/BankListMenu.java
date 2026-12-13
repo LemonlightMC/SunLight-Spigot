@@ -15,6 +15,7 @@ import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.utils.Utils;
 
@@ -76,7 +77,7 @@ public class BankListMenu extends AbstractMenu {
             final List<MenuItem> list) {
         final Player player = context.getPlayer();
         final UUID targetId = targetByViewer.getOrDefault(player.getUniqueId(), player.getUniqueId());
-        final List<BankAccount> banks = module.banksOf(targetId);
+        final List<BankAccount> banks = module.bankService().banksOf(targetId);
         banks.sort(Comparator.comparing(BankAccount::ownerName, String.CASE_INSENSITIVE_ORDER));
 
         int slot = 0;
@@ -94,7 +95,7 @@ public class BankListMenu extends AbstractMenu {
             final Material mat = bank.isFrozen() ? Material.ICE : Material.CHEST;
             final NightItem item = NightItem.fromType(mat).setDisplayName(AQUA.wrap(bank.name())).setLore(lore);
             list.add(MenuItem.builder().defaultState(item, e -> {
-                module.selectBank(player, bank);
+                module.bankService().selectBank(player, bank);
                 module.openBank(player, bank);
             }).slots(slot++).build());
         }

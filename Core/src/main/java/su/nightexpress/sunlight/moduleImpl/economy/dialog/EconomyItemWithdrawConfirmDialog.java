@@ -14,19 +14,22 @@ import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.C
 
 public class EconomyItemWithdrawConfirmDialog extends Dialog<ConfirmationItemWithdrawPending> {
 
-    private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.ItemWithdraw.Title").text("Confirm Item Withdrawal");
+    private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.ItemWithdraw.Title")
+            .text("Confirm Item Withdrawal");
 
-    public static final DialogKey<ConfirmationItemWithdrawPending> KEY = new DialogKey<>("economy_confirm_item_withdraw");
+    public static final DialogKey<ConfirmationItemWithdrawPending> KEY = new DialogKey<>(
+            "economy_confirm_item_withdraw");
 
     private final EconomyModule module;
 
-    public EconomyItemWithdrawConfirmDialog(EconomyModule module) {
+    public EconomyItemWithdrawConfirmDialog(final EconomyModule module) {
         this.module = module;
     }
 
     @Override
-    public WrappedDialog create(Player player, ConfirmationItemWithdrawPending pending) {
-        DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.ItemWithdraw.Body").dialogElement(420,
+    public WrappedDialog create(final Player player, final ConfirmationItemWithdrawPending pending) {
+        final DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.ItemWithdraw.Body").dialogElement(
+                420,
                 "Currency: " + pending.currency.name(),
                 "Amount: " + pending.currency.format(pending.gross),
                 "Fee: " + pending.currency.format(pending.fee),

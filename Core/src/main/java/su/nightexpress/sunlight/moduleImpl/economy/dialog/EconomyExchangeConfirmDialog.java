@@ -15,19 +15,20 @@ import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.C
 
 public class EconomyExchangeConfirmDialog extends Dialog<ConfirmationExchangePending> {
 
-    private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.Exchange.Title").text("Confirm Exchange");
+    private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.Exchange.Title")
+            .text("Confirm Exchange");
 
     public static final DialogKey<ConfirmationExchangePending> KEY = new DialogKey<>("economy_confirm_exchange");
 
     private final EconomyModule module;
 
-    public EconomyExchangeConfirmDialog(EconomyModule module) {
+    public EconomyExchangeConfirmDialog(final EconomyModule module) {
         this.module = module;
     }
 
     @Override
-    public WrappedDialog create(Player player, ConfirmationExchangePending pending) {
-        DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.Exchange.Body").dialogElement(420,
+    public WrappedDialog create(final Player player, final ConfirmationExchangePending pending) {
+        final DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.Exchange.Body").dialogElement(420,
                 "From: " + pending.currency.name(),
                 "To: " + pending.targetCurrency.name(),
                 "Amount: " + pending.currency.format(pending.gross),

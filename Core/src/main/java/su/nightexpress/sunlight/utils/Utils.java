@@ -65,6 +65,12 @@ public class Utils {
     return list.stream().map(Utils::lowercase).toList();
   }
 
+  public static double round2(final double v) {
+    if (!Double.isFinite(v))
+      return 0D;
+    return Math.round(v * 100D) / 100D;
+  }
+
   public static <T extends Enum<T>> T enumValueOf(String str, Class<T> type) {
     try {
       return str == null ? null : Enum.valueOf(type, str.toUpperCase(Locale.ROOT));

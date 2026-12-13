@@ -40,8 +40,9 @@ public class BankMenu extends AbstractMenu {
     }
 
     public boolean open(final Player player, final BankAccount bank) {
-        if (bank != null)
-            module.selectBank(player, bank);
+        if (bank != null) {
+            module.bankService().selectBank(player, bank);
+        }
         return this.show(this.plugin, player);
     }
 
@@ -78,7 +79,7 @@ public class BankMenu extends AbstractMenu {
     public void onPrepare(final ViewerContext context, final InventoryView view, final Inventory inventory,
             final List<MenuItem> list) {
         final Player player = context.getPlayer();
-        final BankAccount bank = module.primaryBank(player);
+        final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
         if (bank == null) {
             list.add(MenuItem.builder()
                     .defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(RED.wrap("No bank found"))
@@ -107,7 +108,7 @@ public class BankMenu extends AbstractMenu {
                 .defaultState(
                         NightItem.fromType(Material.CHEST).setDisplayName(AQUA.wrap(bank.name())).setLore(infoLore),
                         e -> {
-                            final List<BankAccount> banks = module.banksOf(player.getUniqueId());
+                            final List<BankAccount> banks = module.bankService().banksOf(player.getUniqueId());
                             if (banks.size() <= 1) {
                                 player.sendMessage("§7You have no other banks.");
                                 return;
@@ -119,7 +120,7 @@ public class BankMenu extends AbstractMenu {
                                     break;
                                 }
                             final BankAccount next = banks.get((idx + 1) % banks.size());
-                            module.selectBank(player, next);
+                            module.bankService().selectBank(player, next);
                             this.plugin.runTask(() -> this.show(this.plugin, player));
                         })
                 .slots(4).build());
@@ -140,7 +141,7 @@ public class BankMenu extends AbstractMenu {
             final NightItem item = NightItem.fromType(c.isPrimary() ? Material.GOLD_INGOT : Material.SUNFLOWER)
                     .setDisplayName(GOLD.wrap(c.name()) + DARK_GRAY.wrap(" (" + c.id() + ")")).setLore(lore);
             list.add(MenuItem.builder().defaultState(item, e -> {
-                final BankAccount b = module.primaryBank(player);
+                final BankAccount b = module.bankService().primaryBank(player.getUniqueId());
                 if (b == null)
                     return;
                 final ClickType click = e.getEvent().getClick();
@@ -150,7 +151,8 @@ public class BankMenu extends AbstractMenu {
                         player.sendMessage("§cNo funds to deposit.");
                         return;
                     }
-                    final EconomyService.OperationResult res = module.service().bankDeposit(player.getUniqueId(), b, c,
+                    final EconomyService.OperationResult res = module.bankService().bankDeposit(player.getUniqueId(), b,
+                            c,
                             amount, player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             player.hasPermission(EconomyPerms.BYPASS_FEE)
                                     || player.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -164,7 +166,8 @@ public class BankMenu extends AbstractMenu {
                         player.sendMessage("§cNo funds to withdraw.");
                         return;
                     }
-                    final EconomyService.OperationResult res = module.service().bankWithdraw(player.getUniqueId(), b, c,
+                    final EconomyService.OperationResult res = module.bankService().bankWithdraw(player.getUniqueId(),
+                            b, c,
                             amount, player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             player.hasPermission(EconomyPerms.BYPASS_FEE)
                                     || player.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -174,7 +177,8 @@ public class BankMenu extends AbstractMenu {
                 }
                 if (click.isRightClick()) {
                     module.openBankAmountDialog(player, b, c, "withdraw", (p, amount) -> {
-                        final EconomyService.OperationResult res = module.service().bankWithdraw(p.getUniqueId(), b, c,
+                        final EconomyService.OperationResult res = module.bankService().bankWithdraw(p.getUniqueId(), b,
+                                c,
                                 amount, p.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                                 p.hasPermission(EconomyPerms.BYPASS_FEE) || p.hasPermission(EconomyPerms.BYPASS_TAX));
                         handleResult(p, b, c, "BANK_WITHDRAW", res);
@@ -183,7 +187,7 @@ public class BankMenu extends AbstractMenu {
                     return;
                 }
                 module.openBankAmountDialog(player, b, c, "deposit", (p, amount) -> {
-                    final EconomyService.OperationResult res = module.service().bankDeposit(p.getUniqueId(), b, c,
+                    final EconomyService.OperationResult res = module.bankService().bankDeposit(p.getUniqueId(), b, c,
                             amount,
                             p.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             p.hasPermission(EconomyPerms.BYPASS_FEE) || p.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -199,7 +203,7 @@ public class BankMenu extends AbstractMenu {
                         .setLore(List.of(GRAY.wrap("Pending: ") + WHITE.wrap(String.valueOf(pending)), "",
                                 YELLOW.wrap("Click to view in chat"))),
                         e -> {
-                            final BankAccount b = module.primaryBank(player);
+                            final BankAccount b = module.bankService().primaryBank(player.getUniqueId());
                             if (b == null)
                                 return;
                             final List<BankWithdrawalRequest> reqs = b.pendingWithdrawalRequests();
@@ -220,7 +224,7 @@ public class BankMenu extends AbstractMenu {
                         .setLore(List.of(GRAY.wrap("Members: ") + WHITE.wrap(String.valueOf(bank.members().size())),
                                 "", YELLOW.wrap("Click to view in chat"))),
                         e -> {
-                            final BankAccount b = module.primaryBank(player);
+                            final BankAccount b = module.bankService().primaryBank(player.getUniqueId());
                             if (b == null)
                                 return;
                             player.sendMessage("§6Members of §f" + b.name() + "§6:");
@@ -246,7 +250,8 @@ public class BankMenu extends AbstractMenu {
                 .defaultState(NightItem.fromType(Material.BOOK).setDisplayName(GREEN.wrap("Bank List"))
                         .setLore(List.of(
                                 GRAY.wrap("Your banks: ")
-                                        + WHITE.wrap(String.valueOf(module.banksOf(player.getUniqueId()).size())),
+                                        + WHITE.wrap(String
+                                                .valueOf(module.bankService().banksOf(player.getUniqueId()).size())),
                                 "", YELLOW.wrap("Click to list banks"))),
                         e -> {
                             module.openBankList(player, player.getUniqueId());
@@ -261,7 +266,7 @@ public class BankMenu extends AbstractMenu {
     private void handleResult(final Player player, final BankAccount bank, final Currency currency, final String op,
             final EconomyService.OperationResult res) {
         if (res.confirmation != null) {
-            module.openConfirmDialog(player, res.confirmation);
+            module.confirmationService().openConfirm(player, res.confirmation);
             return;
         }
         if (res.success && "APPROVAL_PENDING".equals(res.messageKey)) {

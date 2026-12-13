@@ -15,22 +15,25 @@ import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.C
 
 public class EconomyPayConfirmDialog extends Dialog<ConfirmationTransferPlayerPending> {
 
-    private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.Pay.Title").text("Confirm Payment");
+    private static final TextLocale TITLE = LangEntry.builder("Economy.Dialog.Confirm.Pay.Title")
+            .text("Confirm Payment");
 
     public static final DialogKey<ConfirmationTransferPlayerPending> KEY = new DialogKey<>("economy_confirm_pay");
 
     private final EconomyModule module;
 
-    public EconomyPayConfirmDialog(EconomyModule module) {
+    public EconomyPayConfirmDialog(final EconomyModule module) {
         this.module = module;
     }
 
     @Override
-    public WrappedDialog create(Player player, ConfirmationTransferPlayerPending pending) {
+    public WrappedDialog create(final Player player, final ConfirmationTransferPlayerPending pending) {
         String target = Bukkit.getOfflinePlayer(pending.targetId).getName();
-        if (target == null) target = pending.targetId.toString();
+        if (target == null) {
+            target = pending.targetId.toString();
+        }
 
-        DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.Pay.Body").dialogElement(420,
+        final DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.Pay.Body").dialogElement(420,
                 "Target: " + target,
                 "Currency: " + pending.currency.name(),
                 "Amount: " + pending.currency.format(pending.gross),

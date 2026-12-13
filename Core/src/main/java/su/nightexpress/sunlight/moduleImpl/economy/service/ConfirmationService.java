@@ -272,7 +272,7 @@ public class ConfirmationService {
         }
     }
 
-    private void openConfirmDialog(final Player player, final ConfirmationPending pending) {
+    public void openConfirmDialog(final Player player, final ConfirmationPending pending) {
         if (pending instanceof final ConfirmationExchangePending exchange) {
             module.dialogRegistry().show(player, EconomyExchangeConfirmDialog.KEY, exchange, null);
         } else if (pending instanceof final ConfirmationItemWithdrawPending itemWithdraw) {

@@ -12,6 +12,7 @@ import su.nightexpress.sunlight.command.CommandProvider;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPlaceholders;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.*;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm.Role;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
@@ -130,6 +131,13 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withRequirement(s -> s instanceof Player)
                                 .withOptionalArguments(bankArg())
                                 .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> disband((Player) s,
+                                        a)),
+                        new CommandAPICommand("transferowner")
+                                .withPermission(EconomyPerms.COMMAND_BANK_DISBAND)
+                                .withRequirement(s -> s instanceof Player)
+                                .withArguments(memberArg())
+                                .withOptionalArguments(bankArg())
+                                .executes((dev.jorel.commandapi.executors.CommandExecutor) (s, a) -> transferOwner((Player) s,
                                         a)),
                         new CommandAPICommand("invite")
                                 .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
@@ -430,7 +438,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setName(name.trim());
-        bank.addAudit(player.getName() + " renamed bank to " + bank.name());
+        bank.addAudit(player.getName() + " renamed bank to " + bank.name(), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_RENAMED, player, b -> b.with("%bank%", () -> bank.name()));
         return 1;
@@ -457,7 +465,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setType(type);
-        bank.addAudit(player.getName() + " set type to " + type.name());
+        bank.addAudit(player.getName() + " set type to " + type.name(), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_TYPE_SET, player, b -> b.with("%bank%", () -> bank.name())
                 .with("%bank_type%", () -> type.name().toLowerCase(Locale.ROOT)));
@@ -479,7 +487,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         else
             value = bank.approvalThreshold() < 0D ? 0D : -1D;
         bank.setApprovalThreshold(value);
-        bank.addAudit(player.getName() + " set approval threshold to " + value);
+        bank.addAudit(player.getName() + " set approval threshold to " + value, module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_APPROVAL_SET, player,
                 b -> b.with("%bank%", () -> bank.name()).with("%value%", () -> formatLimit(value)));
@@ -507,7 +515,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         bank.setDailyWithdrawLimit(targetId, d);
         bank.addAudit(player.getName() + " set member limit for " + Utils.nameOf(targetId)
-                + " to " + d);
+                + " to " + d, module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_MEMBER_LIMIT_SET, player, b -> b.with("%bank%", () -> bank.name())
                 .with("%target%", () -> Utils.nameOf(targetId)).with("%value%", () -> formatLimit(d)));
@@ -573,9 +581,32 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.removeMember(player.getUniqueId());
-        bank.addAudit(player.getName() + " left the bank");
+        bank.addAudit(player.getName() + " left the bank", module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_LEFT, player, b -> b.with("%bank%", () -> bank.name()));
+        return 1;
+    }
+
+    private int transferOwner(final Player player, final CommandArguments args) {
+        final BankAccount bank = getBank(player, args);
+        if (bank == null) return 0;
+        if (!bank.isOwner(player.getUniqueId()) && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
+            module.sendPrefixed(EconomyLang.ERROR_NO_PERMISSION, player);
+            return 0;
+        }
+        final String memberName = (String) args.get(ARG_MEMBER);
+        final UUID targetId = resolvePlayerOrNotify(module, service, player, memberName);
+        if (targetId == null) return 0;
+        if (bank.isOwner(targetId)) {
+            player.sendMessage("§cThat player is already the owner.");
+            return 0;
+        }
+        bank.setOwner(targetId);
+        bank.addAudit(player.getName() + " transferred ownership to " + Utils.nameOf(targetId), module.settings().bankAuditCap());
+        module.dataManager().saveBank(bank);
+        module.sendPrefixed(EconomyLang.BANK_OWNER_SET, player, b -> b
+                .with("%bank%", bank::name)
+                .with(EconomyPlaceholders.TARGET, () -> Utils.nameOf(targetId)));
         return 1;
     }
 
@@ -614,9 +645,14 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             player.sendMessage("§cThat player is already a member.");
             return 0;
         }
+        if (!bank.canAddMember() && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
+            player.sendMessage("§cThis bank has reached its member limit.");
+            return 0;
+        }
         final long now = System.currentTimeMillis();
-        bank.addInvite(new BankInvite(bank.id(), player.getUniqueId(), targetId, now, now + 24L * 60 * 60 * 1000));
-        bank.addAudit(player.getName() + " invited " + Utils.nameOf(targetId));
+        final long expires = now + module.settings().bankInviteExpirySeconds() * 1000L;
+        bank.addInvite(new BankInvite(bank.id(), player.getUniqueId(), targetId, now, expires));
+        bank.addAudit(player.getName() + " invited " + Utils.nameOf(targetId), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_INVITE_SENT, player,
                 b -> b.with("%target%", () -> Utils.nameOf(targetId)).with("%bank%", () -> bank.name()));
@@ -643,9 +679,13 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             player.sendMessage("§cNo pending invite for that bank.");
             return 0;
         }
+        if (!bank.canAddMember() && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
+            player.sendMessage("§cThis bank has reached its member limit.");
+            return 0;
+        }
         bank.removeInvite(player.getUniqueId());
         bank.setMember(player.getUniqueId(), Role.MEMBER);
-        bank.addAudit(player.getName() + " accepted invite");
+        bank.addAudit(player.getName() + " accepted invite", module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         module.selectBank(player, bank);
         module.sendPrefixed(EconomyLang.BANK_INVITE_ACCEPTED, player, b -> b.with("%bank%", () -> bank.name()));
@@ -866,7 +906,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setMember(targetId, Role.MEMBER);
-        bank.addAudit(player.getName() + " added " + Utils.nameOf(targetId));
+        bank.addAudit(player.getName() + " added " + Utils.nameOf(targetId), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         player.sendMessage("§aAdded §f" + Utils.nameOf(targetId) + " §ato bank §f" + bank.name() + "§a.");
         return 1;
@@ -893,7 +933,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.removeMember(targetId);
-        bank.addAudit(player.getName() + " removed " + Utils.nameOf(targetId));
+        bank.addAudit(player.getName() + " removed " + Utils.nameOf(targetId), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         player.sendMessage("§aRemoved §f" + Utils.nameOf(targetId) + " §afrom bank §f" + bank.name() + "§a.");
         return 1;
@@ -933,7 +973,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 1;
         }
         toRemove.forEach(bank::removeMember);
-        bank.addAudit(player.getName() + " removed all members (" + toRemove.size() + ")");
+        bank.addAudit(player.getName() + " removed all members (" + toRemove.size() + ")", module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         player.sendMessage("§aRemoved §f" + toRemove.size() + " §amember(s) from bank §f" + bank.name() + "§a.");
         return 1;
@@ -972,7 +1012,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (role == Role.OWNER)
             bank.setOwner(targetId);
         bank.addAudit(player.getName() + " set role of " + Utils.nameOf(targetId) + " to "
-                + role.name());
+                + role.name(), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         player.sendMessage("§aSet §f" + Utils.nameOf(targetId) + " §arole to §f"
                 + role.name().toLowerCase(Locale.ROOT) + " §ain bank §f" + bank.name() + "§a.");
@@ -1055,7 +1095,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             enabled = false;
         bank.setPerm(targetId, perm, enabled);
         bank.addAudit(player.getName() + " set perm " + perm.id() + "=" + enabled + " for "
-                + Utils.nameOf(targetId));
+                + Utils.nameOf(targetId), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
         final boolean en = enabled;
         module.sendPrefixed(EconomyLang.BANK_PERMISSION_SET, player,

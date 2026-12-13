@@ -34,26 +34,11 @@ public class VaultUnlockedEconomyProvider implements Economy {
     /* -------------------- helpers -------------------- */
 
     private Currency primary() {
-        Currency currency = this.module.dataManager().getPrimaryCurrency();
-        if (currency == null) {
-            currency = this.module.dataManager().getCurrencies().values().stream().findFirst().orElse(null);
-        }
-        return currency;
+        return this.module.dataManager().getPrimaryCurrency();
     }
 
     private Currency currency(final String currencyId) {
-        if (currencyId == null || currencyId.isBlank())
-            return this.primary();
-        final Currency currency = this.module.dataManager().getCurrency(currencyId.toLowerCase(Locale.ROOT));
-        if (currency != null)
-            return currency;
-        // Try by name/symbol as a fallback for compatibility.
-        for (final Currency other : this.module.dataManager().getCurrencies().values()) {
-            if (other.id().equalsIgnoreCase(currencyId) || other.name().equalsIgnoreCase(currencyId)) {
-                return other;
-            }
-        }
-        return null;
+        return this.module.dataManager().getCurrency(currencyId);
     }
 
     private EconomyAccount account(final UUID accountId) {
@@ -129,13 +114,13 @@ public class VaultUnlockedEconomyProvider implements Economy {
     @Override
     public int fractionalDigits(@NotNull final String pluginName) {
         final Currency currency = this.primary();
-        return currency != null && currency.isDecimals() ? 2 : 0;
+        return currency != null ? currency.decimalPlaces() : 0;
     }
 
     @Override
     public int fractionalDigits(@NotNull final String pluginName, @NotNull final String currency) {
         final Currency c = this.currency(currency);
-        return c != null && c.isDecimals() ? 2 : 0;
+        return c != null ? c.decimalPlaces() : 0;
     }
 
     @Override
@@ -456,6 +441,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final Currency c = this.currency(currency);
         if (c == null)
             return fail(amount, BigDecimal.ZERO, "Unknown currency.");
+        if (!c.isUsable())
+            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Currency is disabled.");
         if (isNegative(amount))
             return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
         final double value = dbl(amount);
@@ -464,6 +451,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
 
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
+            if (bank.isFrozen())
+                return fail(amount, bd(bank.getBalance(c.id())), "Bank is frozen.");
             final double balance = bank.getBalance(c.id());
             if (balance < value)
                 return fail(amount, bd(balance), "Insufficient funds.");
@@ -476,6 +465,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
         }
 
         final EconomyAccount account = this.account(accountID);
+        if (account.isFrozen())
+            return fail(amount, bd(account.getBalance(c.id())), "Account is frozen.");
         final double balance = account.getBalance(c.id());
         if (balance < value)
             return fail(amount, bd(balance), "Insufficient funds.");
@@ -510,6 +501,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final Currency c = this.currency(currency);
         if (c == null)
             return fail(amount, BigDecimal.ZERO, "Unknown currency.");
+        if (!c.isUsable())
+            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Currency is disabled.");
         if (isNegative(amount))
             return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
         final double value = dbl(amount);
@@ -518,6 +511,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
 
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
+            if (bank.isFrozen())
+                return fail(amount, bd(bank.getBalance(c.id())), "Bank is frozen.");
             final double balance = bank.getBalance(c.id());
             final double next = balance + value;
             if (next > c.maxBalance())
@@ -528,6 +523,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
         }
 
         final EconomyAccount account = this.account(accountID);
+        if (account.isFrozen())
+            return fail(amount, bd(account.getBalance(c.id())), "Account is frozen.");
         if (!account.deposit(c.id(), value, c).success) {
             return fail(amount, bd(account.getBalance(c.id())), "Deposit failed.");
         }

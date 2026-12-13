@@ -34,7 +34,7 @@ public abstract class Module extends AbstractManager<SunLightPlugin> {
 
     private final String logPrefix;
 
-    protected Module(ModuleDefinition<?> definition, SunLightPlugin plugin) {
+    protected Module(final ModuleDefinition<?> definition, final SunLightPlugin plugin) {
         super(plugin);
         this.id = definition.id();
         this.path = definition.path(plugin);
@@ -54,7 +54,7 @@ public abstract class Module extends AbstractManager<SunLightPlugin> {
 
     @Override
     protected final void onLoad() throws ModuleLoadException {
-        FileConfig config = this.getConfig();
+        final FileConfig config = this.getConfig();
 
         this.loadModule(config);
 
@@ -108,62 +108,70 @@ public abstract class Module extends AbstractManager<SunLightPlugin> {
         return Paths.get(this.path.toString(), Config.DIR_MENU).toString();
     }
 
-    public final void debug(String msg) {
+    public final void debug(final String msg) {
         this.plugin.debug(this.logPrefix + msg);
     }
 
-    public final void info(String msg) {
+    public final void info(final String msg) {
         this.plugin.info(this.logPrefix + msg);
     }
 
-    public final void warn(String msg) {
+    public final void warn(final String msg) {
         this.plugin.warn(this.logPrefix + msg);
     }
 
-    public final void error(String msg) {
+    public final void warn(final String msg, final Throwable throwable) {
+        this.plugin.warn(this.logPrefix + msg, throwable);
+    }
+
+    public final void error(final String msg) {
         this.plugin.error(this.logPrefix + msg);
     }
 
-    public LangMessage getPrefixed(MessageLocale locale) {
+    public final void error(final String msg, final Throwable throwable) {
+        this.plugin.error(this.logPrefix + msg, throwable);
+    }
+
+    public LangMessage getPrefixed(final MessageLocale locale) {
         return locale.withPrefix(this.definition.prefix());
     }
 
-    public void sendPrefixed(MessageLocale locale, CommandSender sender) {
+    public void sendPrefixed(final MessageLocale locale, final CommandSender sender) {
         this.getPrefixed(locale).send(sender);
     }
 
-    public void sendPrefixed(MessageLocale locale, CommandSender sender,
-            Consumer<PlaceholderContext.Builder> consumer) {
+    public void sendPrefixed(final MessageLocale locale, final CommandSender sender,
+            final Consumer<PlaceholderContext.Builder> consumer) {
         this.getPrefixed(locale).sendWith(sender, consumer);
     }
 
-    public void sendPrefixed(MessageLocale locale, CommandSender sender, PlaceholderContext context) {
+    public void sendPrefixed(final MessageLocale locale, final CommandSender sender, final PlaceholderContext context) {
         this.getPrefixed(locale).sendWith(sender, context);
     }
 
-    public void sendPrefixed(MessageLocale locale, Collection<? extends CommandSender> receivers) {
+    public void sendPrefixed(final MessageLocale locale, final Collection<? extends CommandSender> receivers) {
         this.getPrefixed(locale).send(receivers);
     }
 
-    public void sendPrefixed(MessageLocale locale, Collection<? extends CommandSender> receivers,
-            Consumer<PlaceholderContext.Builder> consumer) {
+    public void sendPrefixed(final MessageLocale locale, final Collection<? extends CommandSender> receivers,
+            final Consumer<PlaceholderContext.Builder> consumer) {
         this.getPrefixed(locale).sendWith(receivers, consumer);
     }
 
-    public void sendPrefixed(MessageLocale locale, Collection<? extends CommandSender> receivers,
-            PlaceholderContext context) {
+    public void sendPrefixed(final MessageLocale locale, final Collection<? extends CommandSender> receivers,
+            final PlaceholderContext context) {
         this.getPrefixed(locale).sendWith(receivers, context);
     }
 
-    public void broadcastPrefixed(MessageLocale locale) {
+    public void broadcastPrefixed(final MessageLocale locale) {
         this.getPrefixed(locale).broadcast();
     }
 
-    public void broadcastPrefixed(MessageLocale locale, Consumer<PlaceholderContext.Builder> consumer) {
+    public void broadcastPrefixed(final MessageLocale locale, final Consumer<PlaceholderContext.Builder> consumer) {
         this.getPrefixed(locale).broadcastWith(consumer);
     }
 
-    public void broadcastPrefixed(MessageLocale locale, PlaceholderContext context) {
+    public void broadcastPrefixed(final MessageLocale locale, final PlaceholderContext context) {
         this.getPrefixed(locale).broadcastWith(context);
     }
 }

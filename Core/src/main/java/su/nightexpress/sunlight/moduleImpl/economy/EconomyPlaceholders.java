@@ -9,6 +9,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public class EconomyPlaceholders {
@@ -134,20 +135,25 @@ public class EconomyPlaceholders {
     }
 
     private static double bankBalanceOf(final EconomyModule module, final Player player, final String currencyId) {
-        final BankAccount bank = primaryBank(module, player);
+        if (player == null) {
+            return 0;
+        }
+        final BankAccount bank =  module.bankService().primaryBank(player.getUniqueId());
         return bank == null ? 0D : bank.getBalance(currencyId);
     }
 
     private static BankAccount primaryBank(final EconomyModule module, final Player player) {
-        if (player == null)
+        if (player == null) {
             return null;
-        return module.primaryBank(player);
+        }
+        return module.bankService().primaryBank(player.getUniqueId());
     }
 
-    private static java.util.Optional<EconomyAccount> account(final EconomyModule module, final Player player) {
-        if (player == null)
-            return java.util.Optional.empty();
-        return java.util.Optional.ofNullable(module.service().getAccount(player.getUniqueId()));
+    private static Optional<EconomyAccount> account(final EconomyModule module, final Player player) {
+        if (player == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(module.service().getAccount(player.getUniqueId()));
     }
 
     private static int baltopPosition(final EconomyModule module, final String currencyId, final UUID playerId) {

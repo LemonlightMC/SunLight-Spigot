@@ -1,7 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
-import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -16,18 +16,22 @@ import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyResult.Economy
 public class EconomyAccount {
 
     private UUID ownerId;
-    private String ownerName;
+    private volatile String ownerName;
     private final Map<String, Double> balances = new ConcurrentHashMap<>();
-    private boolean payEnabled = true;
-    private boolean baltopHidden = false;
-    private boolean frozen = false;
+    private volatile boolean payEnabled = true;
+    private volatile boolean baltopHidden = false;
+    private volatile boolean frozen = false;
     private final Set<UUID> trusted = ConcurrentHashMap.newKeySet();
+    private volatile boolean trustedModeFlag = false;
 
-    private final Map<String, TransactionRecord> dailyTransactions = new ConcurrentHashMap<>();
+    // Compact daily counters: key = "TYPE|currency".
+    private long dailyDay;
+    private final ConcurrentHashMap<String, Double> dailyAmounts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Integer> dailyCounts = new ConcurrentHashMap<>();
 
-    private String selectedBankId = "";
+    private volatile String selectedBankId = "";
 
-    private transient boolean dirty;
+    private transient volatile boolean dirty;
 
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
@@ -37,116 +41,106 @@ public class EconomyAccount {
     public EconomyAccount(final UUID ownerId, final String ownerName) {
         this.ownerId = ownerId;
         this.ownerName = ownerName == null ? "Unknown" : ownerName;
+        this.dailyDay = currentDay();
+    }
+
+    private static long currentDay() {
+        return LocalDate.now(ZoneOffset.UTC).toEpochDay();
+    }
+
+    private static String dayKey(final String typeName, final String currencyId) {
+        final String type = typeName == null ? "OTHER" : typeName.toUpperCase(Locale.ROOT);
+        final String currency = Currency.prepare(currencyId);
+        return type + "|" + currency;
+    }
+
+    private synchronized void ensureDailyDay() {
+        final long today = currentDay();
+        if (this.dailyDay != today) {
+            this.dailyDay = today;
+            this.dailyAmounts.clear();
+            this.dailyCounts.clear();
+            this.dirty = true;
+        }
     }
 
     public EconomyResult deposit(String currencyId, final double amount, final Currency currency) {
-        if (amount <= 0D) {
+        if (amount <= 0D || !Double.isFinite(amount)) {
+            return EconomyResult.fail(EconomyResultMessage.INVALID_AMOUNT);
+        }
+        if (currency == null) {
             return EconomyResult.fail(EconomyResultMessage.INVALID_AMOUNT);
         }
         currencyId = Currency.prepare(currencyId);
-        final double current = this.balances.getOrDefault(currencyId, 0d);
-        final double next = current + amount;
-        final double normalizedNext = currency.normalize(next);
-        if (next > currency.maxBalance()) {
-            return EconomyResult.warn(EconomyResultMessage.MAX_BALANCE, amount, current, current);
+        synchronized (this) {
+            final double current = this.balances.getOrDefault(currencyId, 0D);
+            final double next = current + amount;
+            if (!Double.isFinite(next) || next > currency.maxBalance()) {
+                return EconomyResult.warn(EconomyResultMessage.MAX_BALANCE, amount, current, current);
+            }
+            final double normalizedNext = currency.normalize(next);
+            this.balances.put(currencyId, normalizedNext);
+            this.dirty = true;
+            return EconomyResult.ok(amount, current, normalizedNext);
         }
-        this.balances.put(currencyId, normalizedNext);
-        this.dirty = true;
-        return EconomyResult.ok(amount, current, normalizedNext);
     }
 
     public EconomyResult withdraw(String currencyId, final double amount, final Currency currency) {
-        if (amount <= 0D) {
+        if (amount <= 0D || !Double.isFinite(amount)) {
+            return EconomyResult.fail(EconomyResultMessage.INVALID_AMOUNT);
+        }
+        if (currency == null) {
             return EconomyResult.fail(EconomyResultMessage.INVALID_AMOUNT);
         }
         currencyId = Currency.prepare(currencyId);
-        final double current = this.balances.getOrDefault(currencyId, 0d);
-        final double next = current - amount;
-        final double normalizedNext = currency.normalize(next);
-        if (next < currency.minBalance()) {
-            return EconomyResult.warn(EconomyResultMessage.MIN_BALANCE, amount, current, current);
+        synchronized (this) {
+            final double current = this.balances.getOrDefault(currencyId, 0D);
+            final double next = current - amount;
+            if (!Double.isFinite(next) || next < currency.minBalance()) {
+                return EconomyResult.warn(EconomyResultMessage.MIN_BALANCE, amount, current, current);
+            }
+            final double normalizedNext = currency.normalize(next);
+            this.balances.put(currencyId, normalizedNext);
+            this.dirty = true;
+            return EconomyResult.ok(amount, current, normalizedNext);
         }
-        this.balances.put(currencyId, normalizedNext);
-        this.dirty = true;
-        return EconomyResult.ok(amount, current, normalizedNext);
-    }
-
-    public boolean canReceiveFrom(final UUID senderId, final boolean requireTrustedMode) {
-        if (!this.payEnabled) {
-            return false;
-        }
-        if (!requireTrustedMode) {
-            return true;
-        }
-        return this.trusted.contains(senderId);
-    }
-
-    public synchronized void recordDaily(final TransactionRecord record) {
-        if (record == null) {
-            return;
-        }
-        dailyTransactions.put(record.id(), record);
-        this.dirty = true;
     }
 
     public synchronized void recordDaily(final TransactionType type, final String currencyId, final double gross) {
-        final String cid = Currency.prepare(currencyId);
-        final TransactionRecord rec = TransactionRecord.of("local", type == null ? TransactionType.OTHER : type,
-                ownerId == null ? "" : ownerId.toString(), ownerName,
-                ownerId == null ? "" : ownerId.toString(), ownerId == null ? "" : ownerId.toString(),
-                cid, gross, 0D, 0D, gross, "OK", "daily");
-        recordDaily(rec);
+        if (!Double.isFinite(gross) || gross < 0D) {
+            return;
+        }
+        ensureDailyDay();
+        final String key = dayKey(type == null ? TransactionType.OTHER.name() : type.name(), currencyId);
+        this.dailyAmounts.merge(key, gross, Double::sum);
+        this.dailyCounts.merge(key, 1, Integer::sum);
+        this.dirty = true;
     }
 
     public synchronized void recordDaily(final String typeName, final String currencyId, final double gross) {
         TransactionType type = TransactionType.OTHER;
-        if (typeName != null) {
+        if (typeName != null && !typeName.isBlank()) {
             try {
                 type = TransactionType.valueOf(typeName.toUpperCase(Locale.ROOT));
             } catch (Exception ignored) {
+                type = TransactionType.OTHER;
             }
         }
         recordDaily(type, currencyId, gross);
     }
 
     public synchronized double dailyTotal(final String typeName, final String currencyId) {
-        pruneOldDaily();
-        final String c = Currency.prepare(currencyId);
-        double sum = 0D;
-        for (final TransactionRecord r : dailyTransactions.values()) {
-            if (r == null)
-                continue;
-            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName)))
-                continue;
-            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c)))
-                continue;
-            sum += r.gross();
-        }
-        return sum;
+        ensureDailyDay();
+        return this.dailyAmounts.getOrDefault(dayKey(typeName, currencyId), 0D);
     }
 
     public synchronized int dailyCount(final String typeName, final String currencyId) {
-        pruneOldDaily();
-        final String c = Currency.prepare(currencyId);
-        int n = 0;
-        for (final TransactionRecord r : dailyTransactions.values()) {
-            if (r == null)
-                continue;
-            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName)))
-                continue;
-            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c)))
-                continue;
-            n++;
-        }
-        return n;
+        ensureDailyDay();
+        return this.dailyCounts.getOrDefault(dayKey(typeName, currencyId), 0);
     }
 
     public synchronized void pruneOldDaily() {
-        final Instant today = LocalDate.now().atStartOfDay().toInstant(java.time.ZoneOffset.UTC);
-        dailyTransactions.entrySet().removeIf(entry -> entry.getValue() == null
-                || entry.getValue().timestamp() == null
-                || entry.getValue().timestamp().isBefore(today));
-        this.dirty = true;
+        ensureDailyDay();
     }
 
     public UUID ownerId() {
@@ -158,7 +152,7 @@ public class EconomyAccount {
     }
 
     public void setOwnerName(final String ownerName) {
-        this.ownerName = ownerName;
+        this.ownerName = ownerName == null ? "Unknown" : ownerName;
         this.dirty = true;
     }
 
@@ -166,7 +160,7 @@ public class EconomyAccount {
         return this.balances.getOrDefault(Currency.prepare(currencyId), 0D);
     }
 
-    public void setBalance(final String currencyId, final double amount) {
+    public synchronized void setBalance(final String currencyId, final double amount) {
         this.balances.put(Currency.prepare(currencyId), amount);
         this.dirty = true;
     }
@@ -207,25 +201,20 @@ public class EconomyAccount {
     }
 
     public boolean isTrusted(final UUID uuid) {
-        return trusted.contains(uuid);
+        return uuid != null && trusted.contains(uuid);
     }
 
     public void addTrusted(final UUID uuid) {
-        if (trusted.add(uuid))
+        if (uuid != null && trusted.add(uuid)) {
             this.dirty = true;
+        }
     }
 
     public void removeTrusted(final UUID uuid) {
-        if (trusted.remove(uuid))
+        if (uuid != null && trusted.remove(uuid)) {
             this.dirty = true;
+        }
     }
-
-    public boolean isTrustedMode() {
-        return !trusted.isEmpty() && !payEnabled == false && trustedModeFlag;
-    }
-
-    // explicit trusted-only receiving flag persisted separately for clarity
-    private boolean trustedModeFlag = false;
 
     public boolean isTrustedOnly() {
         return trustedModeFlag;
@@ -237,21 +226,12 @@ public class EconomyAccount {
     }
 
     public String selectedBankId() {
-        return selectedBankId == null || selectedBankId.isBlank() ? null : selectedBankId;
+        final String value = selectedBankId;
+        return value == null || value.isBlank() ? null : value;
     }
 
     public void setSelectedBankId(final String selectedBankId) {
         this.selectedBankId = selectedBankId == null ? "" : selectedBankId.toLowerCase(Locale.ROOT);
-        this.dirty = true;
-    }
-
-    public Map<String, TransactionRecord> dailyTransactions() {
-        return dailyTransactions;
-    }
-
-    public void setDailyTransactions(final Map<String, TransactionRecord> map) {
-        this.dailyTransactions.clear();
-        this.dailyTransactions.putAll(map);
         this.dirty = true;
     }
 

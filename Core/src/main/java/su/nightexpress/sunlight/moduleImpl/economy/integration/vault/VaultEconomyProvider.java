@@ -69,7 +69,7 @@ public class VaultEconomyProvider implements Economy {
     @Override
     public int fractionalDigits() {
         final Currency currency = this.currency();
-        return currency != null && currency.isDecimals() ? 2 : 0;
+        return currency != null ? currency.decimalPlaces() : 0;
     }
 
     @Override
@@ -172,12 +172,16 @@ public class VaultEconomyProvider implements Economy {
         final Currency currency = this.currency();
         if (currency == null || player == null)
             return fail(amount, 0D, "No currency configured.");
+        if (!currency.isUsable())
+            return fail(amount, 0D, "Currency is disabled.");
         if (amount < 0D)
             return fail(amount, this.getBalance(player), "Cannot withdraw negative amount.");
         if (amount == 0D)
             return ok(0D, this.getBalance(player));
 
         final EconomyAccount account = this.account(player);
+        if (account.isFrozen())
+            return fail(amount, account.getBalance(currency.id()), "Account is frozen.");
         final double balance = account.getBalance(currency.id());
         if (balance < amount)
             return fail(amount, balance, "Insufficient funds.");
@@ -210,12 +214,16 @@ public class VaultEconomyProvider implements Economy {
         final Currency currency = this.currency();
         if (currency == null || player == null)
             return fail(amount, 0D, "No currency configured.");
+        if (!currency.isUsable())
+            return fail(amount, 0D, "Currency is disabled.");
         if (amount < 0D)
             return fail(amount, this.getBalance(player), "Cannot deposit negative amount.");
         if (amount == 0D)
             return ok(0D, this.getBalance(player));
 
         final EconomyAccount account = this.account(player);
+        if (account.isFrozen())
+            return fail(amount, account.getBalance(currency.id()), "Account is frozen.");
         if (!account.deposit(currency.id(), amount, currency).success) {
             return fail(amount, account.getBalance(currency.id()), "Deposit failed.");
         }

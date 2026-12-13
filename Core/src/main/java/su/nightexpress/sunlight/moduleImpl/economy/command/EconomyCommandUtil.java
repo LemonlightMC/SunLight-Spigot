@@ -174,7 +174,7 @@ public final class EconomyCommandUtil {
 
     public static void sendConfirm(final EconomyModule module, final Player player, final Currency currency,
             final String operation, final EconomyService.OperationResult result) {
-        module.openConfirmDialog(player, result.confirmation);
+        module.confirmationService().openConfirm(player, result.confirmation);
         module.sendPrefixed(EconomyLang.ERROR_CONFIRM_REQUIRED, player, b -> b
                 .with(EconomyPlaceholders.OPERATION, () -> operation)
                 .with(EconomyPlaceholders.CURRENCY_NAME, () -> currency.name())

@@ -169,11 +169,15 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                 CommandArgumentConstants.string(ARG_CURRENCY,
                                                         info -> currencyIds(module)),
                                                 CommandArgumentConstants.string("field",
-                                                        info -> List.of("name", "symbol", "format", "decimals",
-                                                                "enabled", "exchange", "primary", "start", "min", "max",
-                                                                "rate", "spread", "pay_fee_percent", "pay_fee_fixed",
-                                                                "pay_tax_percent", "exchange_fee_percent",
-                                                                "deposit_fee_percent", "withdraw_fee_percent")),
+                                                        info -> List.of("name", "symbol", "format", "decimals", "decimal_places",
+                                                                "enabled", "exchange", "pay_allowed", "bank_deposit_allowed",
+                                                                "bank_withdraw_allowed", "item_withdraw_allowed", "primary",
+                                                                "start", "min", "max", "rate", "spread",
+                                                                "pay_fee_percent", "pay_fee_fixed", "pay_tax_percent",
+                                                                "exchange_fee_percent", "deposit_fee_percent", "withdraw_fee_percent",
+                                                                "min_pay", "max_pay", "min_exchange", "max_exchange",
+                                                                "min_withdraw", "max_withdraw", "min_deposit", "max_deposit",
+                                                                "transfer_permission", "receive_permission", "own_permission")),
                                                 CommandArgumentConstants.string(ARG_VALUE,
                                                         info -> List.of("true", "false", "0", "1")))
                                         .executes(this::currencyEdit),
@@ -407,6 +411,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
             symbol = "$";
         final Currency c = new Currency(id, name, name, symbol, "%amount% %name%", false, false, true, true, true, 0D,
                 0D, 1_000_000_000D);
+        c.sanitize(module);
         module.dataManager().getCurrencies().put(id, c);
         module.dataManager().saveCurrencies();
         sender.sendMessage("§aCreated currency " + id + ".");
@@ -484,8 +489,13 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 case "symbol" -> c.setSymbol(value);
                 case "format" -> c.setFormat(value);
                 case "decimals" -> c.setDecimals(Boolean.parseBoolean(value));
+                case "decimal_places", "precision" -> c.setDecimalPlaces(Integer.parseInt(value));
                 case "enabled" -> c.setEnabled(Boolean.parseBoolean(value));
                 case "exchange" -> c.setExchangeAllowed(Boolean.parseBoolean(value));
+                case "pay_allowed" -> c.setPayAllowed(Boolean.parseBoolean(value));
+                case "bank_deposit_allowed" -> c.setBankDepositAllowed(Boolean.parseBoolean(value));
+                case "bank_withdraw_allowed" -> c.setBankWithdrawAllowed(Boolean.parseBoolean(value));
+                case "item_withdraw_allowed" -> c.setItemWithdrawAllowed(Boolean.parseBoolean(value));
                 case "primary" -> {
                     if (Boolean.parseBoolean(value)) {
                         module.dataManager().getCurrencies().values().forEach(x -> x.setPrimary(x == c));
@@ -502,11 +512,23 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 case "exchange_fee_percent" -> c.setExchangeFeePercent(Double.parseDouble(value));
                 case "deposit_fee_percent" -> c.setDepositFeePercent(Double.parseDouble(value));
                 case "withdraw_fee_percent" -> c.setWithdrawFeePercent(Double.parseDouble(value));
+                case "min_pay" -> c.setMinPayAmount(Double.parseDouble(value));
+                case "max_pay" -> c.setMaxPayAmount(Double.parseDouble(value));
+                case "min_exchange" -> c.setMinExchangeAmount(Double.parseDouble(value));
+                case "max_exchange" -> c.setMaxExchangeAmount(Double.parseDouble(value));
+                case "min_withdraw" -> c.setMinWithdrawAmount(Double.parseDouble(value));
+                case "max_withdraw" -> c.setMaxWithdrawAmount(Double.parseDouble(value));
+                case "min_deposit" -> c.setMinDepositAmount(Double.parseDouble(value));
+                case "max_deposit" -> c.setMaxDepositAmount(Double.parseDouble(value));
+                case "transfer_permission" -> c.setTransferPermission(value);
+                case "receive_permission" -> c.setReceivePermission(value);
+                case "own_permission" -> c.setOwnPermission(value);
                 default -> {
                     sender.sendMessage("§cUnknown field.");
                     return 0;
                 }
             }
+            c.sanitize();
         } catch (final Exception e) {
             sender.sendMessage("§cInvalid value: " + e.getMessage());
             return 0;

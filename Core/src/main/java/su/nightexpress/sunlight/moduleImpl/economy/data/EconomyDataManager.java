@@ -4,6 +4,7 @@ import su.nightexpress.nightcore.db.statement.condition.Operator;
 import su.nightexpress.nightcore.db.statement.condition.Wheres;
 import su.nightexpress.nightcore.db.table.Table;
 import su.nightexpress.sunlight.data.DataHandler;
+import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
@@ -20,12 +21,13 @@ import static su.nightexpress.sunlight.moduleImpl.economy.data.EconomyQueries.*;
 
 public class EconomyDataManager {
 
+    private final EconomyModule module;
     private final DataHandler dataHandler;
 
-    private Table tableCurrencies;
-    private Table tableAccounts;
-    private Table tableBanks;
-    private Table tableTransactions;
+    private final Table tableCurrencies;
+    private final Table tableAccounts;
+    private final Table tableBanks;
+    private final Table tableTransactions;
 
     private final Map<String, Currency> currencies = new ConcurrentHashMap<>();
     private final Map<UUID, EconomyAccount> accounts = new ConcurrentHashMap<>();
@@ -36,22 +38,24 @@ public class EconomyDataManager {
     private volatile boolean historyLoaded = false;
     private volatile boolean active = false;
 
-    public EconomyDataManager(final DataHandler dataHandler) {
-        this.dataHandler = dataHandler;
-    }
+    public EconomyDataManager(final EconomyModule module) {
+        this.module = module;
+        this.dataHandler = module.plugin().dataHandler();
 
-    public void init(final String tablePrefix) {
         this.active = true;
-        this.tableCurrencies = Table.builder(tablePrefix + "_currencies")
+        this.tableCurrencies = Table.builder("sunlight_eco_currencies")
                 .withColumn(CURRENCY_ID, CURRENCY_DATA)
                 .build();
-        this.tableAccounts = Table.builder(tablePrefix + "_accounts")
+        this.tableAccounts = Table.builder(
+                "sunlight_eco_accounts")
                 .withColumn(ACCOUNT_ID, ACCOUNT_DATA)
                 .build();
-        this.tableBanks = Table.builder(tablePrefix + "_banks")
+        this.tableBanks = Table.builder(
+                "sunlight_eco_banks")
                 .withColumn(BANK_ID, BANK_DATA)
                 .build();
-        this.tableTransactions = Table.builder(tablePrefix + "_transactions")
+        this.tableTransactions = Table.builder(
+                "sunlight_eco_transactions")
                 .withColumn(TX_ID, TX_TIME, TX_SERVER, TX_TYPE, TX_ACTOR_ID, TX_ACTOR_NAME, TX_SOURCE, TX_TARGET,
                         TX_CURRENCY, TX_GROSS, TX_FEE, TX_TAX, TX_NET, TX_STATUS, TX_REASON)
                 .build();
@@ -156,6 +160,10 @@ public class EconomyDataManager {
                 if (currency == null) {
                     continue;
                 }
+                currency.sanitize(module);
+                if (currency.id().isBlank()) {
+                    continue;
+                }
                 this.currencies.put(currency.id(), currency);
                 if (currency.isPrimary()) {
                     if (primaryCurrency != null) {
@@ -168,10 +176,14 @@ public class EconomyDataManager {
         }
         if (this.currencies.isEmpty()) {
             primaryCurrency = Currency.createDefault();
+            primaryCurrency.sanitize(module);
             this.currencies.put(primaryCurrency.id(), primaryCurrency);
         } else if (primaryCurrency == null) {
             primaryCurrency = this.currencies.values().iterator().next();
             primaryCurrency.setPrimary(true);
+        }
+        if (primaryCurrency != null && !primaryCurrency.isEnabled()) {
+            primaryCurrency.setEnabled(true);
         }
 
         // ensure in DB
@@ -231,7 +243,8 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
+            if (this.isInactive())
+                return;
             this.dataHandler.insert(this.tableCurrencies, INSERT_CURRENCY, currency);
         });
     }
@@ -248,7 +261,8 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
+            if (this.isInactive())
+                return;
             this.dataHandler.delete(this.tableCurrencies,
                     Wheres.where(CURRENCY_ID, Operator.EQUALS, o -> currency.id()));
         });
@@ -257,7 +271,7 @@ public class EconomyDataManager {
     public CompletableFuture<Void> saveAccounts(final boolean onlyDirty) {
         final java.util.List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
         for (final EconomyAccount acc : accounts.values()) {
-            if (onlyDirty && !acc.isDirty()) {
+            if (acc == null || (onlyDirty && !acc.isDirty())) {
                 continue;
             }
             futures.add(upsertAccount(acc));
@@ -266,20 +280,31 @@ public class EconomyDataManager {
     }
 
     public CompletableFuture<Void> upsertAccount(final EconomyAccount account) {
-        account.markClean();
+        if (account == null || account.ownerId() == null) {
+            return CompletableFuture.completedFuture(null);
+        }
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
+        account.markClean();
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
-            this.dataHandler.insert(this.tableAccounts, INSERT_ACCOUNT, account);
+            if (this.isInactive()) {
+                account.markDirty();
+                return;
+            }
+            try {
+                this.dataHandler.insert(this.tableAccounts, INSERT_ACCOUNT, account);
+            } catch (final Exception e) {
+                account.markDirty();
+                throw e;
+            }
         });
     }
 
     public CompletableFuture<Void> saveBanks(final boolean onlyDirty) {
         final java.util.List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
         for (final BankAccount bank : banks.values()) {
-            if (onlyDirty && !bank.isDirty()) {
+            if (bank == null || (onlyDirty && !bank.isDirty())) {
                 continue;
             }
             futures.add(upsertBank(bank));
@@ -288,13 +313,24 @@ public class EconomyDataManager {
     }
 
     public CompletableFuture<Void> upsertBank(final BankAccount bank) {
-        bank.markClean();
+        if (bank == null || bank.id() == null || bank.id().isBlank()) {
+            return CompletableFuture.completedFuture(null);
+        }
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
+        bank.markClean();
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
-            this.dataHandler.insert(this.tableBanks, INSERT_BANK, bank);
+            if (this.isInactive()) {
+                bank.markDirty();
+                return;
+            }
+            try {
+                this.dataHandler.insert(this.tableBanks, INSERT_BANK, bank);
+            } catch (final Exception e) {
+                bank.markDirty();
+                throw e;
+            }
         });
     }
 
@@ -307,7 +343,8 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
+            if (this.isInactive())
+                return;
             this.dataHandler.delete(this.tableBanks,
                     Wheres.where(BANK_ID, Operator.EQUALS, o -> bank.id()));
         });
@@ -322,13 +359,16 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
+            if (this.isInactive())
+                return;
             this.dataHandler.delete(this.tableAccounts,
                     Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.ownerId().toString()));
         });
     }
 
-    public synchronized void appendHistory(final TransactionRecord record) {
+    public void appendHistory(final TransactionRecord record) {
+        if (record == null)
+            return;
         synchronized (history) {
             history.add(record);
             trimHistory();
@@ -337,11 +377,12 @@ public class EconomyDataManager {
     }
 
     public CompletableFuture<Void> insertTransaction(final TransactionRecord record) {
-        if (this.isInactive()) {
+        if (record == null || this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
         return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) return;
+            if (this.isInactive())
+                return;
             try {
                 this.dataHandler.insert(this.tableTransactions, INSERT_TX, record);
             } catch (final Exception ignored) {
@@ -350,7 +391,7 @@ public class EconomyDataManager {
         });
     }
 
-    public synchronized void saveHistory() {
+    public void saveHistory() {
         // DB-backed: history is inserted on append; nothing to batch-save.
     }
 

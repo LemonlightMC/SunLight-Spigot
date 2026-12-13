@@ -22,17 +22,18 @@ public class BankAccount {
     }
 
     private String id;
-    private String name;
-    private UUID ownerId;
-    private Type type = Type.PERSONAL;
-    private boolean frozen = false;
+    private volatile String name;
+    private volatile UUID ownerId;
+    private volatile Type type = Type.PERSONAL;
+    private volatile boolean frozen = false;
     private final Map<UUID, BankMember> members = new ConcurrentHashMap<>();
     private final Map<String, Double> balances = new ConcurrentHashMap<>();
 
     // limits/controls: -1 disables
-    private double dailyWithdrawLimit = -1D;
-    private double dailyDepositLimit = -1D;
-    private double approvalThreshold = -1D;
+    private volatile double dailyWithdrawLimit = -1D;
+    private volatile double dailyDepositLimit = -1D;
+    private volatile double approvalThreshold = -1D;
+    private int memberLimit = -1;
 
     // audit/tracking
     private final List<String> auditLog = Collections.synchronizedList(new ArrayList<>());
@@ -43,7 +44,7 @@ public class BankAccount {
     private final List<BankInvite> invites = Collections.synchronizedList(new ArrayList<>());
     private final List<BankWithdrawalRequest> withdrawalRequests = Collections.synchronizedList(new ArrayList<>());
 
-    private transient boolean dirty;
+    private transient volatile boolean dirty;
 
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
@@ -95,7 +96,7 @@ public class BankAccount {
     }
 
     public boolean hasPerm(final UUID uuid, final BankPerm... perm) {
-        if (uuid == null || perm == null) {
+        if (uuid == null || perm == null || perm.length == 0) {
             return false;
         }
         if (ownerId.equals(uuid)) {
@@ -106,7 +107,9 @@ public class BankAccount {
             return false;
         }
         for (final BankPerm currentPerm : perm) {
-            return member.hasPerm(currentPerm);
+            if (currentPerm != null && member.hasPerm(currentPerm)) {
+                return true;
+            }
         }
         return false;
     }
@@ -350,7 +353,10 @@ public class BankAccount {
 
     public void pruneExpired() {
         synchronized (invites) {
+            final int before = invites.size();
             invites.removeIf(BankInvite::isExpired);
+            if (invites.size() != before)
+                dirty = true;
         }
         synchronized (withdrawalRequests) {
             for (int i = 0; i < withdrawalRequests.size(); i++) {
@@ -364,8 +370,9 @@ public class BankAccount {
     }
 
     public List<BankInvite> invites() {
+        pruneExpired();
         synchronized (invites) {
-            return invites;
+            return new ArrayList<>(invites);
         }
     }
 
@@ -465,11 +472,32 @@ public class BankAccount {
     }
 
     public void addAudit(final String entry) {
-        auditLog.add(System.currentTimeMillis() + "|" + entry);
-        while (auditLog.size() > 200) {
-            auditLog.remove(0);
+        addAudit(entry, 200);
+    }
+
+    public void addAudit(final String entry, final int cap) {
+        final String safe = entry == null ? "" : entry.replace('\n', ' ').replace('\r', ' ');
+        synchronized (this.auditLog) {
+            this.auditLog.add(System.currentTimeMillis() + "|" + safe);
+            final int limit = Math.max(20, cap);
+            while (this.auditLog.size() > limit) {
+                this.auditLog.remove(0);
+            }
         }
-        dirty = true;
+        this.dirty = true;
+    }
+
+    public boolean canAddMember() {
+        return this.memberLimit < 0 || this.members.size() < this.memberLimit;
+    }
+
+    public int memberLimit() {
+        return this.memberLimit;
+    }
+
+    public void setMemberLimit(final int memberLimit) {
+        this.memberLimit = memberLimit;
+        this.dirty = true;
     }
 
     public List<String> auditLog() {
@@ -494,7 +522,10 @@ public class BankAccount {
     }
 
     public void setName(final String name) {
+        if (name == null || name.isBlank())
+            return;
         this.name = name;
+        this.dirty = true;
     }
 
     public UUID ownerId() {
@@ -514,38 +545,40 @@ public class BankAccount {
     }
 
     public void setOwner(final UUID newOwnerId) {
-        if (ownerId == null || newOwnerId.equals(this.ownerId)) {
+        if (newOwnerId == null || newOwnerId.equals(this.ownerId)) {
             return;
         }
-        final BankMember oldOwner = members.get(this.ownerId);
-        oldOwner.setRole(Role.MANAGER);
+        final UUID oldOwnerId = this.ownerId;
+        if (oldOwnerId != null) {
+            this.members.compute(oldOwnerId, (k, member) -> {
+                if (member == null)
+                    return new BankMember(oldOwnerId, Role.MANAGER);
+                member.setRole(Role.MANAGER);
+                return member;
+            });
+        }
         this.ownerId = newOwnerId;
-        members.compute(newOwnerId, (k, member) -> {
+        this.members.compute(newOwnerId, (k, member) -> {
             if (member == null) {
                 return new BankMember(newOwnerId, Role.OWNER);
-            } else {
-                member.setRole(Role.OWNER);
-                return member;
             }
+            member.setRole(Role.OWNER);
+            return member;
         });
         this.dirty = true;
     }
 
     public void setOwner(final Player newOwner) {
-        if (ownerId == null || newOwner.getUniqueId().equals(this.ownerId)) {
+        if (newOwner == null)
             return;
+        final UUID newOwnerId = newOwner.getUniqueId();
+        if (newOwnerId.equals(this.ownerId))
+            return;
+        setOwner(newOwnerId);
+        final BankMember member = this.members.get(newOwnerId);
+        if (member != null && (member.name() == null || member.name().isBlank())) {
+            this.members.put(newOwnerId, new BankMember(newOwnerId, newOwner.getName(), Role.OWNER));
         }
-        final BankMember oldOwner = members.get(this.ownerId);
-        oldOwner.setRole(Role.MANAGER);
-        this.ownerId = newOwner.getUniqueId();
-        members.compute(this.ownerId, (k, member) -> {
-            if (member == null) {
-                return new BankMember(this.ownerId, newOwner.getName(), Role.OWNER);
-            } else {
-                member.setRole(Role.OWNER);
-                return member;
-            }
-        });
         this.dirty = true;
     }
 

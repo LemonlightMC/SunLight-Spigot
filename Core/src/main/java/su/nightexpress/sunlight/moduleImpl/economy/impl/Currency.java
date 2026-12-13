@@ -2,6 +2,8 @@ package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
 import java.util.Locale;
 
+import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+
 public class Currency {
 
     private String id;
@@ -10,11 +12,15 @@ public class Currency {
     private String symbol;
     private String format;
 
-    private boolean decimals;
+    private int decimalPlaces = 0;
     private boolean primary;
     private boolean enabled;
     private boolean exchangeAllowed;
     private boolean leaderboardEnabled;
+    private boolean payAllowed = true;
+    private boolean bankDepositAllowed = true;
+    private boolean bankWithdrawAllowed = true;
+    private boolean itemWithdrawAllowed = true;
 
     // balance
     private double startBalance;
@@ -32,15 +38,18 @@ public class Currency {
     private double payTaxPercent = -1D;
     private double exchangeFeePercent = -1D;
     private double depositFeePercent = -1D;
-    private double withdrawFeePercent = -1D;
+    private double withdrawBankFeePercent = -1D;
+    private double withdrawItemFeePercent = -1D;
 
     // Per-currency operation limits (-1 disables)
-    private double minPayAmount = -1D;
-    private double maxPayAmount = -1D;
-    private double minExchangeAmount = -1D;
-    private double maxExchangeAmount = -1D;
-    private double minWithdrawAmount = -1D;
-    private double maxWithdrawAmount = -1D;
+    private double minPayAmount = Double.MIN_VALUE;
+    private double maxPayAmount = Double.MAX_VALUE;
+    private double minExchangeAmount = Double.MAX_VALUE;
+    private double maxExchangeAmount = Double.MAX_VALUE;
+    private double minWithdrawAmount = Double.MIN_VALUE;
+    private double maxWithdrawAmount = Double.MAX_VALUE;
+    private double minDepositAmount = Double.MIN_VALUE;
+    private double maxDepositAmount = Double.MAX_VALUE;
 
     // Permission/ownership controls (empty => no extra restriction beyond module
     // perms)
@@ -58,12 +67,32 @@ public class Currency {
             final boolean decimals, final boolean primary, final boolean enabled, final boolean exchangeAllowed,
             final boolean leaderboardEnabled, final double startBalance, final double minBalance,
             final double maxBalance) {
-        this.id = id.toLowerCase(Locale.ROOT);
+        this.id = prepare(id);
         this.name = name;
         this.namePlural = namePlural;
         this.symbol = symbol;
         this.format = format;
-        this.decimals = decimals;
+        this.decimalPlaces = decimals ? 2 : 0;
+        this.primary = primary;
+        this.enabled = enabled;
+        this.exchangeAllowed = exchangeAllowed;
+        this.leaderboardEnabled = leaderboardEnabled;
+        this.startBalance = startBalance;
+        this.minBalance = minBalance;
+        this.maxBalance = maxBalance;
+    }
+
+    public Currency(final String id, final String name, final String namePlural, final String symbol,
+            final String format,
+            final int decimalPlaces, final boolean primary, final boolean enabled, final boolean exchangeAllowed,
+            final boolean leaderboardEnabled, final double startBalance, final double minBalance,
+            final double maxBalance) {
+        this.id = prepare(id);
+        this.name = name;
+        this.namePlural = namePlural;
+        this.symbol = symbol;
+        this.format = format;
+        this.decimalPlaces = decimalPlaces;
         this.primary = primary;
         this.enabled = enabled;
         this.exchangeAllowed = exchangeAllowed;
@@ -80,22 +109,120 @@ public class Currency {
 
     public static String prepare(final String currencyId) {
         if (currencyId == null || currencyId.isEmpty()) {
-            return "";
+            return null;
         }
         return currencyId.trim().toLowerCase(Locale.ROOT);
     }
 
+    public void sanitize(final EconomyModule module) {
+        this.id = prepare(this.id);
+        if (this.name == null || this.name.isBlank()) {
+            this.name = this.id.isBlank() ? "Money" : this.id;
+        }
+        if (this.namePlural == null || this.namePlural.isBlank()) {
+            this.namePlural = this.name;
+        }
+        if (this.symbol == null || this.symbol.isBlank()) {
+            this.symbol = "";
+        }
+        if (this.format == null || this.format.isBlank()) {
+            this.format = "%symbol%%amount%";
+        }
+        this.decimalPlaces = Math.max(0, Math.min(8, this.decimalPlaces));
+
+        if (minBalance > Double.MAX_VALUE) {
+            this.minBalance = Double.MAX_VALUE;
+        }
+        if (minBalance < Double.MIN_VALUE) {
+            this.minBalance = Double.MIN_VALUE;
+        }
+        if (maxBalance > Double.MAX_VALUE) {
+            this.maxBalance = Double.MAX_VALUE;
+        }
+        if (maxBalance < Double.MIN_VALUE) {
+            this.maxBalance = Double.MIN_VALUE;
+        }
+        if (this.maxBalance < this.minBalance) {
+            final double temp = this.minBalance;
+            this.minBalance = this.maxBalance;
+            this.maxBalance = temp;
+        }
+        this.startBalance = Math.max(Math.min(startBalance, maxBalance), minBalance);
+        this.exchangeSpreadPercent = Math.max(0, Math.min(100D, exchangeSpreadPercent));
+        this.payFeePercent = sanitizePercent(this.payFeePercent, module.settings().paymentFeePercent());
+        this.payTaxPercent = sanitizePercent(this.payTaxPercent, module.settings().paymentTaxPercent());
+        this.exchangeFeePercent = sanitizePercent(this.exchangeFeePercent, module.settings().exchangeFeePercent());
+        this.depositFeePercent = sanitizePercent(this.depositFeePercent, module.settings().depositFeePercent());
+        this.withdrawBankFeePercent = sanitizePercent(this.withdrawBankFeePercent,
+                module.settings().withdrawBankFeePercent());
+        this.withdrawItemFeePercent = sanitizePercent(this.withdrawItemFeePercent,
+                module.settings().withdrawItemFeePercent());
+
+        this.payFeeFixed = sanitizeAmount(this.payFeeFixed, module.settings().paymentFeeFixed());
+        this.minPayAmount = sanitizeAmount(this.minPayAmount, module.settings().payMinAmount());
+        this.maxPayAmount = sanitizeAmount(this.maxPayAmount, module.settings().payMaxAmount());
+        this.minExchangeAmount = sanitizeAmount(this.minExchangeAmount, module.settings().exchangeMinAmount());
+        this.maxExchangeAmount = sanitizeAmount(this.maxExchangeAmount, module.settings().exchangeMaxAmount());
+        this.minWithdrawAmount = sanitizeAmount(this.minWithdrawAmount, module.settings().withdrawMaxAmount());
+        this.maxWithdrawAmount = sanitizeAmount(this.maxWithdrawAmount, module.settings().withdrawMinAmount());
+        this.minDepositAmount = sanitizeAmount(this.minDepositAmount, 0);
+        this.maxDepositAmount = sanitizeAmount(this.maxDepositAmount, Double.MAX_VALUE);
+
+        if (this.minPayAmount >= 0D && this.maxPayAmount >= 0D && this.maxPayAmount < this.minPayAmount) {
+            this.maxPayAmount = this.minPayAmount;
+        }
+        if (this.minExchangeAmount >= 0D && this.maxExchangeAmount >= 0D
+                && this.maxExchangeAmount < this.minExchangeAmount) {
+            this.maxExchangeAmount = this.minExchangeAmount;
+        }
+        if (this.minWithdrawAmount >= 0D && this.maxWithdrawAmount >= 0D
+                && this.maxWithdrawAmount < this.minWithdrawAmount) {
+            this.maxWithdrawAmount = this.minWithdrawAmount;
+        }
+        if (this.minDepositAmount >= 0D && this.maxDepositAmount >= 0D
+                && this.maxDepositAmount < this.minDepositAmount) {
+            this.maxDepositAmount = this.minDepositAmount;
+        }
+        if (this.transferPermission != null || transferPermission.isBlank()) {
+            this.transferPermission = null;
+        }
+        if (this.receivePermission != null || receivePermission.isBlank()) {
+            this.receivePermission = null;
+        }
+        if (this.ownPermission != null || ownPermission.isBlank()) {
+            this.ownPermission = null;
+        }
+    }
+
+    private static double sanitizePercent(final double v, final double def) {
+        return !Double.isFinite(v) || v < 0D ? def : Math.min(100D, v);
+    }
+
+    private static double sanitizeAmount(final double v, final double def) {
+        return !Double.isFinite(v) || v < 0D ? def : v;
+    }
+
     public String format(final double amount) {
-        final String num = this.decimals ? String.format(Locale.US, "%.2f", amount)
-                : String.valueOf(Math.round(amount));
+        final double normalized = this.normalizeForDisplay(amount);
+        final String num;
+        if (this.decimalPlaces() <= 0) {
+            num = String.valueOf(Math.round(normalized));
+        } else {
+            num = String.format(Locale.US, "%." + this.decimalPlaces() + "f", normalized);
+        }
         return this.format.replace("%symbol%", this.symbol == null ? "" : this.symbol)
                 .replace("%amount%", num)
-                .replace("%name%", Math.abs(amount - 1D) < 1e-9 ? this.name : this.namePlural)
+                .replace("%name%", Math.abs(normalized - 1D) < 1e-9 ? this.name : this.namePlural)
                 .replace("%id%", this.id);
     }
 
     public double normalize(final double amount) {
-        double value = this.decimals ? Math.round(amount * 100D) / 100D : Math.floor(amount);
+        if (!Double.isFinite(amount)) {
+            return this.minBalance;
+        }
+        final int places = this.decimalPlaces();
+        final double factor = Math.pow(10D, places);
+        double value = places <= 0 ? Math.floor(amount) : Math.round(amount * factor) / factor;
         if (value < this.minBalance) {
             value = this.minBalance;
         }
@@ -105,8 +232,26 @@ public class Currency {
         return value;
     }
 
+    private double normalizeForDisplay(final double amount) {
+        if (!Double.isFinite(amount)) {
+            return 0D;
+        }
+        if (decimalPlaces == 0) {
+            return Math.floor(amount);
+        }
+        final double factor = Math.pow(10D, decimalPlaces);
+        return Math.round(amount * factor) / factor;
+    }
+
     public boolean isUsable() {
         return this.enabled;
+    }
+
+    public boolean hasPermission(final org.bukkit.entity.Player player, final String permission) {
+        if (permission == null) {
+            return true;
+        }
+        return player != null && player.hasPermission(permission);
     }
 
     public String id() {
@@ -145,12 +290,12 @@ public class Currency {
         this.format = format;
     }
 
-    public boolean isDecimals() {
-        return decimals;
+    public int decimalPlaces() {
+        return Math.max(0, Math.min(8, this.decimalPlaces));
     }
 
-    public void setDecimals(final boolean decimals) {
-        this.decimals = decimals;
+    public void setDecimalPlaces(final int decimalPlaces) {
+        this.decimalPlaces = Math.max(0, Math.min(8, decimalPlaces));
     }
 
     public boolean isPrimary() {
@@ -183,6 +328,38 @@ public class Currency {
 
     public void setLeaderboardEnabled(final boolean leaderboardEnabled) {
         this.leaderboardEnabled = leaderboardEnabled;
+    }
+
+    public boolean isPayAllowed() {
+        return payAllowed;
+    }
+
+    public void setPayAllowed(final boolean payAllowed) {
+        this.payAllowed = payAllowed;
+    }
+
+    public boolean isBankDepositAllowed() {
+        return bankDepositAllowed;
+    }
+
+    public void setBankDepositAllowed(final boolean bankDepositAllowed) {
+        this.bankDepositAllowed = bankDepositAllowed;
+    }
+
+    public boolean isBankWithdrawAllowed() {
+        return bankWithdrawAllowed;
+    }
+
+    public void setBankWithdrawAllowed(final boolean bankWithdrawAllowed) {
+        this.bankWithdrawAllowed = bankWithdrawAllowed;
+    }
+
+    public boolean isItemWithdrawAllowed() {
+        return itemWithdrawAllowed;
+    }
+
+    public void setItemWithdrawAllowed(final boolean itemWithdrawAllowed) {
+        this.itemWithdrawAllowed = itemWithdrawAllowed;
     }
 
     public double startBalance() {
@@ -265,12 +442,20 @@ public class Currency {
         this.depositFeePercent = depositFeePercent;
     }
 
-    public double withdrawFeePercent() {
-        return withdrawFeePercent;
+    public double withdrawBankFeePercent() {
+        return withdrawBankFeePercent;
     }
 
-    public void setWithdrawFeePercent(final double withdrawFeePercent) {
-        this.withdrawFeePercent = withdrawFeePercent;
+    public void setWithdrawBankFeePercent(final double withdrawBankFeePercent) {
+        this.withdrawBankFeePercent = withdrawBankFeePercent;
+    }
+
+    public double withdrawItemFeePercent() {
+        return withdrawItemFeePercent;
+    }
+
+    public void setWithdrawItemFeePercent(final double withdrawItemFeePercent) {
+        this.withdrawItemFeePercent = withdrawItemFeePercent;
     }
 
     public double minPayAmount() {
@@ -321,7 +506,23 @@ public class Currency {
         this.maxWithdrawAmount = maxWithdrawAmount;
     }
 
-    public String getTransferPermission() {
+    public double minDepositAmount() {
+        return minDepositAmount;
+    }
+
+    public void setMinDepositAmount(final double minDepositAmount) {
+        this.minDepositAmount = minDepositAmount;
+    }
+
+    public double maxDepositAmount() {
+        return maxDepositAmount;
+    }
+
+    public void setMaxDepositAmount(final double maxDepositAmount) {
+        this.maxDepositAmount = maxDepositAmount;
+    }
+
+    public String transferPermission() {
         return transferPermission == null ? "" : transferPermission;
     }
 
@@ -329,7 +530,7 @@ public class Currency {
         this.transferPermission = transferPermission;
     }
 
-    public String getReceivePermission() {
+    public String receivePermission() {
         return receivePermission == null ? "" : receivePermission;
     }
 
@@ -337,7 +538,7 @@ public class Currency {
         this.receivePermission = receivePermission;
     }
 
-    public String getOwnPermission() {
+    public String ownPermission() {
         return ownPermission == null ? "" : ownPermission;
     }
 
