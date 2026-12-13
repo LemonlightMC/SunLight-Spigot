@@ -83,8 +83,7 @@ public class UserManager extends AbstractUserManager<SunLightPlugin, SunUser> {
         if (target != null)
             return CompletableFuture.completedFuture(target);
 
-        return CompletableFuture
-                .supplyAsync(() -> this.plugin.internals().map(nms -> nms.loadPlayerData(id, name)).orElse(null));
+        return this.dataHandler.supplyDb(() -> this.plugin.internals().map(nms -> nms.loadPlayerData(id, name)).orElse(null));
     }
 
     public CompletableFuture<UserInfo> loadTargetProfile(String playerName) {
@@ -98,7 +97,7 @@ public class UserManager extends AbstractUserManager<SunLightPlugin, SunUser> {
             return CompletableFuture.completedFuture(new UserInfo(user.getId(), user.getName()));
         }
 
-        return CompletableFuture.supplyAsync(() -> this.dataHandler.loadProfile(playerName).orElse(null));
+        return this.dataHandler.supplyDb(() -> this.dataHandler.loadProfile(playerName).orElse(null));
     }
 
     public CompletableFuture<InetAddress> loadInetAddress(UUID playerId) {
@@ -110,7 +109,7 @@ public class UserManager extends AbstractUserManager<SunLightPlugin, SunUser> {
         if (cached.isPresent())
             return CompletableFuture.completedFuture(cached.get().getLatestAddress().orElse(null));
 
-        return CompletableFuture.supplyAsync(() -> this.dataHandler.loadInetAddress(playerId).orElse(null));
+        return this.dataHandler.supplyDb(() -> this.dataHandler.loadInetAddress(playerId).orElse(null));
     }
 
 }

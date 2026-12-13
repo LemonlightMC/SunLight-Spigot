@@ -230,31 +230,25 @@ public class EconomyDataManager {
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
-            this.dataHandler.delete(this.tableCurrencies,
-                    Wheres.where(CURRENCY_ID, Operator.EQUALS, o -> currency.id()));
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             this.dataHandler.insert(this.tableCurrencies, INSERT_CURRENCY, currency);
         });
     }
 
-    public void deleteCurrency(final Currency currency) {
+    public CompletableFuture<Void> deleteCurrency(final Currency currency) {
         if (currency == null) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
         if (currency.equals(primaryCurrency)) {
             primaryCurrency = null;
         }
         this.currencies.remove(currency.id());
         if (this.isInactive()) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             this.dataHandler.delete(this.tableCurrencies,
                     Wheres.where(CURRENCY_ID, Operator.EQUALS, o -> currency.id()));
         });
@@ -276,12 +270,8 @@ public class EconomyDataManager {
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
-            this.dataHandler.delete(this.tableAccounts,
-                    Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.ownerId().toString()));
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             this.dataHandler.insert(this.tableAccounts, INSERT_ACCOUNT, account);
         });
     }
@@ -302,44 +292,37 @@ public class EconomyDataManager {
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
-            this.dataHandler.delete(this.tableBanks, Wheres.where(BANK_ID, Operator.EQUALS, o -> bank.id()));
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             this.dataHandler.insert(this.tableBanks, INSERT_BANK, bank);
         });
     }
 
-    public void deleteBank(final BankAccount bank) {
+    public CompletableFuture<Void> deleteBank(final BankAccount bank) {
         if (bank == null) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
         this.banks.remove(bank.id());
         if (this.isInactive()) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             this.dataHandler.delete(this.tableBanks,
                     Wheres.where(BANK_ID, Operator.EQUALS, o -> bank.id()));
         });
     }
 
-    public void deleteAccount(final EconomyAccount account) {
+    public CompletableFuture<Void> deleteAccount(final EconomyAccount account) {
         if (account == null) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
         this.accounts.remove(account.ownerId());
         if (this.isInactive()) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             this.dataHandler.delete(this.tableAccounts,
                     Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.ownerId().toString()));
         });
@@ -353,14 +336,12 @@ public class EconomyDataManager {
         insertTransaction(record);
     }
 
-    public void insertTransaction(final TransactionRecord record) {
+    public CompletableFuture<Void> insertTransaction(final TransactionRecord record) {
         if (this.isInactive()) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture.runAsync(() -> {
-            if (this.isInactive()) {
-                return;
-            }
+        return this.dataHandler.runDb(() -> {
+            if (this.isInactive()) return;
             try {
                 this.dataHandler.insert(this.tableTransactions, INSERT_TX, record);
             } catch (final Exception ignored) {
@@ -373,12 +354,12 @@ public class EconomyDataManager {
         // DB-backed: history is inserted on append; nothing to batch-save.
     }
 
-    public void saveAccount(final EconomyAccount account) {
-        upsertAccount(account);
+    public CompletableFuture<Void> saveAccount(final EconomyAccount account) {
+        return upsertAccount(account);
     }
 
-    public void saveBank(final BankAccount bank) {
-        upsertBank(bank);
+    public CompletableFuture<Void> saveBank(final BankAccount bank) {
+        return upsertBank(bank);
     }
 
     public Map<String, Currency> getCurrencies() {

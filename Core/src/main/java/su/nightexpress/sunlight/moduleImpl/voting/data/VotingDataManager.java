@@ -263,16 +263,16 @@ public class VotingDataManager {
     // -----------------------------------------------------------------------------------
 
     public void insertVote(final Vote vote) {
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableVotes, VotingQueries.INSERT_VOTE, vote));
+        this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableVotes, VotingQueries.INSERT_VOTE, vote));
     }
 
     public void updateVote(final Vote vote) {
-        CompletableFuture.runAsync(() -> this.dataHandler.update(this.tableVotes, VotingQueries.UPDATE_VOTE, vote,
+        this.dataHandler.runDb(() -> this.dataHandler.update(this.tableVotes, VotingQueries.UPDATE_VOTE, vote,
                 Wheres.whereUUID(COLUMN_VOTE_ID, Vote::getId)));
     }
 
     public void insertOption(final UUID voteId, final VoteOption option) {
-        CompletableFuture.runAsync(
+        this.dataHandler.runDb(
                 () -> this.dataHandler.insert(this.tableOptions, VotingQueries.INSERT_OPTION, row(voteId, option)));
     }
 
@@ -283,7 +283,7 @@ public class VotingDataManager {
         final String key = option.getKey().toLowerCase(java.util.Locale.ROOT);
         final Wheres<OptionRow> where = Wheres.whereUUID(COLUMN_OPTION_VOTE, (OptionRow o) -> voteId);
         where.and(COLUMN_OPTION_KEY, Operator.EQUALS_IGNORE_CASE, o -> (Object) key);
-        CompletableFuture.runAsync(() -> this.dataHandler.update(this.tableOptions, VotingQueries.UPDATE_OPTION,
+        this.dataHandler.runDb(() -> this.dataHandler.update(this.tableOptions, VotingQueries.UPDATE_OPTION,
                 row(voteId, option), where));
     }
 
@@ -299,11 +299,11 @@ public class VotingDataManager {
         final String key = optionKey.toLowerCase(java.util.Locale.ROOT);
         final Wheres<Object> where = Wheres.whereUUID(COLUMN_OPTION_VOTE, o -> voteId);
         where.and(COLUMN_OPTION_KEY, Operator.EQUALS_IGNORE_CASE, o -> (Object) key);
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableOptions, where));
+        this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableOptions, where));
     }
 
     public void deleteVote(final Vote vote) {
-        CompletableFuture.runAsync(() -> {
+        this.dataHandler.runDb(() -> {
             this.deleteBallotsSync(vote.getId());
             this.dataHandler.delete(this.tableOptions, Wheres.whereUUID(COLUMN_OPTION_VOTE, o -> vote.getId()));
             this.dataHandler.delete(this.tableVotes, vote, Wheres.whereUUID(COLUMN_VOTE_ID, Vote::getId));
@@ -329,11 +329,11 @@ public class VotingDataManager {
         final Wheres<Object> where = Wheres.whereUUID(COLUMN_BALLOT_VOTE, o -> voteId);
         where.and(COLUMN_BALLOT_PLAYER, Operator.EQUALS, o -> (Object) playerId.toString());
         where.and(COLUMN_BALLOT_OPTION, Operator.EQUALS_IGNORE_CASE, o -> (Object) key);
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableBallots, where));
+        this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableBallots, where));
     }
 
     public void deleteBallots(final UUID voteId) {
-        CompletableFuture.runAsync(() -> this.deleteBallotsSync(voteId));
+        this.dataHandler.runDb(() -> this.deleteBallotsSync(voteId));
     }
 
     private void deleteBallotsSync(final UUID voteId) {
@@ -356,7 +356,7 @@ public class VotingDataManager {
             return;
         }
         final NotifyPref pref = new NotifyPref(playerId, enabled);
-        CompletableFuture.runAsync(() -> {
+        this.dataHandler.runDb(() -> {
             this.dataHandler.insert(this.tablePrefs, VotingQueries.INSERT_PREF, pref);
             // Insert upserts on the derived PK; update as well so a non-derived stored row
             // still flips.

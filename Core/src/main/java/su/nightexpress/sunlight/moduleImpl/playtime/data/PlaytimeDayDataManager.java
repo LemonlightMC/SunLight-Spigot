@@ -49,28 +49,28 @@ public class PlaytimeDayDataManager {
                 SelectStatement.builder(PlaytimeDayQueries.ROW_MAPPER).build(), wheres);
     }
 
-    public void save(Collection<PlaytimeDay> rows) {
+    public CompletableFuture<Void> save(Collection<PlaytimeDay> rows) {
         if (rows.isEmpty()) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.table, PlaytimeDayQueries.UPSERT, rows));
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.table, PlaytimeDayQueries.UPSERT, rows));
     }
 
-    public void deleteOlderThan(UUID playerId, long cutoffDay) {
+    public CompletableFuture<Void> deleteOlderThan(UUID playerId, long cutoffDay) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId)
                 .and(PlaytimeDayColumns.DAY, Operator.SMALLER, o -> cutoffDay);
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.table, wheres));
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.table, wheres));
     }
 
-    public void deleteRange(UUID playerId, long fromDay, long toDay) {
+    public CompletableFuture<Void> deleteRange(UUID playerId, long fromDay, long toDay) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId)
                 .and(PlaytimeDayColumns.DAY, Operator.GREATER_OR_EQUAL, o -> fromDay)
                 .and(PlaytimeDayColumns.DAY, Operator.SMALLER_OR_EQUAL, o -> toDay);
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.table, wheres));
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.table, wheres));
     }
 
-    public void deleteAll(UUID playerId) {
+    public CompletableFuture<Void> deleteAll(UUID playerId) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId);
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.table, wheres));
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.table, wheres));
     }
 }

@@ -39,6 +39,7 @@ public class EconomyQueries {
     public static final InsertStatement<Currency> INSERT_CURRENCY = InsertStatement.builder(Currency.class)
             .setString(CURRENCY_ID, Currency::id)
             .setString(CURRENCY_DATA, c -> DataHandler.GSON.toJson(c))
+            .updateOnConflict()
             .build();
 
     public static final SelectStatement<Currency> SELECT_CURRENCY = SelectStatement.builder(CURRENCY_LOADER).build();
@@ -60,6 +61,7 @@ public class EconomyQueries {
     public static final InsertStatement<EconomyAccount> INSERT_ACCOUNT = InsertStatement.builder(EconomyAccount.class)
             .setUUID(ACCOUNT_ID, EconomyAccount::ownerId)
             .setString(ACCOUNT_DATA, a -> DataHandler.GSON.toJson(a))
+            .updateOnConflict()
             .build();
 
     public static final SelectStatement<EconomyAccount> SELECT_ACCOUNT = SelectStatement.builder(ACCOUNT_LOADER)
@@ -82,6 +84,7 @@ public class EconomyQueries {
     public static final InsertStatement<BankAccount> INSERT_BANK = InsertStatement.builder(BankAccount.class)
             .setString(BANK_ID, BankAccount::id)
             .setString(BANK_DATA, b -> DataHandler.GSON.toJson(b))
+            .updateOnConflict()
             .build();
 
     public static final SelectStatement<BankAccount> SELECT_BANK = SelectStatement.builder(BANK_LOADER).build();
@@ -134,6 +137,7 @@ public class EconomyQueries {
             .setDouble(TX_NET, TransactionRecord::net)
             .setString(TX_STATUS, TransactionRecord::status)
             .setString(TX_REASON, TransactionRecord::reason)
+            .updateOnConflict()
             .build();
 
     public static final SelectStatement<TransactionRecord> SELECT_TX = SelectStatement.builder(TX_LOADER).build();

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public class KitDataColumns {
 
-    public static final Column<UUID>   PLAYER_ID     = Column.uuidType("playerId").build();
-    public static final Column<String> KIT_ID        = Column.stringType("kitId", 64).build();
+    public static final Column<UUID>   PLAYER_ID     = Column.uuidType("playerId").primaryKey().build();
+    public static final Column<String> KIT_ID        = Column.stringType("kitId", 64).primaryKey().build();
     public static final Column<Long>   COOLDOWN_DATE = Column.longType("cooldownDate").build();
 }

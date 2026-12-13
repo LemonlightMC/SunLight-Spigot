@@ -643,14 +643,14 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return false;
 
-        CompletableFuture.supplyAsync(() -> this.mailDataManager.getMails(player.getUniqueId()))
+        this.dataHandler.supplyDb(() -> this.mailDataManager.getMails(player.getUniqueId()))
                 .thenAcceptAsync(mails -> {
                     if (mails.isEmpty()) {
                         this.sendPrefixed(ChatLang.MAIL_READ_EMPTY, player);
                         return;
                     }
                     this.printMails(player, mails);
-                    CompletableFuture.runAsync(() -> {
+                    this.dataHandler.runDb(() -> {
                         if (this.mailDataManager != null)
                             this.mailDataManager.deleteMails(player.getUniqueId());
                     }).whenComplete(Utils::printStacktrace);
@@ -662,7 +662,7 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return;
 
-        CompletableFuture.runAsync(() -> this.mailDataManager.deleteMails(player.getUniqueId()))
+        this.dataHandler.runDb(() -> this.mailDataManager.deleteMails(player.getUniqueId()))
                 .thenRunAsync(() -> this.sendPrefixed(ChatLang.MAIL_CLEAR_DONE, player), this.plugin::runTask)
                 .whenComplete(Utils::printStacktrace);
     }
@@ -671,7 +671,7 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return;
 
-        CompletableFuture.supplyAsync(() -> this.mailDataManager.getMails(player.getUniqueId()))
+        this.dataHandler.supplyDb(() -> this.mailDataManager.getMails(player.getUniqueId()))
                 .thenAcceptAsync(mails -> {
                     if (mails.isEmpty())
                         return;
@@ -679,7 +679,7 @@ public class ChatModule extends Module implements ChatProvider {
                     this.printMails(player, mails);
                     this.sendPrefixed(ChatLang.MAIL_NOTIFY, player,
                             builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> String.valueOf(mails.size())));
-                    CompletableFuture.runAsync(() -> {
+                    this.dataHandler.runDb(() -> {
                         if (this.mailDataManager != null)
                             this.mailDataManager.deleteMails(player.getUniqueId());
                     }).whenComplete(Utils::printStacktrace);

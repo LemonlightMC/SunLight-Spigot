@@ -37,34 +37,18 @@ public class KitDataManager {
                 SelectStatement.builder(KitDataQueries.KIT_DATA_ROW_MAPPER).build());
     }
 
-    public void addData(KitData data) {
-        CompletableFuture.runAsync(
+    public CompletableFuture<Void> addData(KitData data) {
+        return this.dataHandler.runDb(
                 () -> this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data));
     }
 
-    public void saveData(Collection<KitData> data) {
-        Wheres<KitData> wheres = Wheres
-                .whereUUID(KitDataColumns.PLAYER_ID, KitData::getPlayerId)
-                .and(KitDataColumns.KIT_ID, Operator.EQUALS_IGNORE_CASE, KitData::getKitId);
-
-        CompletableFuture.runAsync(
-                () -> this.dataHandler.update(this.dataTable, KitDataQueries.KIT_DATA_UPDATE_STATEMENT, data, wheres));
+    public CompletableFuture<Void> saveData(Collection<KitData> data) {
+        return this.dataHandler.runDb(
+                () -> this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data));
     }
 
-    /*
-     * public void deleteData( KitData data) {
-     * Wheres<Object> wheres = Wheres
-     * .where(KitDataColumns.PLAYER_ID, Operator.EQUALS, o -> data.getPlayerId())
-     * .and(KitDataColumns.KIT_ID, Operator.EQUALS_IGNORE_CASE, o ->
-     * data.getKitId());
-     * 
-     * this.dataHandler.delete(this.dataTable, wheres);
-     * }
-     */
-
-    public void deleteData(String kitId) {
+    public CompletableFuture<Void> deleteData(String kitId) {
         Wheres<Object> wheres = Wheres.where(KitDataColumns.KIT_ID, Operator.EQUALS_IGNORE_CASE, o -> kitId);
-
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.dataTable, wheres));
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.dataTable, wheres));
     }
 }

@@ -100,6 +100,7 @@ public class HomesQueries {
             .setString(HomeColumns.TYPE, home -> home.getType().name())
             .setString(HomeColumns.INVITED_PLAYERS, home -> DataHandler.GSON.toJson(home.getInvitedPlayers()))
             .setBoolean(HomeColumns.FAVORITE, Home::isFavorite)
+            .updateOnConflict()
             .build();
 
     public static final UpdateStatement<Home> HOME_UPDATE = UpdateStatement.<Home>builder()

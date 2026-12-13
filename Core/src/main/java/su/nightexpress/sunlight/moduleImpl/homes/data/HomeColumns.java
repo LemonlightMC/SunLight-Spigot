@@ -7,8 +7,8 @@ import java.util.UUID;
 
 public class HomeColumns {
 
-    public static final Column<String>  ID              = Column.stringType("homeId", 128).build();
-    public static final Column<UUID>    OWNER_ID        = Column.uuidType("ownerId").build();
+    public static final Column<String>  ID              = Column.stringType("homeId", 128).primaryKey().build();
+    public static final Column<UUID>    OWNER_ID        = Column.uuidType("ownerId").primaryKey().build();
     public static final Column<String>  OWNER_NAME      = Column.stringType("ownerName", 24).build();
     public static final Column<String>  NAME            = Column.stringType("name", 128).build();
     public static final Column<String>  ICON_ID         = Column.stringType("icon", 32).build();

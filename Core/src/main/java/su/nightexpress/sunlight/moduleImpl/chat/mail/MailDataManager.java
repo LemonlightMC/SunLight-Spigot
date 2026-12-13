@@ -47,11 +47,11 @@ public class MailDataManager {
     }
 
     public void insertMail(MailData mail) {
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.mailsTable, MailQueries.INSERT_MAIL, mail));
+        this.dataHandler.runDb(() -> this.dataHandler.insert(this.mailsTable, MailQueries.INSERT_MAIL, mail));
     }
 
     public void deleteMails(UUID recipientId) {
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.mailsTable,
+        this.dataHandler.runDb(() -> this.dataHandler.delete(this.mailsTable,
                 Wheres.whereUUID(COLUMN_RECIPIENT_ID, o -> recipientId)));
     }
 
@@ -60,7 +60,7 @@ public class MailDataManager {
             return;
 
         long deadline = System.currentTimeMillis() - expiryMillis;
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.mailsTable,
+        this.dataHandler.runDb(() -> this.dataHandler.delete(this.mailsTable,
                 Wheres.where(COLUMN_DATE, Operator.SMALLER, o -> deadline)));
     }
 }

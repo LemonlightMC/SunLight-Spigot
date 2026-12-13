@@ -179,12 +179,12 @@ public class ReportsDataManager {
      * never purged,
      * so a neglected queue cannot silently lose evidence.
      */
-    public void purgeOldEntries() {
+    public CompletableFuture<Void> purgeOldEntries() {
         LocalDateTime deadline = TimeUtil.getCurrentDateTime()
                 .minusDays(this.dataHandler.getConfig().getPurgePeriod());
         long deadlineMs = TimeUtil.toEpochMillis(deadline);
 
-        CompletableFuture.runAsync(() -> {
+        return this.dataHandler.runDb(() -> {
             for (ReportStatus status : List.of(ReportStatus.RESOLVED, ReportStatus.DENIED, ReportStatus.EXPIRED)) {
                 this.dataHandler.delete(this.tableReports, Wheres
                         .where(COLUMN_STATUS, Operator.EQUALS, o -> status.name())
@@ -227,40 +227,36 @@ public class ReportsDataManager {
                 .isPresent();
     }
 
-    public void insertReport(Report report) {
-        CompletableFuture
-                .runAsync(() -> this.dataHandler.insert(this.tableReports, ReportsQueries.INSERT_REPORT, report));
+    public CompletableFuture<Void> insertReport(Report report) {
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableReports, ReportsQueries.INSERT_REPORT, report));
     }
 
-    public void updateReport(Report report) {
-        CompletableFuture
-                .runAsync(() -> this.dataHandler.update(this.tableReports, ReportsQueries.UPDATE_REPORT, report,
-                        Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId)));
+    public CompletableFuture<Void> updateReport(Report report) {
+        return this.dataHandler.runDb(() -> this.dataHandler.update(this.tableReports, ReportsQueries.UPDATE_REPORT, report,
+                Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId)));
     }
 
-    public void deleteReport(Report report) {
-        CompletableFuture.runAsync(() -> {
-            this.dataHandler.delete(this.tableNotes, Wheres.whereUUID(COLUMN_NOTE_REPORT_ID, Report::getId));
-            this.dataHandler.delete(this.tableReports, report, Wheres.whereUUID(COLUMN_REPORT_ID, Report::getId));
+    public CompletableFuture<Void> deleteReport(Report report) {
+        return this.dataHandler.runDb(() -> {
+            this.dataHandler.delete(this.tableNotes, Wheres.whereUUID(COLUMN_NOTE_REPORT_ID, o -> report.getId()));
+            this.dataHandler.delete(this.tableReports, Wheres.whereUUID(COLUMN_REPORT_ID, o -> report.getId()));
         });
     }
 
-    public void insertNote(ReportNote note) {
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableNotes, ReportsQueries.INSERT_NOTE, note));
+    public CompletableFuture<Void> insertNote(ReportNote note) {
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableNotes, ReportsQueries.INSERT_NOTE, note));
     }
 
     public List<ReportCase> getCases() {
         return this.dataHandler.selectAny(this.tableCases, ReportsQueries.SELECT_CASE);
     }
 
-    public void insertCase(ReportCase reportCase) {
-        CompletableFuture
-                .runAsync(() -> this.dataHandler.insert(this.tableCases, ReportsQueries.INSERT_CASE, reportCase));
+    public CompletableFuture<Void> insertCase(ReportCase reportCase) {
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableCases, ReportsQueries.INSERT_CASE, reportCase));
     }
 
-    public void updateCase(ReportCase reportCase) {
-        CompletableFuture
-                .runAsync(() -> this.dataHandler.update(this.tableCases, ReportsQueries.UPDATE_CASE, reportCase,
-                        Wheres.whereUUID(COLUMN_CASE_ID_PK, ReportCase::getId)));
+    public CompletableFuture<Void> updateCase(ReportCase reportCase) {
+        return this.dataHandler.runDb(() -> this.dataHandler.update(this.tableCases, ReportsQueries.UPDATE_CASE, reportCase,
+                Wheres.whereUUID(COLUMN_CASE_ID_PK, ReportCase::getId)));
     }
 }

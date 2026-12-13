@@ -20,13 +20,14 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static su.nightexpress.sunlight.moduleImpl.friends.data.FriendsColumns.*;
 
 public class FriendsDataManager {
 
     private final DataHandler dataHandler;
-    private FriendsModule module;
+    private final FriendsModule module;
 
     private Table tableFriends;
     private Table tableBlocks;
@@ -38,11 +39,11 @@ public class FriendsDataManager {
 
     public void init(final String tablePrefix) {
         this.tableFriends = Table.builder(tablePrefix + "_relations")
-                .withColumn(ID, OWNER_ID, OWNER_NAME, FRIEND_ID, FRIEND_NAME, CREATE_DATE, FAVORITE)
+                .withColumn(OWNER_ID, OWNER_NAME, FRIEND_ID, FRIEND_NAME, CREATE_DATE, FAVORITE)
                 .build();
 
         this.tableBlocks = Table.builder(tablePrefix + "_blocks")
-                .withColumn(BLOCK_ID, BLOCKER_ID, BLOCKER_NAME, BLOCKED_ID, BLOCKED_NAME, BLOCK_CREATE_DATE)
+                .withColumn(BLOCKER_ID, BLOCKER_NAME, BLOCKED_ID, BLOCKED_NAME, BLOCK_CREATE_DATE)
                 .build();
 
         this.dataHandler.createTable(this.tableFriends);
@@ -52,21 +53,34 @@ public class FriendsDataManager {
         this.dataHandler.addTableSync(this.tableBlocks, this::syncBlock);
     }
 
+    private SunUser resolveUser(UUID userId, String name) {
+        if (userId == null) return null;
+        SunUser cached = this.module.userManager().getRepository().getById(userId).orElse(null);
+        if (cached != null) {
+            if (name != null && !name.isBlank() && !name.equalsIgnoreCase(cached.getName())) {
+                cached.setName(name);
+            }
+            return cached;
+        }
+
+        String safeName = (name == null || name.isBlank()) ? "Unknown" : name;
+        long now = System.currentTimeMillis();
+        return new SunUser(userId, safeName, now, 0L, null, new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
+    }
+
     private final RowMapper<FriendRecord> FRIEND_LOADER = resultSet -> {
         try {
             final UUID ownerId = readUuid(resultSet, OWNER_ID.getName());
             final UUID friendId = readUuid(resultSet, FRIEND_ID.getName());
 
-            if (ownerId == null || friendId == null) {
+            if (ownerId == null || friendId == null || ownerId.equals(friendId)) {
                 return null;
             }
-            if (ownerId.equals(friendId)) {
-                // A self-friendship is meaningless and would inflate every count that reads
-                // this row.
-                return null;
-            }
-            final SunUser owner = module.userManager().getRepository().getById(ownerId).orElse(null);
-            final SunUser friend = module.userManager().getRepository().getById(friendId).orElse(null);
+
+            final String ownerName = resultSet.getString(OWNER_NAME.getName());
+            final String friendName = resultSet.getString(FRIEND_NAME.getName());
+            final SunUser owner = this.resolveUser(ownerId, ownerName);
+            final SunUser friend = this.resolveUser(friendId, friendName);
             if (owner == null || friend == null) {
                 return null;
             }
@@ -89,14 +103,12 @@ public class FriendsDataManager {
             final String blockerName = resultSet.getString(BLOCKER_NAME.getName());
             final String blockedName = resultSet.getString(BLOCKED_NAME.getName());
 
-            if (blockerId == null || blockedId == null || blockerName == null || blockedName == null) {
+            if (blockerId == null || blockedId == null || blockerId.equals(blockedId)) {
                 return null;
             }
-            if (blockerId.equals(blockedId)) {
-                return null;
-            }
-            final SunUser blocker = module.userManager().getRepository().getById(blockerId).orElse(null);
-            final SunUser blocked = module.userManager().getRepository().getById(blockedId).orElse(null);
+
+            final SunUser blocker = this.resolveUser(blockerId, blockerName);
+            final SunUser blocked = this.resolveUser(blockedId, blockedName);
             if (blocker == null || blocked == null) {
                 return null;
             }
@@ -122,17 +134,18 @@ public class FriendsDataManager {
     private static final InsertStatement<FriendRecord> INSERT_FRIEND = InsertStatement
             .builder(FriendRecord.class)
             .setUUID(OWNER_ID, FriendRecord::getOwnerId)
-            .setString(OWNER_NAME, record -> record.getOwnerName())
+            .setString(OWNER_NAME, FriendRecord::getOwnerName)
             .setUUID(FRIEND_ID, FriendRecord::getFriendId)
-            .setString(FRIEND_NAME, record -> record.getFriendName())
+            .setString(FRIEND_NAME, FriendRecord::getFriendName)
             .setLong(CREATE_DATE, FriendRecord::getCreateDate)
             .setBoolean(FAVORITE, FriendRecord::isFavorite)
+            .updateOnConflict()
             .build();
 
     private static final UpdateStatement<FriendRecord> UPDATE_FRIEND = UpdateStatement
             .builder(FriendRecord.class)
-            .setString(OWNER_NAME, record -> record.getOwnerName())
-            .setString(FRIEND_NAME, record -> record.getFriendName())
+            .setString(OWNER_NAME, FriendRecord::getOwnerName)
+            .setString(FRIEND_NAME, FriendRecord::getFriendName)
             .setLong(CREATE_DATE, FriendRecord::getCreateDate)
             .setBoolean(FAVORITE, FriendRecord::isFavorite)
             .build();
@@ -144,6 +157,7 @@ public class FriendsDataManager {
             .setUUID(BLOCKED_ID, BlockRecord::getBlockedId)
             .setString(BLOCKED_NAME, record -> record.getBlocked().getName())
             .setLong(BLOCK_CREATE_DATE, BlockRecord::getCreateDate)
+            .updateOnConflict()
             .build();
 
     private void syncFriend(final ResultSet resultSet) {
@@ -185,8 +199,7 @@ public class FriendsDataManager {
      * Re-reads one row and reports whether it is still there.
      * <p>
      * This is the cross-server half of the friendship guard: another server in the
-     * same sync window
-     * may already have made them friends, in which case this server's own row would
+     * same sync window may already have made them friends, in which case this server's own row would
      * be a duplicate.
      */
     public boolean existsInDatabase(final UUID ownerId, final UUID friendId) {
@@ -196,29 +209,29 @@ public class FriendsDataManager {
                 .isPresent();
     }
 
-    public void insertFriend(final FriendRecord record) {
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableFriends, INSERT_FRIEND, record));
+    public CompletableFuture<Void> insertFriend(final FriendRecord record) {
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableFriends, INSERT_FRIEND, record));
     }
 
-    public void updateFriend(final FriendRecord friend) {
-        CompletableFuture.runAsync(() -> this.dataHandler.update(this.tableFriends, UPDATE_FRIEND, friend,
+    public CompletableFuture<Void> updateFriend(final FriendRecord friend) {
+        return this.dataHandler.runDb(() -> this.dataHandler.update(this.tableFriends, UPDATE_FRIEND, friend,
                 Wheres.whereUUID(OWNER_ID, FriendRecord::getOwnerId)
                         .and(FRIEND_ID, Operator.EQUALS, record -> friend.getFriendId().toString())));
     }
 
-    public void deleteFriend(final FriendRecord record) {
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableFriends,
+    public CompletableFuture<Void> deleteFriend(final FriendRecord record) {
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableFriends,
                 Wheres.whereUUID(OWNER_ID, o -> record.getOwnerId())
                         .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString())));
     }
 
-    public void deleteFriends(final UUID ownerId) {
-        CompletableFuture
-                .runAsync(() -> this.dataHandler.delete(this.tableFriends, Wheres.whereUUID(OWNER_ID, o -> ownerId)));
+    public CompletableFuture<Void> deleteFriends(final UUID ownerId) {
+        return this.dataHandler.runDb(
+                () -> this.dataHandler.delete(this.tableFriends, Wheres.whereUUID(OWNER_ID, o -> ownerId)));
     }
 
-    public void deleteFriends(final String ownerName) {
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableFriends,
+    public CompletableFuture<Void> deleteFriends(final String ownerName) {
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableFriends,
                 Wheres.where(OWNER_NAME, Operator.EQUALS_IGNORE_CASE, o -> ownerName)));
     }
 
@@ -240,44 +253,47 @@ public class FriendsDataManager {
                 .isPresent();
     }
 
-    public void insertBlock(final BlockRecord block) {
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableBlocks, INSERT_BLOCK, block));
+    public CompletableFuture<Void> insertBlock(final BlockRecord block) {
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableBlocks, INSERT_BLOCK, block));
     }
 
-    public void deleteBlock(final BlockRecord block) {
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableBlocks,
+    public CompletableFuture<Void> deleteBlock(final BlockRecord block) {
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableBlocks,
                 Wheres.whereUUID(BLOCKER_ID, o -> block.getBlockerId())
                         .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString())));
     }
 
-    public void deleteBlocks(final UUID blockerId) {
-        CompletableFuture.runAsync(
+    public CompletableFuture<Void> deleteBlocks(final UUID blockerId) {
+        return this.dataHandler.runDb(
                 () -> this.dataHandler.delete(this.tableBlocks, Wheres.whereUUID(BLOCKER_ID, o -> blockerId)));
     }
 
     /**
      * Drops rows naming a player who no longer has a user record, so a deleted
-     * account does not
-     * leave a friendship that nothing can ever resolve again.
+     * account does not leave a friendship that nothing can ever resolve again.
      * <p>
      * Off by default, because the users table is not the only record of a player: a
-     * row may name
-     * somebody whose user record is written by another server in the same sync
-     * window. Turning this
-     * on is only safe on a single-server setup.
+     * row may name somebody whose user record is written by another server in the same sync
+     * window. Turning this on is only safe on a single-server setup.
      */
-    public void purgeOrphans() {
-        for (final FriendRecord record : this.getFriends()) {
-            if (this.isOrphan(record.getOwnerId()) || this.isOrphan(record.getFriendId())) {
-                this.deleteFriend(record);
+    public CompletableFuture<Void> purgeOrphans() {
+        return this.dataHandler.runDb(() -> {
+            for (final FriendRecord record : this.getFriends()) {
+                if (this.isOrphan(record.getOwnerId()) || this.isOrphan(record.getFriendId())) {
+                    this.dataHandler.delete(this.tableFriends,
+                            Wheres.whereUUID(OWNER_ID, o -> record.getOwnerId())
+                                    .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString()));
+                }
             }
-        }
 
-        for (final BlockRecord block : this.getBlocks()) {
-            if (this.isOrphan(block.getBlockerId()) || this.isOrphan(block.getBlockedId())) {
-                this.deleteBlock(block);
+            for (final BlockRecord block : this.getBlocks()) {
+                if (this.isOrphan(block.getBlockerId()) || this.isOrphan(block.getBlockedId())) {
+                    this.dataHandler.delete(this.tableBlocks,
+                            Wheres.whereUUID(BLOCKER_ID, o -> block.getBlockerId())
+                                    .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString()));
+                }
             }
-        }
+        });
     }
 
     private boolean isOrphan(@NotNull final UUID playerId) {
@@ -286,8 +302,7 @@ public class FriendsDataManager {
 
     /**
      * Reads a uuid column that may be null, which is what the nullable-column reads
-     * look like
-     * across SQLite and MySQL alike.
+     * look like across SQLite and MySQL alike.
      */
     private static UUID readUuid(final ResultSet resultSet, final String column) throws SQLException {
         final String raw = resultSet.getString(column);

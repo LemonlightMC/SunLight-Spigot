@@ -27,10 +27,10 @@ public class KitDataQueries {
         .setUUID(KitDataColumns.PLAYER_ID, KitData::getPlayerId)
         .setString(KitDataColumns.KIT_ID, KitData::getKitId)
         .setLong(KitDataColumns.COOLDOWN_DATE, KitData::getCooldownDate)
+        .updateOnConflict()
         .build();
 
     public static final UpdateStatement<KitData> KIT_DATA_UPDATE_STATEMENT = UpdateStatement.<KitData>builder()
-        .setString(KitDataColumns.KIT_ID, KitData::getKitId)
         .setLong(KitDataColumns.COOLDOWN_DATE, KitData::getCooldownDate)
         .build();
 }

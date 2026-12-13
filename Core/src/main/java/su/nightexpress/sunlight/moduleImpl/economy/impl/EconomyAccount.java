@@ -82,7 +82,9 @@ public class EconomyAccount {
     }
 
     public synchronized void recordDaily(final TransactionRecord record) {
-        if (record == null) return;
+        if (record == null) {
+            return;
+        }
         dailyTransactions.put(record.id(), record);
         this.dirty = true;
     }
@@ -112,9 +114,12 @@ public class EconomyAccount {
         final String c = Currency.prepare(currencyId);
         double sum = 0D;
         for (final TransactionRecord r : dailyTransactions.values()) {
-            if (r == null) continue;
-            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName))) continue;
-            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c))) continue;
+            if (r == null)
+                continue;
+            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName)))
+                continue;
+            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c)))
+                continue;
             sum += r.gross();
         }
         return sum;
@@ -125,9 +130,12 @@ public class EconomyAccount {
         final String c = Currency.prepare(currencyId);
         int n = 0;
         for (final TransactionRecord r : dailyTransactions.values()) {
-            if (r == null) continue;
-            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName))) continue;
-            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c))) continue;
+            if (r == null)
+                continue;
+            if (typeName != null && (r.type() == null || !r.type().name().equalsIgnoreCase(typeName)))
+                continue;
+            if (c != null && !c.isEmpty() && (r.currencyId() == null || !r.currencyId().equalsIgnoreCase(c)))
+                continue;
             n++;
         }
         return n;

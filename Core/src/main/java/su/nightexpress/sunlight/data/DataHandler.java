@@ -26,15 +26,25 @@ import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.user.UserDataCleanup;
 
 import java.net.InetAddress;
+import java.sql.ResultSet;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> implements UserDataSchema<SunUser> {
+
+    private static final int CLEANUP_BATCH_SIZE = 500;
 
     public static final Gson GSON = new GsonBuilder()
             .enableComplexMapKeySerialization() // To trigger adapters for custom Map keys (used by commandCooldowns).
@@ -45,6 +55,7 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
             .create();
 
     private final Table usersTable;
+    private volatile ExecutorService dbExecutor;
 
     public DataHandler(SunLightPlugin plugin) {
         super(plugin);
@@ -68,6 +79,7 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
 
     @Override
     protected void onInitialize() {
+        this.dbExecutor = this.createExecutor();
         this.createTable(this.usersTable);
 
         this.dropColumn(this.usersTable, "ignoredUsers", "cooldowns", "settings");
@@ -75,7 +87,7 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
 
     @Override
     protected void onClose() {
-
+        this.shutdownExecutor();
     }
 
     @Override
@@ -83,44 +95,121 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
 
     }
 
-    @Override
+    private ExecutorService createExecutor() {
+        ThreadFactory factory = new ThreadFactory() {
+            private final AtomicInteger counter = new AtomicInteger(1);
 
+            @Override
+            public Thread newThread(Runnable runnable) {
+                Thread thread = new Thread(runnable, "SunLight-DB-" + this.counter.getAndIncrement());
+                thread.setDaemon(true);
+                return thread;
+            }
+        };
+        return Executors.newSingleThreadExecutor(factory);
+    }
+
+    private void shutdownExecutor() {
+        ExecutorService executor = this.dbExecutor;
+        this.dbExecutor = null;
+        if (executor == null) return;
+
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(15, TimeUnit.SECONDS)) {
+                List<Runnable> dropped = executor.shutdownNow();
+                this.plugin.warn("[DB] Executor did not terminate in time, dropped " + dropped.size() + " queued task(s).");
+            }
+        }
+        catch (InterruptedException exception) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private ExecutorService executor() {
+        ExecutorService executor = this.dbExecutor;
+        return executor == null || executor.isShutdown() ? null : executor;
+    }
+
+    public CompletableFuture<Void> runDb(Runnable runnable) {
+        ExecutorService executor = this.executor();
+        if (executor == null) {
+            try {
+                runnable.run();
+                return CompletableFuture.completedFuture(null);
+            }
+            catch (Throwable throwable) {
+                return CompletableFuture.failedFuture(throwable);
+            }
+        }
+
+        return CompletableFuture.runAsync(() -> {
+            try {
+                runnable.run();
+            }
+            catch (Throwable throwable) {
+                this.plugin.error("[DB] Async task failed: " + throwable.getMessage());
+                throwable.printStackTrace();
+                throw throwable instanceof RuntimeException runtime ? runtime : new RuntimeException(throwable);
+            }
+        }, executor);
+    }
+
+    public <T> CompletableFuture<T> supplyDb(Supplier<T> supplier) {
+        ExecutorService executor = this.executor();
+        if (executor == null) {
+            try {
+                return CompletableFuture.completedFuture(supplier.get());
+            }
+            catch (Throwable throwable) {
+                return CompletableFuture.failedFuture(throwable);
+            }
+        }
+
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return supplier.get();
+            }
+            catch (Throwable throwable) {
+                this.plugin.error("[DB] Async task failed: " + throwable.getMessage());
+                throwable.printStackTrace();
+                throw throwable instanceof RuntimeException runtime ? runtime : new RuntimeException(throwable);
+            }
+        }, executor);
+    }
+
+    @Override
     public Table getUsersTable() {
         return this.usersTable;
     }
 
     @Override
-
     public Column<UUID> getUserIdColumn() {
         return UserColumns.UUID;
     }
 
     @Override
-
     public Column<String> getUserNameColumn() {
         return UserColumns.NAME;
     }
 
     @Override
-
     public SelectStatement<SunUser> getUserSelectStatement() {
         return DataQueries.SELECT_USER;
     }
 
     @Override
-
     public UpdateStatement<SunUser> getUserUpdateStatement() {
         return DataQueries.UPDATE_USER;
     }
 
     @Override
-
     public UpdateStatement<SunUser> getUserTinyUpdateStatement() {
         return DataQueries.UPDATE_USER_TINY;
     }
 
     @Override
-
     public InsertStatement<SunUser> getUserInsertStatement() {
         return DataQueries.INSERT_USER;
     }
@@ -152,7 +241,7 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
             .setString(UserColumns.PROPERTIES, UserDataCleanup.PropertiesRow::propertiesJson)
             .build();
 
-    private static UserDataCleanup.PropertiesRow mapPropertiesRow(java.sql.ResultSet resultSet) {
+    private static UserDataCleanup.PropertiesRow mapPropertiesRow(ResultSet resultSet) {
         try {
             String uuidRaw = resultSet.getString("uuid");
             if (uuidRaw == null || uuidRaw.isBlank()) return null;
@@ -229,7 +318,10 @@ public class DataHandler extends AbstractDatabaseManager<SunLightPlugin> impleme
         if (!dryRun && !changed.isEmpty()) {
             Wheres<UserDataCleanup.PropertiesRow> wheres = Wheres.whereUUID(UserColumns.UUID,
                     UserDataCleanup.PropertiesRow::uuid);
-            this.executeBatch(this.usersTable, UPDATE_PROPERTIES, changed, wheres);
+            for (int index = 0; index < changed.size(); index += CLEANUP_BATCH_SIZE) {
+                int end = Math.min(index + CLEANUP_BATCH_SIZE, changed.size());
+                this.executeBatch(this.usersTable, UPDATE_PROPERTIES, changed.subList(index, end), wheres);
+            }
         }
 
         return new UserDataCleanup.Result(rowsScanned, rowsChanged, unregisteredRemoved, safeRemoved, parseErrors,

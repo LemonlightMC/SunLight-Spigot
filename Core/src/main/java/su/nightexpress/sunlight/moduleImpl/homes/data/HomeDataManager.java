@@ -63,34 +63,32 @@ public class HomeDataManager {
                 Wheres.where(HomeColumns.OWNER_ID, Operator.EQUALS, o -> id));
     }
 
-    public void addHome(Home home) {
-        CompletableFuture.runAsync(() -> this.dataHandler.insert(this.tableHomes, HomesQueries.HOME_INSERT, home));
+    public CompletableFuture<Void> addHome(Home home) {
+        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableHomes, HomesQueries.HOME_INSERT, home));
     }
 
     public CompletableFuture<Void> saveHomes(Collection<Home> homes) {
-        return CompletableFuture
-                .runAsync(() -> this.dataHandler.update(this.tableHomes, HomesQueries.HOME_UPDATE, homes,
-                        Wheres.where(HomeColumns.ID, Operator.EQUALS, Home::getId).and(HomeColumns.OWNER_ID,
-                                Operator.EQUALS,
-                                home -> home.getOwner().id().toString())));
+        return this.dataHandler.runDb(() -> this.dataHandler.update(this.tableHomes, HomesQueries.HOME_UPDATE, homes,
+                Wheres.where(HomeColumns.ID, Operator.EQUALS, Home::getId)
+                        .and(HomeColumns.OWNER_ID, Operator.EQUALS, home -> home.getOwner().id().toString())));
     }
 
-    public void deleteHome(Home home) {
-        this.deleteHome(home.getOwner().id(), home.getId());
+    public CompletableFuture<Void> deleteHome(Home home) {
+        return this.deleteHome(home.getOwner().id(), home.getId());
     }
 
-    public void deleteHomes(UUID userId) {
-        CompletableFuture.runAsync(
+    public CompletableFuture<Void> deleteHomes(UUID userId) {
+        return this.dataHandler.runDb(
                 () -> this.dataHandler.delete(this.tableHomes, Wheres.whereUUID(HomeColumns.OWNER_ID, o -> userId)));
     }
 
-    public void deleteHomes(String userName) {
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableHomes,
-                Wheres.where(HomeColumns.OWNER_NAME, Operator.EQUALS, o -> userName)));
+    public CompletableFuture<Void> deleteHomes(String userName) {
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableHomes,
+                Wheres.where(HomeColumns.OWNER_NAME, Operator.EQUALS_IGNORE_CASE, o -> userName)));
     }
 
-    public void deleteHome(UUID ownerId, String homeId) {
-        CompletableFuture.runAsync(() -> this.dataHandler.delete(this.tableHomes,
+    public CompletableFuture<Void> deleteHome(UUID ownerId, String homeId) {
+        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableHomes,
                 Wheres.where(HomeColumns.ID, Operator.EQUALS, o -> homeId)
                         .and(HomeColumns.OWNER_ID, Operator.EQUALS, o -> ownerId.toString())));
     }
