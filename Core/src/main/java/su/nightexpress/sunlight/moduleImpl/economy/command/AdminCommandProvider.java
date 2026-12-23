@@ -49,7 +49,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                         return 0;
                 }
                 for (final String line : service.integrityCheck()) {
-                        sender.sendMessage("§7- §f" + line);
+                        module.sendPrefixed(EconomyLang.ADMIN_LIST_ENTRY, sender, b -> b.with("%line%", () -> line));
                 }
                 return 1;
         }
@@ -113,7 +113,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                 .withPermission(EconomyPerms.COMMAND_ECO_ADMIN)
                                                 .executes((s, a) -> {
                                                         module.reloadEconomy();
-                                                        s.sendMessage("§aEconomy module reloaded.");
+                                                        module.sendPrefixed(EconomyLang.ADMIN_RELOADED, s);
                                                         return 1;
                                                 }),
                                 new CommandAPICommand("report")
@@ -129,8 +129,15 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                         final Object cur = report.get("currencies");
                                                         if (cur instanceof final Map<?, ?> m) {
                                                                 for (final var e : m.entrySet()) {
-                                                                        s.sendMessage(" §e" + e.getKey() + ": §a"
-                                                                                        + e.getValue());
+                                                                        module.sendPrefixed(
+                                                                                        EconomyLang.ADMIN_REPORT_CURRENCY_ENTRY,
+                                                                                        s, b -> b
+                                                                                                        .with("%currency%",
+                                                                                                                        () -> String.valueOf(
+                                                                                                                                        e.getKey()))
+                                                                                                        .with("%amount%",
+                                                                                                                        () -> String.valueOf(
+                                                                                                                                        e.getValue())));
                                                                 }
                                                         }
                                                         return 1;
@@ -145,7 +152,10 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                 b -> b.with("%file%", () -> file));
                                                                 return 1;
                                                         } catch (final Exception e) {
-                                                                s.sendMessage("§cExport failed: " + e.getMessage());
+                                                                module.sendPrefixed(EconomyLang.ADMIN_EXPORT_FAILED, s,
+                                                                                b -> b.with("%error%",
+                                                                                                () -> String.valueOf(
+                                                                                                                e.getMessage())));
                                                                 return 0;
                                                         }
                                                 }),
@@ -153,7 +163,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                 .withPermission(EconomyPerms.COMMAND_ECO_INTEGRITY)
                                                 .executes((s, a) -> {
                                                         for (final String line : service.integrityCheck()) {
-                                                                s.sendMessage("§7- §f" + line);
+                                                                module.sendPrefixed(EconomyLang.ADMIN_LIST_ENTRY, s,
+                                                                                b -> b.with("%line%", () -> line));
                                                         }
                                                         return 1;
                                                 }),
@@ -282,16 +293,17 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                                 module)))
                                                                                 .executes(this::currencyPrimary))
                                                 .executes((s, a) -> {
-                                                        s.sendMessage("§6Currencies: §f"
-                                                                        + String.join(", ", currencyIds(module)));
+                                                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCIES, s,
+                                                                        b -> b.with("%list%", () -> String.join(", ",
+                                                                                        currencyIds(module))));
                                                         return 1;
                                                 }),
                                 new CommandAPICommand("banks")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK)
-                                                .withSubcommands(AdminBankCommands.buildCommands()
+                                                .withSubcommands(AdminBankCommands.buildCommands(module)
                                                                 .toArray(CommandAPICommand[]::new))
                                                 .executes((s, a) -> {
-                                                        s.sendMessage("§cUsage: /eco banks <info|freeze|unfreeze|disband|list> ...");
+                                                        module.sendPrefixed(EconomyLang.ADMIN_BANKS_USAGE, s);
                                                         return 0;
                                                 }));
 
@@ -387,12 +399,13 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 }
 
                 if (target.targetPlayer() == null || !target.targetPlayer().isOnline()) {
-                        sender.sendMessage("§cTarget player must be online to receive item currency.");
+                        module.sendPrefixed(EconomyLang.ADMIN_ITEM_TARGET_OFFLINE, sender);
                         return 0;
                 }
                 target.targetPlayer().getInventory().addItem(new ItemCurrency(currency, amount).toItem());
-                sender.sendMessage(
-                                "§aGave " + currency.format(amount) + " item currency to " + target.targetName() + ".");
+                module.sendPrefixed(EconomyLang.ADMIN_ITEM_GIVE, sender, b -> b
+                                .with("%amount%", () -> currency.format(amount))
+                                .with("%target%", target::targetName));
                 return 1;
         }
 
@@ -404,8 +417,9 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 }
                 currency.setEnabled(enabled);
                 module.dataManager().saveCurrencies();
-                sender.sendMessage(
-                                "§aCurrency " + currency.id() + " is now " + (enabled ? "enabled" : "disabled") + ".");
+                module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_TOGGLED, sender, b -> b
+                                .with("%currency%", currency::id)
+                                .with("%state%", () -> enabled ? "enabled" : "disabled"));
                 return 1;
         }
 
@@ -433,7 +447,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         private int currencyCreate(final CommandSender sender, final CommandArguments args) {
                 final String id = ((String) args.get(ARG_ID)).toLowerCase(Locale.ROOT);
                 if (module.dataManager().getCurrencies().containsKey(id)) {
-                        sender.sendMessage("§cCurrency already exists.");
+                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_EXISTS, sender);
                         return 0;
                 }
                 String name = (String) args.get("name");
@@ -448,7 +462,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 c.sanitize(module);
                 module.dataManager().getCurrencies().put(id, c);
                 module.dataManager().saveCurrencies();
-                sender.sendMessage("§aCreated currency " + id + ".");
+                module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_CREATED, sender, b -> b.with("%currency%", () -> id));
                 return 1;
         }
 
@@ -461,7 +475,9 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 }
                 c.setExchangeRate((double) args.get(ARG_RATE));
                 module.dataManager().saveCurrencies();
-                sender.sendMessage("§aSet exchange rate of " + c.id() + " to " + c.exchangeRate() + ".");
+                module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_RATE_SET, sender, b -> b
+                                .with("%currency%", c::id)
+                                .with("%rate%", () -> String.valueOf(c.exchangeRate())));
                 return 1;
         }
 
@@ -473,7 +489,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 }
                 module.dataManager().getCurrencies().values().forEach(c -> c.setPrimary(c == target));
                 module.dataManager().saveCurrencies();
-                sender.sendMessage("§aPrimary currency set to " + target.id() + ".");
+                module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_PRIMARY_SET, sender,
+                                b -> b.with("%currency%", target::id));
                 return 1;
         }
 
@@ -484,7 +501,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                         return 0;
                 }
                 if (c.isPrimary()) {
-                        sender.sendMessage("§cCannot delete primary currency. Set another primary first.");
+                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_PRIMARY_DELETE, sender);
                         return 0;
                 }
                 module.dataManager().deleteCurrency(c);
@@ -562,16 +579,19 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 case "receive_permission" -> c.setReceivePermission(value);
                                 case "own_permission" -> c.setOwnPermission(value);
                                 default -> {
-                                        sender.sendMessage("§cUnknown field.");
+                                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_UNKNOWN_FIELD, sender);
                                         return 0;
                                 }
                         }
                 } catch (final Exception e) {
-                        sender.sendMessage("§cInvalid value: " + e.getMessage());
+                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_INVALID_VALUE, sender,
+                                        b -> b.with("%error%", () -> String.valueOf(e.getMessage())));
                         return 0;
                 }
                 module.dataManager().saveCurrencies();
-                sender.sendMessage("§aUpdated currency " + c.id() + " field " + field + ".");
+                module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_UPDATED, sender, b -> b
+                                .with("%currency%", c::id)
+                                .with("%field%", () -> field));
                 return 1;
         }
 

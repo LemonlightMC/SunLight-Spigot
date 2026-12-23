@@ -348,7 +348,7 @@ public class BankService {
         }
         final BankWithdrawalRequest done = req.withStatus(BankWithdrawalStatus.EXECUTED, approverId, "approved");
         bank.updateWithdrawalRequest(done);
-        bank.addAudit(Utils.nameOf(approverId) + " approved withdrawal request " + req.id(),
+        bank.addAudit(approverName + " approved withdrawal request " + req.id(),
                 settings.bankAuditCap());
         dataManager.saveBank(bank);
         return EconomyResultBankPlayerTransfer
@@ -377,7 +377,7 @@ public class BankService {
         final BankWithdrawalRequest denied = req.withStatus(BankWithdrawalStatus.DENIED, approverId,
                 note == null ? "" : note);
         bank.updateWithdrawalRequest(denied);
-        bank.addAudit(Utils.nameOf(approverId) + " denied withdrawal request " + req.id(), settings.bankAuditCap());
+        bank.addAudit(approverName + " denied withdrawal request " + req.id(), settings.bankAuditCap());
         dataManager.saveBank(bank);
         return EconomyResultBankPlayerTransfer.failedRequest(
                 EconomyLang.BANK_APPROVAL_DENIED, bank, req).withRequestId(req.id());

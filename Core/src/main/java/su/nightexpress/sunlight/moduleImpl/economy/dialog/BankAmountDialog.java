@@ -9,6 +9,7 @@ import su.nightexpress.nightcore.ui.dialog.Dialogs;
 import su.nightexpress.nightcore.ui.dialog.build.*;
 import su.nightexpress.nightcore.ui.dialog.wrap.Dialog;
 import su.nightexpress.nightcore.ui.dialog.wrap.DialogKey;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 
@@ -50,7 +51,7 @@ public class BankAmountDialog extends Dialog<BankAmountDialog.Data> {
                         viewer.callback();
                         data.onAmount().accept(player, amount);
                     } catch (final Exception e) {
-                        player.sendMessage("§cInvalid amount.");
+                        EconomyLang.ERROR_INVALID_AMOUNT_SIMPLE.message().send(player);
                         viewer.callback();
                     }
                 })

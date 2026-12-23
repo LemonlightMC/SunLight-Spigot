@@ -18,7 +18,11 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyRes
 
 import static su.nightexpress.nightcore.util.Placeholders.GENERIC_INPUT;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -183,6 +187,94 @@ public final class EconomyCommandUtil {
         }
         module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender,
                 b -> b.with(GENERIC_INPUT, () -> targetName));
+        return null;
+    }
+
+    public static Map<String, String> parseFlags(final String raw) {
+        final Map<String, String> map = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank()) {
+            return map;
+        }
+        final List<String> tokens = tokenize(raw);
+        for (int i = 0; i < tokens.size(); i++) {
+            final String token = tokens.get(i);
+            if (!token.startsWith("--")) {
+                continue;
+            }
+            final String body = token.substring(2);
+            final String key;
+            final String value;
+            final int eq = body.indexOf('=');
+            if (eq >= 0) {
+                key = body.substring(0, eq).toLowerCase(Locale.ROOT);
+                value = body.substring(eq + 1);
+            } else {
+                key = body.toLowerCase(Locale.ROOT);
+                if (i + 1 < tokens.size() && !tokens.get(i + 1).startsWith("--")) {
+                    value = tokens.get(++i);
+                } else {
+                    value = "true";
+                }
+            }
+            map.put(key, value);
+        }
+        return map;
+    }
+
+    private static List<String> tokenize(final String raw) {
+        final List<String> out = new ArrayList<>();
+        final StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        char quoteChar = 0;
+        for (int i = 0; i < raw.length(); i++) {
+            final char c = raw.charAt(i);
+            if (quoted) {
+                if (c == quoteChar) {
+                    quoted = false;
+                } else {
+                    current.append(c);
+                }
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                quoted = true;
+                quoteChar = c;
+                continue;
+            }
+            if (Character.isWhitespace(c)) {
+                if (current.length() > 0) {
+                    out.add(current.toString());
+                    current.setLength(0);
+                }
+                continue;
+            }
+            current.append(c);
+        }
+        if (current.length() > 0) {
+            out.add(current.toString());
+        }
+        return out;
+    }
+
+    public static int parseIntFlag(final Map<String, String> flags, final String key, final int def) {
+        final String value = flags.get(key);
+        if (value == null) {
+            return def;
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (final Exception e) {
+            return def;
+        }
+    }
+
+    public static String flag(final Map<String, String> flags, final String... keys) {
+        for (final String key : keys) {
+            final String value = flags.get(key);
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
         return null;
     }
 }

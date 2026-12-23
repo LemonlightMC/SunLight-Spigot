@@ -2,6 +2,7 @@ package su.nightexpress.sunlight.moduleImpl.economy.service;
 
 import su.nightexpress.nightcore.util.NumberUtil;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankDepositConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankWithdrawConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyExchangeConfirmDialog;
@@ -279,11 +280,12 @@ public class ConfirmationService {
             return;
         }
 
-        final String gross = this.formatConfirmAmount(pending, pending.gross);
-        final String net = this.formatConfirmAmount(pending, pending.net);
-        player.sendMessage("§eConfirm: §f" + pending.type + " §7gross §e" + gross + " §7fee §c"
-                + NumberUtil.format(pending.fee) + " §7tax §c" + NumberUtil.format(pending.tax) + " §7net §a" + net
-                + " §8(/eco confirm)");
+        this.module.sendPrefixed(EconomyLang.CONFIRM_SUMMARY, player, b -> b
+                .with("%operation%", () -> String.valueOf(pending.type))
+                .with("%gross%", () -> this.formatConfirmAmount(pending, pending.gross))
+                .with("%fee%", () -> NumberUtil.format(pending.fee))
+                .with("%tax%", () -> NumberUtil.format(pending.tax))
+                .with("%net%", () -> this.formatConfirmAmount(pending, pending.net)));
     }
 
     public void openConfirmGui(final Player player, final ConfirmationPending pending) {
@@ -303,11 +305,12 @@ public class ConfirmationService {
             return;
         }
 
-        final String gross = this.formatConfirmAmount(pending, pending.gross);
-        final String net = this.formatConfirmAmount(pending, pending.net);
-        player.sendMessage("§eConfirm: §f" + pending.type + " §7gross §e" + gross + " §7fee §c"
-                + NumberUtil.format(pending.fee) + " §7tax §c" + NumberUtil.format(pending.tax) + " §7net §a" + net
-                + " §8(/eco confirm)");
+        this.module.sendPrefixed(EconomyLang.CONFIRM_SUMMARY, player, b -> b
+                .with("%operation%", () -> String.valueOf(pending.type))
+                .with("%gross%", () -> this.formatConfirmAmount(pending, pending.gross))
+                .with("%fee%", () -> NumberUtil.format(pending.fee))
+                .with("%tax%", () -> NumberUtil.format(pending.tax))
+                .with("%net%", () -> this.formatConfirmAmount(pending, pending.net)));
     }
 
     private String formatConfirmAmount(final ConfirmationPending pending, final double amount) {

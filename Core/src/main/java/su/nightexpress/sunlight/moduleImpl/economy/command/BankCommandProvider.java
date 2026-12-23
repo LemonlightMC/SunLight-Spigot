@@ -210,9 +210,11 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withPermission(EconomyPerms.COMMAND_BANK_ROLE)
                                 .withRequirement(s -> s instanceof Player)
                                 .executesPlayer((player, args) -> {
-                                    player.sendMessage("§6Bank roles: §f" + String.join(", ", Role.displayNames()));
-                                    player.sendMessage("§6Bank perms: §f" + Arrays.stream(BankPerm.values())
-                                            .map(BankPerm::id).collect(Collectors.joining(", ")));
+                                    module.sendPrefixed(EconomyLang.BANK_ROLES_LIST, player,
+                                            b -> b.with("%roles%", () -> String.join(", ", Role.displayNames())));
+                                    module.sendPrefixed(EconomyLang.BANK_PERMS_LIST, player,
+                                            b -> b.with("%perms%", () -> Arrays.stream(BankPerm.values())
+                                                    .map(BankPerm::id).collect(Collectors.joining(", "))));
                                     return 1;
                                 }),
                         new CommandAPICommand("limits")
@@ -274,15 +276,21 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                 .with("%owner%", () -> bank.ownerName())
                 .with("%members%", () -> String.valueOf(bank.members().size()))
                 .with("%frozen%", () -> String.valueOf(bank.isFrozen())));
-        player.sendMessage("§7Approval threshold: §f" + formatLimit(bank.approvalThreshold()));
-        player.sendMessage("§7Daily withdraw limit: §f" + formatLimit(bank.dailyWithdrawLimit()));
-        player.sendMessage("§7Daily deposit limit: §f" + formatLimit(bank.dailyDepositLimit()));
-        player.sendMessage("§7Pending requests: §f" + bank.pendingWithdrawalRequests().size());
+        module.sendPrefixed(EconomyLang.BANK_INFO_APPROVAL, player,
+                b -> b.with("%value%", () -> formatLimit(bank.approvalThreshold())));
+        module.sendPrefixed(EconomyLang.BANK_INFO_WITHDRAW_LIMIT, player,
+                b -> b.with("%value%", () -> formatLimit(bank.dailyWithdrawLimit())));
+        module.sendPrefixed(EconomyLang.BANK_INFO_DEPOSIT_LIMIT, player,
+                b -> b.with("%value%", () -> formatLimit(bank.dailyDepositLimit())));
+        module.sendPrefixed(EconomyLang.BANK_INFO_PENDING, player,
+                b -> b.with("%count%", () -> String.valueOf(bank.pendingWithdrawalRequests().size())));
         for (final Currency c : module.dataManager().getCurrencies().values()) {
             if (!c.isUsable()) {
                 continue;
             }
-            player.sendMessage(" §e" + c.name() + ": §a" + c.format(bank.getBalance(c)));
+            module.sendPrefixed(EconomyLang.BANK_VIEW_ENTRY, player, b -> b
+                    .with("%currency%", c::name)
+                    .with("%balance%", () -> c.format(bank.getBalance(c))));
         }
         return 1;
     }
@@ -361,7 +369,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
     private int rename(final Player player, final CommandArguments args) {
         final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
         if (bank == null) {
-            player.sendMessage("§cNo bank selected.");
+            module.sendPrefixed(EconomyLang.ERROR_NO_BANK_SELECTED, player);
             return 0;
         }
         if (!canManage(player, bank)) {
@@ -465,7 +473,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (bankArg != null)
             bank = module.bankService().resolveBank(player, bankArg);
         if (bank == null) {
-            player.sendMessage("§cNo bank selected.");
+            module.sendPrefixed(EconomyLang.ERROR_NO_BANK_SELECTED, player);
             return 0;
         }
         if (!bank.canViewAudit(player.getUniqueId()) && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
@@ -500,7 +508,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             module.sendPrefixed(EconomyLang.BANK_AUDIT_ENTRY, player, b -> b.with("%entry%", () -> entry));
         }
         if (entries.isEmpty())
-            player.sendMessage("§7No audit entries.");
+            module.sendPrefixed(EconomyLang.BANK_AUDIT_EMPTY, player);
         return 1;
     }
 
@@ -562,7 +570,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         if (bank.totalBalance() > 0.0001D && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
-            player.sendMessage("§cBank must be empty before disbanding. Withdraw all funds first.");
+            module.sendPrefixed(EconomyLang.BANK_DISBAND_NOT_EMPTY, player);
             return 0;
         }
         module.bankService().disbandBank(bank);
@@ -585,14 +593,14 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         if (bank.members().containsKey(targetId)) {
-            player.sendMessage("§cThat player is already a member.");
+            module.sendPrefixed(EconomyLang.BANK_ALREADY_MEMBER, player);
             return 0;
         }
         if (!bank.canAddMember() && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
-            player.sendMessage("§cThis bank has reached its member limit.");
+            module.sendPrefixed(EconomyLang.BANK_MEMBER_LIMIT, player);
             return 0;
         }
-        bank.addInvite(new BankInvite(bank, player.getUniqueId(), targetId,
+        bank.addInvite(new BankInvite(bank, player.getUniqueId(), player.getName(), targetId, memberName,
                 module.settings().bankInviteExpirySeconds() * 1000L));
         bank.addAudit(player.getName() + " invited " + memberName, module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
@@ -616,11 +624,11 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final Optional<BankInvite> inv = bank.getInvite(player.getUniqueId());
         if (inv.isEmpty()) {
-            player.sendMessage("§cNo pending invite for that bank.");
+            module.sendPrefixed(EconomyLang.BANK_NO_PENDING_INVITE, player);
             return 0;
         }
         if (!bank.canAddMember() && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
-            player.sendMessage("§cThis bank has reached its member limit.");
+            module.sendPrefixed(EconomyLang.BANK_MEMBER_LIMIT, player);
             return 0;
         }
         bank.removeInvite(inv.get());
@@ -639,7 +647,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final Optional<BankInvite> inv = bank.getInvite(player.getUniqueId());
         if (inv.isEmpty()) {
-            player.sendMessage("§cNo pending invite for that bank.");
+            module.sendPrefixed(EconomyLang.BANK_NO_PENDING_INVITE, player);
             return 0;
         }
         bank.removeInvite(inv.get());
@@ -666,11 +674,11 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             module.sendPrefixed(EconomyLang.BANK_INVITES_ENTRY,
                     player, b -> b
                             .with("%bank%", () -> inv.bank().name())
-                            .with("%inviter%", () -> Utils.nameOf(inv.inviterId()))
+                            .with("%inviter%", () -> inv.inviterName())
                             .with("%expires%", () -> fmt.format(new Date(inv.expiresAt()))));
         }
         if (all.isEmpty())
-            player.sendMessage("§7No pending invites.");
+            module.sendPrefixed(EconomyLang.BANK_NO_PENDING_INVITES, player);
         return 1;
     }
 
@@ -691,8 +699,10 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (handleResult(module, player, result)) {
             return 1;
         }
-        player.sendMessage("§aDeposited " + currency.format(result.net) + " to bank " + bank.name() + " (fee "
-                + currency.format(result.fee) + ").");
+        module.sendPrefixed(EconomyLang.BANK_DEPOSITED, player, b -> b
+                .with("%net%", () -> currency.format(result.net))
+                .with("%bank%", bank::name)
+                .with("%fee%", () -> currency.format(result.fee)));
         return 1;
     }
 
@@ -714,8 +724,10 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (handleResult(module, player, result)) {
             return 1;
         }
-        player.sendMessage("§aWithdrew " + currency.format(result.net) + " from bank " + bank.name() + " (fee "
-                + currency.format(result.fee) + ").");
+        module.sendPrefixed(EconomyLang.BANK_WITHDREW, player, b -> b
+                .with("%net%", () -> currency.format(result.net))
+                .with("%bank%", bank::name)
+                .with("%fee%", () -> currency.format(result.fee)));
         return 1;
     }
 
@@ -730,7 +742,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final double amount = service.getAccount(player.getUniqueId()).getBalance(currency);
         if (amount <= 0D) {
-            player.sendMessage("§cYou have no funds to deposit.");
+            module.sendPrefixed(EconomyLang.ERROR_NO_FUNDS_DEPOSIT, player);
             return 0;
         }
         final EconomyResultBankPlayerTransfer result = module.bankService().bankDeposit(player.getUniqueId(),
@@ -763,7 +775,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final double amount = bank.getBalance(currency);
         if (amount <= 0D) {
-            player.sendMessage("§cBank has no funds to withdraw.");
+            module.sendPrefixed(EconomyLang.ERROR_BANK_NO_FUNDS, player);
             return 0;
         }
         final EconomyResultBankPlayerTransfer result = module.bankService().bankWithdraw(player.getUniqueId(),
@@ -792,7 +804,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
     private int menu(final Player player, final CommandArguments args) {
         final BankAccount bank = getBankOrOpen(player, args);
         if (bank == null) {
-            player.sendMessage("§cNo bank available.");
+            module.sendPrefixed(EconomyLang.ERROR_NO_BANK_AVAILABLE, player);
             return 0;
         }
         module.openBank(player, bank);
@@ -814,13 +826,15 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         if (bank.members().containsKey(targetId)) {
-            player.sendMessage("§cThat player is already a bank member.");
+            module.sendPrefixed(EconomyLang.BANK_ALREADY_MEMBER, player);
             return 0;
         }
         bank.setMember(targetId, Role.MEMBER);
         bank.addAudit(player.getName() + " added " + name, module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
-        player.sendMessage("§aAdded §f" + name + " §ato bank §f" + bank.name() + "§a.");
+        module.sendPrefixed(EconomyLang.BANK_MEMBER_ADDED, player, b -> b
+                .with("%target%", () -> name)
+                .with("%bank%", bank::name));
         return 1;
     }
 
@@ -839,17 +853,19 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         if (!bank.members().containsKey(targetId)) {
-            player.sendMessage("§cThat player is not a bank member.");
+            module.sendPrefixed(EconomyLang.BANK_TARGET_NOT_MEMBER, player);
             return 0;
         }
         if (bank.isOwner(targetId)) {
-            player.sendMessage("§cYou cannot remove the bank owner.");
+            module.sendPrefixed(EconomyLang.BANK_CANT_REMOVE_OWNER, player);
             return 0;
         }
         bank.removeMember(targetId);
         bank.addAudit(player.getName() + " removed " + name, module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
-        player.sendMessage("§aRemoved §f" + name + " §afrom bank §f" + bank.name() + "§a.");
+        module.sendPrefixed(EconomyLang.BANK_MEMBER_REMOVED, player, b -> b
+                .with("%target%", () -> name)
+                .with("%bank%", bank::name));
         return 1;
     }
 
@@ -858,15 +874,17 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (bank == null) {
             return 0;
         }
-        player.sendMessage("§6§l" + bank.name() + " §7members:");
+        module.sendPrefixed(EconomyLang.BANK_MEMBERS_HEADER, player, b -> b.with("%bank%", bank::name));
         if (bank.members().isEmpty()) {
-            player.sendMessage("§7No members.");
+            module.sendPrefixed(EconomyLang.BANK_MEMBERS_EMPTY, player);
             return 1;
         }
-        bank.members().forEach((uuid, role) -> {
+        bank.members().forEach((uuid, member) -> {
             final String perms = bank.getPerms(uuid).stream().map(BankPerm::id).collect(Collectors.joining(","));
-            player.sendMessage(" §e" + Utils.nameOf(uuid) + " §8- §f" + role.name().toLowerCase(Locale.ROOT) + " §7["
-                    + perms + "]");
+            module.sendPrefixed(EconomyLang.BANK_MEMBER_ENTRY, player, b -> b
+                    .with("%member%", () -> Utils.nameOf(uuid))
+                    .with("%role%", () -> member.role().displayName())
+                    .with("%perms%", () -> perms));
         });
         return 1;
     }
@@ -883,14 +901,16 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         final List<UUID> toRemove = bank.members().keySet().stream().filter(uuid -> !bank.ownerId().equals(uuid))
                 .toList();
         if (toRemove.isEmpty()) {
-            player.sendMessage("§7No members to remove.");
+            module.sendPrefixed(EconomyLang.BANK_NO_MEMBERS_REMOVE, player);
             return 1;
         }
         toRemove.forEach(bank::removeMember);
         bank.addAudit(player.getName() + " removed all members (" + toRemove.size() + ")",
                 module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
-        player.sendMessage("§aRemoved §f" + toRemove.size() + " §amember(s) from bank §f" + bank.name() + "§a.");
+        module.sendPrefixed(EconomyLang.BANK_MEMBERS_REMOVED_ALL, player, b -> b
+                .with("%count%", () -> String.valueOf(toRemove.size()))
+                .with("%bank%", bank::name));
         return 1;
     }
 
@@ -915,7 +935,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         if (bank.ownerId().equals(targetId) && role != Role.OWNER) {
-            player.sendMessage("§cBank owner role cannot be changed.");
+            module.sendPrefixed(EconomyLang.BANK_OWNER_ROLE_LOCKED, player);
             return 0;
         }
         bank.setMember(targetId, role);
@@ -925,8 +945,10 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         bank.addAudit(player.getName() + " set role of " + name + " to "
                 + role.name(), module.settings().bankAuditCap());
         module.dataManager().saveBank(bank);
-        player.sendMessage("§aSet §f" + name + " §arole to §f"
-                + role.name().toLowerCase(Locale.ROOT) + " §ain bank §f" + bank.name() + "§a.");
+        module.sendPrefixed(EconomyLang.BANK_ROLE_SET, player, b -> b
+                .with("%target%", () -> name)
+                .with("%role%", () -> role.name().toLowerCase(Locale.ROOT))
+                .with("%bank%", bank::name));
         return 1;
     }
 
@@ -946,28 +968,32 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                 case "withdraw" -> {
                     bank.setDailyWithdrawLimit(value);
                     module.dataManager().saveBank(bank);
-                    player.sendMessage("§aSet bank daily withdraw limit to §f" + formatLimit(value) + "§a.");
+                    module.sendPrefixed(EconomyLang.BANK_LIMIT_WITHDRAW_SET, player,
+                            b -> b.with("%value%", () -> formatLimit(value)));
                     return 1;
                 }
                 case "deposit" -> {
                     bank.setDailyDepositLimit(value);
                     module.dataManager().saveBank(bank);
-                    player.sendMessage("§aSet bank daily deposit limit to §f" + formatLimit(value) + "§a.");
+                    module.sendPrefixed(EconomyLang.BANK_LIMIT_DEPOSIT_SET, player,
+                            b -> b.with("%value%", () -> formatLimit(value)));
                     return 1;
                 }
                 default -> {
-                    player.sendMessage("§cUse withdraw or deposit.");
+                    module.sendPrefixed(EconomyLang.BANK_LIMIT_TYPE_USAGE, player);
                     return 0;
                 }
             }
         }
         switch (type) {
             case "withdraw" ->
-                player.sendMessage("§6Bank daily withdraw limit: §f" + formatLimit(bank.dailyWithdrawLimit()));
+                module.sendPrefixed(EconomyLang.BANK_LIMIT_WITHDRAW_INFO, player,
+                        b -> b.with("%value%", () -> formatLimit(bank.dailyWithdrawLimit())));
             case "deposit" ->
-                player.sendMessage("§6Bank daily deposit limit: §f" + formatLimit(bank.dailyDepositLimit()));
+                module.sendPrefixed(EconomyLang.BANK_LIMIT_DEPOSIT_INFO, player,
+                        b -> b.with("%value%", () -> formatLimit(bank.dailyDepositLimit())));
             default -> {
-                player.sendMessage("§cUse withdraw or deposit.");
+                module.sendPrefixed(EconomyLang.BANK_LIMIT_TYPE_USAGE, player);
                 return 0;
             }
         }
@@ -990,8 +1016,9 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final BankPerm perm = BankPerm.fromInput((String) args.get(ARG_PERM));
         if (perm == null) {
-            player.sendMessage("§cUnknown bank perm. Use: "
-                    + Arrays.stream(BankPerm.values()).map(BankPerm::id).collect(Collectors.joining(", ")));
+            module.sendPrefixed(EconomyLang.BANK_PERM_UNKNOWN, player,
+                    b -> b.with("%perms%", () -> Arrays.stream(BankPerm.values())
+                            .map(BankPerm::id).collect(Collectors.joining(", "))));
             return 0;
         }
         final String enabledRaw = String.valueOf(args.get(ARG_ENABLED)).toLowerCase(Locale.ROOT);
@@ -1003,7 +1030,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         } else if (enabledRaw.equals("toggle")) {
             enabled = !bank.hasPerm(targetId, perm);
         } else {
-            player.sendMessage("§cUse true, false, or toggle.");
+            module.sendPrefixed(EconomyLang.BANK_PERM_INVALID_STATE, player);
         }
 
         bank.setPerm(targetId, perm, enabled);
@@ -1027,14 +1054,18 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         final List<BankWithdrawalRequest> pending = bank.pendingWithdrawalRequests();
-        player.sendMessage("§6Pending withdrawal requests for §f" + bank.name() + "§6: §f" + pending.size());
+        module.sendPrefixed(EconomyLang.BANK_REQUESTS_HEADER, player, b -> b
+                .with("%bank%", bank::name)
+                .with("%count%", () -> String.valueOf(pending.size())));
         for (final BankWithdrawalRequest r : pending) {
-            player.sendMessage(
-                    " §e" + r.id() + " §7" + r.account().name() + " §f" + r.currency().format(r.gross()) + " §7"
-                            + r.currency());
+            module.sendPrefixed(EconomyLang.BANK_REQUESTS_ENTRY, player, b -> b
+                    .with("%request_id%", r::id)
+                    .with("%account%", () -> r.account().name())
+                    .with("%amount%", () -> r.currency().format(r.gross()))
+                    .with("%currency%", () -> r.currency().name()));
         }
         if (pending.isEmpty()) {
-            player.sendMessage("§7No pending requests.");
+            module.sendPrefixed(EconomyLang.BANK_REQUESTS_EMPTY, player);
         }
         return 1;
     }
@@ -1059,7 +1090,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
     private int denyRequest(final Player player, final CommandArguments args) {
         final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
         if (bank == null) {
-            player.sendMessage("§cNo bank selected.");
+            module.sendPrefixed(EconomyLang.ERROR_NO_BANK_SELECTED, player);
             return 0;
         }
         final String id = (String) args.get("requestId");
@@ -1089,5 +1120,13 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
 
     private String formatLimit(final double value) {
         return value < 0D ? "unlimited" : String.valueOf(value);
+    }
+
+    private BankAccount getBankOrOpen(final Player player, final CommandArguments args) {
+        final BankAccount bank = resolveBank(module, player, player.getUniqueId(), args);
+        if (bank == null) {
+            module.openBankList(player, player.getUniqueId());
+        }
+        return bank;
     }
 }

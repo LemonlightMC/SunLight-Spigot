@@ -151,8 +151,9 @@ public class EconomyLang extends Lang {
 
         // item withdraw/redeem messages
         public static final MessageLocale ITEM_REDEEM = LangEntry.builder("Economy.Item.Redeem")
-                        .chatMessage("Redeemed" + WHITE.wrap("%item_count%") + "x " + WHITE.wrap("%item_name%")
-                                        + " for " + GREEN.wrap(NET) + " " + WHITE.wrap(CUR) + ".");
+                        .chatMessage(GRAY.wrap("Redeemed ") + WHITE.wrap("%item_count%") + WHITE.wrap("x ")
+                                        + WHITE.wrap("%item_name%") + GRAY.wrap(" for ")
+                                        + GREEN.wrap(NET) + GRAY.wrap(" ") + WHITE.wrap(CUR) + GRAY.wrap("."));
 
         public static final MessageLocale ITEM_WITHDRAW = LangEntry.builder("Economy.Item.Withdraw").chatMessage(
                         GRAY.wrap("Withdrew " + GREEN.wrap(NET) + " " + WHITE.wrap(CUR) + " for "
@@ -168,8 +169,8 @@ public class EconomyLang extends Lang {
                                         + "."));
 
         public static final MessageLocale DAILY_REWARD = LangEntry.builder("Economy.DailyReward").chatMessage(
-                        GRAY.wrap("You claimed your daily reward of " + GREEN.wrap("%amount%") + " "
-                                        + WHITE.wrap("%currency%") + "."));
+                        GRAY.wrap("You claimed your daily reward of " + GREEN.wrap(AMT) + " "
+                                        + WHITE.wrap(CUR) + "."));
 
         public static final MessageLocale PAY_TOGGLE_ON = LangEntry.builder("Economy.PayToggle.On")
                         .chatMessage(GRAY.wrap("You are now accepting payments."));
@@ -192,7 +193,7 @@ public class EconomyLang extends Lang {
 
         public static final MessageLocale HISTORY_HEADER = LangEntry.builder("Economy.History.Header").chatMessage(
                         GRAY.wrap("Transaction history for " + WHITE.wrap(PLR) + " "
-                                        + DARK_GRAY.wrap("(page " + PAGE + "/" + MAX + ")") + ":"));
+                                        + DARK_GRAY.wrap("(page " + PAGE + "/" + MAX + ", %total% total)") + ":"));
         public static final MessageLocale EXPORT_DONE = LangEntry.builder("Economy.Admin.ExportDone")
                         .chatMessage(GRAY.wrap("Exported history to " + WHITE.wrap("%file%") + "."));
         public static final MessageLocale REPORT_HEADER = LangEntry.builder("Economy.Admin.ReportHeader")
@@ -315,7 +316,7 @@ public class EconomyLang extends Lang {
                         GRAY.wrap("Transferred bank " + WHITE.wrap(BANK) + " ownership to " + WHITE.wrap(TGT) + "."));
         public static final MessageLocale BANK_OWNER_CANT_LEAVE = LangEntry.builder("Economy.Bank.OwnerCantLeave")
                         .chatMessage(RED.wrap("Owner cannot leave! Transfer ownership or disband!"));
-        public static final MessageLocale BANK_ALREADY_OWNER = LangEntry.builder("Economy.Bank.NotAMember")
+        public static final MessageLocale BANK_ALREADY_OWNER = LangEntry.builder("Economy.Bank.AlreadyOwner")
                         .chatMessage(RED.wrap("That player is already the owner!"));
         public static final MessageLocale BANK_NOT_A_MEMBER = LangEntry.builder("Economy.Bank.NotAMember")
                         .chatMessage(RED.wrap("You are not a member of this bank!"));
@@ -369,4 +370,252 @@ public class EconomyLang extends Lang {
                                         + " daily " + WHITE.wrap("%pay_daily%") + " count " + WHITE.wrap("%pay_count%")
                                         + " cooldown " + WHITE.wrap("%pay_cooldown%") + "s, confirm >= "
                                         + WHITE.wrap("%confirm%") + "."));
+
+        // Wallet / bank / history fallback views
+        public static final MessageLocale WALLET_HEADER = LangEntry.builder("Economy.Wallet.Header")
+                        .chatMessage(GOLD.wrap("Wallet"));
+        public static final MessageLocale WALLET_ENTRY = LangEntry.builder("Economy.Wallet.Entry").chatMessage(
+                        YELLOW.wrap(" " + "%currency%") + GRAY.wrap(": ") + GREEN.wrap("%balance%"));
+        public static final MessageLocale BANK_VIEW_HEADER = LangEntry.builder("Economy.Bank.View.Header")
+                        .chatMessage(GOLD.wrap(BANK) + DARK_GRAY.wrap(" (%bank_id%, %bank_type%)"));
+        public static final MessageLocale BANK_VIEW_ENTRY = LangEntry.builder("Economy.Bank.View.Entry").chatMessage(
+                        YELLOW.wrap(" " + "%currency%") + GRAY.wrap(": ") + GREEN.wrap("%balance%"));
+        public static final MessageLocale BANK_LIST_TARGET_HEADER = LangEntry
+                        .builder("Economy.Bank.List.TargetHeader")
+                        .chatMessage(GOLD.wrap("Banks of " + WHITE.wrap("%player%"))
+                                        + DARK_GRAY.wrap(" (%count%)"));
+        public static final MessageLocale BANK_LIST_ADMIN_ENTRY = LangEntry.builder("Economy.Bank.List.AdminEntry")
+                        .chatMessage(YELLOW.wrap(" " + "%bank_id%") + GRAY.wrap(" - " + WHITE.wrap(BANK))
+                                        + DARK_GRAY.wrap(" (%bank_type%, frozen=%frozen%)"));
+        public static final MessageLocale BANK_LIST_EMPTY = LangEntry.builder("Economy.Bank.List.Empty")
+                        .chatMessage(GRAY.wrap("No banks."));
+        public static final MessageLocale HISTORY_EMPTY = LangEntry.builder("Economy.History.Empty")
+                        .chatMessage(GRAY.wrap("No transactions found."));
+        public static final MessageLocale HISTORY_ENTRY = LangEntry.builder("Economy.History.Entry").chatMessage(
+                        DARK_GRAY.wrap("#%id% ") + GRAY.wrap("%type% ") + WHITE.wrap("%currency% ")
+                                        + GRAY.wrap("gross ") + YELLOW.wrap("%gross% ")
+                                        + GRAY.wrap("fee ") + SOFT_RED.wrap("%fee% ")
+                                        + GRAY.wrap("tax ") + SOFT_RED.wrap("%tax% ")
+                                        + GRAY.wrap("net ") + GREEN.wrap("%net%"));
+        public static final MessageLocale BEDROCK_BANK_AMOUNT_USAGE = LangEntry
+                        .builder("Economy.Bedrock.BankAmountUsage")
+                        .chatMessage(YELLOW.wrap("Entering an amount in chat is not supported here. Use: ")
+                                        + WHITE.wrap("/bank %operation% <amount> %currency% %bank%"));
+        public static final MessageLocale BEDROCK_EXCHANGE_AMOUNT_USAGE = LangEntry
+                        .builder("Economy.Bedrock.ExchangeAmountUsage")
+                        .chatMessage(YELLOW.wrap("Use: ") + WHITE.wrap("/eco exchange %from% %to% <amount>"));
+        public static final MessageLocale ADMIN_BANK_INFO = LangEntry.builder("Economy.Admin.BankInfo")
+                        .chatMessage(GOLD.wrap("Bank: ") + WHITE.wrap(BANK) + DARK_GRAY.wrap(" (%bank_id%)")
+                                        + GRAY.wrap(" type=") + WHITE.wrap("%bank_type%")
+                                        + GRAY.wrap(" owner=") + WHITE.wrap("%owner%")
+                                        + GRAY.wrap(" frozen=") + WHITE.wrap("%frozen%"));
+        public static final MessageLocale ADMIN_BANK_BALTOP_HEADER = LangEntry
+                        .builder("Economy.Admin.BankBaltop.Header")
+                        .chatMessage(GOLD.wrap("Top Banks ") + GRAY.wrap("(" + WHITE.wrap("%currency%") + ")"));
+        public static final MessageLocale ADMIN_BANK_BALTOP_ENTRY = LangEntry
+                        .builder("Economy.Admin.BankBaltop.Entry")
+                        .chatMessage(YELLOW.wrap("#%rank% ") + WHITE.wrap(BANK) + DARK_GRAY.wrap(" - ")
+                                        + GREEN.wrap("%balance%") + GRAY.wrap(" (%bank_type%)"));
+        public static final MessageLocale ADMIN_BANK_BALTOP_EMPTY = LangEntry.builder("Economy.Admin.BankBaltop.Empty")
+                        .chatMessage(GRAY.wrap("No data!"));
+        public static final MessageLocale ADMIN_LIST_ENTRY = LangEntry.builder("Economy.Admin.ListEntry")
+                        .chatMessage(DARK_GRAY.wrap("- ") + WHITE.wrap("%line%"));
+        public static final MessageLocale ADMIN_RELOADED = LangEntry.builder("Economy.Admin.Reloaded")
+                        .chatMessage(GREEN.wrap("Economy module reloaded."));
+        public static final MessageLocale ADMIN_REPORT_CURRENCY_ENTRY = LangEntry
+                        .builder("Economy.Admin.ReportCurrencyEntry")
+                        .chatMessage(YELLOW.wrap(" %currency%") + GRAY.wrap(": ") + GREEN.wrap("%amount%"));
+        public static final MessageLocale ADMIN_EXPORT_FAILED = LangEntry.builder("Economy.Admin.ExportFailed")
+                        .chatMessage(SOFT_RED.wrap("Export failed: %error%"));
+        public static final MessageLocale ADMIN_ITEM_GIVE = LangEntry.builder("Economy.Admin.ItemGive").chatMessage(
+                        GREEN.wrap("Gave %amount% item currency to %target%."));
+        public static final MessageLocale ADMIN_ITEM_TARGET_OFFLINE = LangEntry
+                        .builder("Economy.Admin.ItemTargetOffline")
+                        .chatMessage(SOFT_RED.wrap("Target player must be online to receive item currency."));
+        public static final MessageLocale ADMIN_CURRENCY_TOGGLED = LangEntry
+                        .builder("Economy.Admin.CurrencyToggled")
+                        .chatMessage(GREEN.wrap("Currency %currency% is now %state%."));
+        public static final MessageLocale ADMIN_CURRENCY_EXISTS = LangEntry.builder("Economy.Admin.CurrencyExists")
+                        .chatMessage(SOFT_RED.wrap("Currency already exists."));
+        public static final MessageLocale ADMIN_CURRENCY_CREATED = LangEntry.builder("Economy.Admin.CurrencyCreated")
+                        .chatMessage(GREEN.wrap("Created currency %currency%."));
+        public static final MessageLocale ADMIN_CURRENCY_RATE_SET = LangEntry.builder("Economy.Admin.CurrencyRateSet")
+                        .chatMessage(GREEN.wrap("Set exchange rate of %currency% to %rate%."));
+        public static final MessageLocale ADMIN_CURRENCY_PRIMARY_SET = LangEntry
+                        .builder("Economy.Admin.CurrencyPrimarySet")
+                        .chatMessage(GREEN.wrap("Primary currency set to %currency%."));
+        public static final MessageLocale ADMIN_CURRENCY_PRIMARY_DELETE = LangEntry
+                        .builder("Economy.Admin.CurrencyPrimaryDelete")
+                        .chatMessage(SOFT_RED.wrap("Cannot delete primary currency. Set another primary first."));
+        public static final MessageLocale ADMIN_CURRENCY_UNKNOWN_FIELD = LangEntry
+                        .builder("Economy.Admin.CurrencyUnknownField")
+                        .chatMessage(SOFT_RED.wrap("Unknown field."));
+        public static final MessageLocale ADMIN_CURRENCY_INVALID_VALUE = LangEntry
+                        .builder("Economy.Admin.CurrencyInvalidValue")
+                        .chatMessage(SOFT_RED.wrap("Invalid value: %error%"));
+        public static final MessageLocale ADMIN_CURRENCY_UPDATED = LangEntry.builder("Economy.Admin.CurrencyUpdated")
+                        .chatMessage(GREEN.wrap("Updated currency %currency% field %field%."));
+        public static final MessageLocale ADMIN_CURRENCIES = LangEntry.builder("Economy.Admin.Currencies")
+                        .chatMessage(GOLD.wrap("Currencies: ") + WHITE.wrap("%list%"));
+        public static final MessageLocale ADMIN_BANKS_USAGE = LangEntry.builder("Economy.Admin.BanksUsage")
+                        .chatMessage(SOFT_RED.wrap("Usage: /eco banks <info|freeze|unfreeze|disband|list> ..."));
+
+        public static final MessageLocale BANK_ROLES_LIST = LangEntry.builder("Economy.Bank.RolesList")
+                        .chatMessage(GOLD.wrap("Bank roles: ") + WHITE.wrap("%roles%"));
+        public static final MessageLocale BANK_PERMS_LIST = LangEntry.builder("Economy.Bank.PermsList")
+                        .chatMessage(GOLD.wrap("Bank perms: ") + WHITE.wrap("%perms%"));
+        public static final MessageLocale BANK_INFO_APPROVAL = LangEntry.builder("Economy.Bank.Info.Approval")
+                        .chatMessage(GRAY.wrap("Approval threshold: ") + WHITE.wrap("%value%"));
+        public static final MessageLocale BANK_INFO_WITHDRAW_LIMIT = LangEntry
+                        .builder("Economy.Bank.Info.WithdrawLimit")
+                        .chatMessage(GRAY.wrap("Daily withdraw limit: ") + WHITE.wrap("%value%"));
+        public static final MessageLocale BANK_INFO_DEPOSIT_LIMIT = LangEntry
+                        .builder("Economy.Bank.Info.DepositLimit")
+                        .chatMessage(GRAY.wrap("Daily deposit limit: ") + WHITE.wrap("%value%"));
+        public static final MessageLocale BANK_INFO_PENDING = LangEntry.builder("Economy.Bank.Info.Pending")
+                        .chatMessage(GRAY.wrap("Pending requests: ") + WHITE.wrap("%count%"));
+        public static final MessageLocale ERROR_NO_BANK_SELECTED = LangEntry
+                        .builder("Economy.Error.NoBankSelected")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("No bank selected."));
+        public static final MessageLocale ERROR_NO_BANK_AVAILABLE = LangEntry
+                        .builder("Economy.Error.NoBankAvailable")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("No bank available."));
+        public static final MessageLocale BANK_AUDIT_EMPTY = LangEntry.builder("Economy.Bank.Audit.Empty")
+                        .chatMessage(GRAY.wrap("No audit entries."));
+        public static final MessageLocale BANK_DISBAND_NOT_EMPTY = LangEntry
+                        .builder("Economy.Bank.DisbandNotEmpty")
+                        .chatMessage(SOFT_RED.wrap("Bank must be empty before disbanding. Withdraw all funds first."));
+        public static final MessageLocale BANK_ALREADY_MEMBER = LangEntry.builder("Economy.Bank.AlreadyMember")
+                        .chatMessage(SOFT_RED.wrap("That player is already a member of this bank."));
+        public static final MessageLocale BANK_MEMBER_LIMIT = LangEntry.builder("Economy.Bank.MemberLimit")
+                        .chatMessage(SOFT_RED.wrap("This bank has reached its member limit."));
+        public static final MessageLocale BANK_NO_PENDING_INVITE = LangEntry
+                        .builder("Economy.Bank.NoPendingInvite")
+                        .chatMessage(SOFT_RED.wrap("No pending invite for that bank."));
+        public static final MessageLocale BANK_NO_PENDING_INVITES = LangEntry
+                        .builder("Economy.Bank.NoPendingInvites")
+                        .chatMessage(GRAY.wrap("No pending invites."));
+        public static final MessageLocale BANK_DEPOSITED = LangEntry.builder("Economy.Bank.Deposited")
+                        .chatMessage(GREEN.wrap("Deposited %net% to bank %bank% (fee %fee%)."));
+        public static final MessageLocale BANK_WITHDREW = LangEntry.builder("Economy.Bank.Withdrew")
+                        .chatMessage(GREEN.wrap("Withdrew %net% from bank %bank% (fee %fee%)."));
+        public static final MessageLocale ERROR_NO_FUNDS_DEPOSIT = LangEntry
+                        .builder("Economy.Error.NoFundsDeposit")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("You have no funds to deposit."));
+        public static final MessageLocale ERROR_BANK_NO_FUNDS = LangEntry
+                        .builder("Economy.Error.BankNoFunds")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("The bank has no funds to withdraw."));
+        public static final MessageLocale BANK_MEMBER_ADDED = LangEntry.builder("Economy.Bank.MemberAdded")
+                        .chatMessage(GREEN.wrap("Added ") + WHITE.wrap(TGT) + GREEN.wrap(" to bank ")
+                                        + WHITE.wrap(BANK) + GREEN.wrap("."));
+        public static final MessageLocale BANK_TARGET_NOT_MEMBER = LangEntry
+                        .builder("Economy.Bank.TargetNotMember")
+                        .chatMessage(SOFT_RED.wrap("That player is not a bank member."));
+        public static final MessageLocale BANK_CANT_REMOVE_OWNER = LangEntry
+                        .builder("Economy.Bank.CantRemoveOwner")
+                        .chatMessage(SOFT_RED.wrap("You cannot remove the bank owner."));
+        public static final MessageLocale BANK_MEMBER_REMOVED = LangEntry.builder("Economy.Bank.MemberRemoved")
+                        .chatMessage(GREEN.wrap("Removed ") + WHITE.wrap(TGT) + GREEN.wrap(" from bank ")
+                                        + WHITE.wrap(BANK) + GREEN.wrap("."));
+        public static final MessageLocale BANK_MEMBERS_HEADER = LangEntry.builder("Economy.Bank.Members.Header")
+                        .chatMessage(GOLD.wrap(BANK) + GRAY.wrap(" members:"));
+        public static final MessageLocale BANK_MEMBERS_EMPTY = LangEntry.builder("Economy.Bank.Members.Empty")
+                        .chatMessage(GRAY.wrap("No members."));
+        public static final MessageLocale BANK_MEMBER_ENTRY = LangEntry.builder("Economy.Bank.Members.Entry")
+                        .chatMessage(YELLOW.wrap(" %member% ") + DARK_GRAY.wrap("- ")
+                                        + WHITE.wrap("%role% ") + GRAY.wrap("[%perms%]"));
+        public static final MessageLocale BANK_NO_MEMBERS_REMOVE = LangEntry
+                        .builder("Economy.Bank.NoMembersRemove")
+                        .chatMessage(GRAY.wrap("No members to remove."));
+        public static final MessageLocale BANK_MEMBERS_REMOVED_ALL = LangEntry
+                        .builder("Economy.Bank.MembersRemovedAll")
+                        .chatMessage(GREEN.wrap("Removed ") + WHITE.wrap("%count%") + GREEN.wrap(" member(s) from ")
+                                        + WHITE.wrap(BANK) + GREEN.wrap("."));
+        public static final MessageLocale BANK_OWNER_ROLE_LOCKED = LangEntry
+                        .builder("Economy.Bank.OwnerRoleLocked")
+                        .chatMessage(SOFT_RED.wrap("Bank owner role cannot be changed."));
+        public static final MessageLocale BANK_ROLE_SET = LangEntry.builder("Economy.Bank.RoleSet")
+                        .chatMessage(GREEN.wrap("Set ") + WHITE.wrap(TGT) + GREEN.wrap(" role to ")
+                                        + WHITE.wrap("%role%") + GREEN.wrap(" in ") + WHITE.wrap(BANK)
+                                        + GREEN.wrap("."));
+        public static final MessageLocale BANK_LIMIT_WITHDRAW_SET = LangEntry
+                        .builder("Economy.Bank.Limit.WithdrawSet")
+                        .chatMessage(GREEN.wrap("Set bank daily withdraw limit to ") + WHITE.wrap("%value%")
+                                        + GREEN.wrap("."));
+        public static final MessageLocale BANK_LIMIT_DEPOSIT_SET = LangEntry
+                        .builder("Economy.Bank.Limit.DepositSet")
+                        .chatMessage(GREEN.wrap("Set bank daily deposit limit to ") + WHITE.wrap("%value%")
+                                        + GREEN.wrap("."));
+        public static final MessageLocale BANK_LIMIT_TYPE_USAGE = LangEntry
+                        .builder("Economy.Bank.Limit.Usage")
+                        .chatMessage(SOFT_RED.wrap("Use withdraw or deposit."));
+        public static final MessageLocale BANK_LIMIT_WITHDRAW_INFO = LangEntry
+                        .builder("Economy.Bank.Limit.WithdrawInfo")
+                        .chatMessage(GOLD.wrap("Bank daily withdraw limit: ") + WHITE.wrap("%value%"));
+        public static final MessageLocale BANK_LIMIT_DEPOSIT_INFO = LangEntry
+                        .builder("Economy.Bank.Limit.DepositInfo")
+                        .chatMessage(GOLD.wrap("Bank daily deposit limit: ") + WHITE.wrap("%value%"));
+        public static final MessageLocale BANK_PERM_UNKNOWN = LangEntry.builder("Economy.Bank.Perm.Unknown")
+                        .chatMessage(SOFT_RED.wrap("Unknown bank perm. Use: ") + WHITE.wrap("%perms%"));
+        public static final MessageLocale BANK_PERM_INVALID_STATE = LangEntry
+                        .builder("Economy.Bank.Perm.InvalidState")
+                        .chatMessage(SOFT_RED.wrap("Use true, false, or toggle."));
+        public static final MessageLocale BANK_REQUESTS_HEADER = LangEntry.builder("Economy.Bank.Requests.Header")
+                        .chatMessage(GOLD.wrap("Pending withdrawal requests for ") + WHITE.wrap(BANK)
+                                        + GOLD.wrap(": ") + WHITE.wrap("%count%"));
+        public static final MessageLocale BANK_REQUESTS_ENTRY = LangEntry.builder("Economy.Bank.Requests.Entry")
+                        .chatMessage(YELLOW.wrap(" %request_id% ") + GRAY.wrap("%account% ")
+                                        + WHITE.wrap("%amount% ") + GRAY.wrap("%currency%"));
+        public static final MessageLocale BANK_REQUESTS_EMPTY = LangEntry.builder("Economy.Bank.Requests.Empty")
+                        .chatMessage(GRAY.wrap("No pending requests."));
+        public static final MessageLocale BALTOP_HEADER = LangEntry.builder("Economy.Baltop.Header")
+                        .chatMessage(GOLD.wrap("Top %currency%") + GRAY.wrap(" (baltop)"));
+        public static final MessageLocale BALTOP_ENTRY = LangEntry.builder("Economy.Baltop.Entry")
+                        .chatMessage(YELLOW.wrap("#%rank% ") + WHITE.wrap("%player%") + DARK_GRAY.wrap(" - ")
+                                        + GREEN.wrap("%balance%"));
+        public static final MessageLocale BALTOP_EMPTY = LangEntry.builder("Economy.Baltop.Empty")
+                        .chatMessage(GRAY.wrap("No data available yet."));
+        public static final MessageLocale ERROR_INVALID_AMOUNT_SIMPLE = LangEntry
+                        .builder("Economy.Error.InvalidAmountSimple")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("Invalid amount."));
+        public static final MessageLocale BANK_NO_OTHER_BANKS = LangEntry.builder("Economy.Bank.NoOtherBanks")
+                        .chatMessage(GRAY.wrap("You have no other banks."));
+        public static final MessageLocale ERROR_NO_FUNDS_WITHDRAW = LangEntry
+                        .builder("Economy.Error.NoFundsWithdraw")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("No funds to withdraw."));
+        public static final MessageLocale BANK_MEMBER_SIMPLE_ENTRY = LangEntry
+                        .builder("Economy.Bank.Members.SimpleEntry")
+                        .chatMessage(YELLOW.wrap(" %member% ") + DARK_GRAY.wrap("- ") + WHITE.wrap("%role%"));
+        public static final MessageLocale BANK_SETTINGS_USAGE = LangEntry.builder("Economy.Bank.Settings.Usage")
+                        .chatMessage(GOLD.wrap("Bank settings: ")
+                                        + WHITE.wrap("/bank limits withdraw|deposit [value] [bank], /bank approval [value] [bank], /bank type <type> [bank], /bank memberlimit <member> <value> [bank]"));
+        public static final MessageLocale ERROR_BANK_OPERATION_FAILED = LangEntry
+                        .builder("Economy.Error.BankOperationFailed")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("Bank operation failed."));
+        public static final MessageLocale BANK_OPERATION_OK = LangEntry.builder("Economy.Bank.OperationOK")
+                        .chatMessage(GREEN.wrap("%operation% OK") + GRAY.wrap(": net ") + GREEN.wrap("%net%")
+                                        + GRAY.wrap(" (fee ") + SOFT_RED.wrap("%fee%") + GRAY.wrap(")."));
+        public static final MessageLocale ERROR_SELECT_BOTH_CURRENCIES = LangEntry
+                        .builder("Economy.Error.SelectBothCurrencies")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO,
+                                        SOFT_RED.wrap("Select both FROM and TO currencies."));
+        public static final MessageLocale ERROR_SELECT_DIFFERENT_CURRENCIES = LangEntry
+                        .builder("Economy.Error.SelectDifferentCurrencies")
+                        .chatMessage(Sound.ENTITY_VILLAGER_NO, SOFT_RED.wrap("Select different currencies."));
+        public static final MessageLocale WALLET_ITEMWITHDRAW_HINT = LangEntry
+                        .builder("Economy.Wallet.ItemWithdrawHint")
+                        .chatMessage(YELLOW.wrap("Use: ") + WHITE.wrap("/eco itemwithdraw <amount> %currency%"));
+        public static final MessageLocale WALLET_EXCHANGE_HINT = LangEntry.builder("Economy.Wallet.ExchangeHint")
+                        .chatMessage(YELLOW.wrap("Use: ")
+                                        + WHITE.wrap("/eco exchange %from% <toCurrency> <amount>"));
+        public static final MessageLocale WALLET_PAY_HINT = LangEntry.builder("Economy.Wallet.PayHint")
+                        .chatMessage(YELLOW.wrap("Use: ")
+                                        + WHITE.wrap("/eco pay <player> <amount> %currency%"));
+        public static final MessageLocale CONFIRM_SUMMARY = LangEntry.builder("Economy.Confirm.Summary")
+                        .chatMessage(YELLOW.wrap("Confirm: ") + WHITE.wrap("%operation%")
+                                        + GRAY.wrap(" gross ") + YELLOW.wrap("%gross%")
+                                        + GRAY.wrap(" fee ") + SOFT_RED.wrap("%fee%")
+                                        + GRAY.wrap(" tax ") + SOFT_RED.wrap("%tax%")
+                                        + GRAY.wrap(" net ") + GREEN.wrap("%net%")
+                                        + DARK_GRAY.wrap(" (/eco confirm)"));
 }

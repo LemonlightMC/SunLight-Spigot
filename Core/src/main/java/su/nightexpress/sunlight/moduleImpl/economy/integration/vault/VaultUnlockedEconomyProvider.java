@@ -18,7 +18,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,8 +47,8 @@ public class VaultUnlockedEconomyProvider implements Economy {
     private PlayerAccount account(final UUID accountId, final String name) {
         final String accountName = (name != null && !name.isBlank()) ? name : accountId.toString();
         final PlayerAccount account = this.module.dataManager().getOrCreateAccount(accountId, accountName);
-        if (name != null && !name.isBlank() && !name.equals(account.ownerName())) {
-            account.setOwnerName(name);
+        if (name != null && !name.isBlank() && !name.equals(account.name())) {
+            account.setName(name);
             account.markDirty();
         }
         return account;
@@ -75,16 +74,14 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return amount == null || amount.signum() < 0;
     }
 
-    private String bankId(final UUID accountId) {
-        return ("vu2-" + accountId).toLowerCase(Locale.ROOT);
+    private UUID bankId(final UUID accountId) {
+        // Shared Vault accounts are stored under their Vault account id so
+        // lookups stay stable across restarts.
+        return accountId;
     }
 
     private BankAccount shared(final UUID accountId) {
-        final BankAccount bank = this.module.dataManager().getBanks().get(this.bankId(accountId));
-        if (bank != null)
-            return bank;
-        // Also allow lookup by raw uuid string for compatibility.
-        return this.module.dataManager().getBanks().get(accountId.toString().toLowerCase(Locale.ROOT));
+        return this.module.dataManager().getBanks().get(this.bankId(accountId));
     }
 
     /* -------------------- plugin meta -------------------- */
@@ -211,7 +208,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
     public @NotNull Map<UUID, String> getUUIDNameMap() {
         final Map<UUID, String> map = new HashMap<>();
         for (final PlayerAccount account : this.module.dataManager().getAccounts().values()) {
-            map.put(account.ownerId(), account.ownerName());
+            map.put(account.id(), account.name());
         }
         return map;
     }
@@ -225,7 +222,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
                 return Optional.ofNullable(bank.name());
             return Optional.empty();
         }
-        return Optional.ofNullable(account.ownerName());
+        return Optional.ofNullable(account.name());
     }
 
     @Override
@@ -248,7 +245,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
             @NotNull final String name) {
         final PlayerAccount account = this.module.dataManager().getAccounts().get(accountID);
         if (account != null) {
-            account.setOwnerName(name);
+            account.setName(name);
             this.module.dataManager().saveAccount(account);
             return true;
         }
@@ -471,7 +468,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final double balance = account.getBalance(c);
         if (balance < value)
             return fail(amount, bd(balance), "Insufficient funds.");
-        if (!account.withdraw(c.id(), value, c).success) {
+        if (!account.withdraw(c, value, false).success) {
             return fail(amount, bd(account.getBalance(c)), "Withdrawal failed.");
         }
         this.module.dataManager().saveAccount(account);
@@ -526,7 +523,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final PlayerAccount account = this.account(accountID);
         if (account.isFrozen())
             return fail(amount, bd(account.getBalance(c)), "Account is frozen.");
-        if (!account.deposit(c.id(), value, c).success) {
+        if (!account.deposit(c, value).success) {
             return fail(amount, bd(account.getBalance(c)), "Deposit failed.");
         }
         this.module.dataManager().saveAccount(account);
@@ -541,12 +538,12 @@ public class VaultUnlockedEconomyProvider implements Economy {
             @NotNull final UUID owner) {
         if (this.shared(accountID) != null)
             return false;
+        final PlayerAccount ownerAccount = this.account(owner);
         final BankAccount bank = new BankAccount(this.bankId(accountID),
-                name == null || name.isBlank() ? accountID.toString() : name, owner);
+                name == null || name.isBlank() ? accountID.toString() : name, owner, ownerAccount.name(),
+                BankAccount.Type.PERSONAL);
         this.module.dataManager().getBanks().put(bank.id(), bank);
         this.module.dataManager().saveBank(bank);
-        // Ensure owner account exists for name resolution.
-        this.account(owner);
         return true;
     }
 
@@ -727,18 +724,12 @@ public class VaultUnlockedEconomyProvider implements Economy {
     }
 
     private boolean matchesShared(final BankAccount bank) {
-        return bank.id().startsWith("vu2-");
+        // Shared Vault accounts are keyed directly by their Vault account id,
+        // so the old "vu2-" string namespace no longer applies.
+        return bank != null;
     }
 
     private UUID sharedUuid(final BankAccount bank) {
-        String id = bank.id();
-        if (id.startsWith("vu2-")) {
-            id = id.substring(4);
-        }
-        try {
-            return UUID.fromString(id);
-        } catch (final IllegalArgumentException exception) {
-            return UUID.nameUUIDFromBytes(bank.id().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
+        return bank.id();
     }
 }

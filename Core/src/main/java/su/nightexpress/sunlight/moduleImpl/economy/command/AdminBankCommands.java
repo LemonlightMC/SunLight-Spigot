@@ -96,15 +96,19 @@ public class AdminBankCommands {
                 if (bank == null) {
                         return 0;
                 }
-                sender.sendMessage(
-                                "§6Bank: §f" + bank.name() + " §7(" + bank.id() + ") type=" + bank.type().displayName()
-                                                + " owner=" + bank.ownerName() + " frozen=" + bank.isFrozen());
+                module.sendPrefixed(EconomyLang.ADMIN_BANK_INFO, sender, b -> b
+                                .with("%bank%", bank::name)
+                                .with("%bank_id%", () -> String.valueOf(bank.id()))
+                                .with("%bank_type%", () -> bank.type().displayName())
+                                .with("%owner%", bank::ownerName)
+                                .with("%frozen%", () -> String.valueOf(bank.isFrozen())));
                 for (final Currency currency : module.dataManager().getCurrencies().values()) {
                         if (!currency.isUsable()) {
                                 continue;
                         }
-                        sender.sendMessage(
-                                        " §e" + currency.name() + ": §a" + currency.format(bank.getBalance(currency)));
+                        module.sendPrefixed(EconomyLang.BANK_VIEW_ENTRY, sender, b -> b
+                                        .with("%currency%", currency::name)
+                                        .with("%balance%", () -> currency.format(bank.getBalance(currency))));
                 }
                 return 1;
         }
@@ -149,10 +153,15 @@ public class AdminBankCommands {
                         return 1;
                 }
                 final List<BankAccount> banks = module.bankService().banksOf(target.targetId());
-                sender.sendMessage("§6Banks of §f" + target.targetName() + "§6: §f" + banks.size());
+                module.sendPrefixed(EconomyLang.BANK_LIST_TARGET_HEADER, sender, b -> b
+                                .with("%player%", target::targetName)
+                                .with("%count%", () -> String.valueOf(banks.size())));
                 for (final BankAccount b : banks) {
-                        sender.sendMessage(" §e" + b.id() + " §7- §f" + b.name() + " §8("
-                                        + b.type().displayName() + ", frozen=" + b.isFrozen() + ")");
+                        module.sendPrefixed(EconomyLang.BANK_LIST_ADMIN_ENTRY, sender, m -> m
+                                        .with("%bank_id%", () -> String.valueOf(b.id()))
+                                        .with("%bank%", b::name)
+                                        .with("%bank_type%", () -> b.type().displayName())
+                                        .with("%frozen%", () -> String.valueOf(b.isFrozen())));
                 }
                 return 1;
         }
@@ -165,7 +174,8 @@ public class AdminBankCommands {
                 }
                 final List<BankAccount> banks = new ArrayList<>(module.dataManager().getBanks().values());
                 banks.sort(Comparator.comparingDouble((final BankAccount b) -> b.getBalance(currency)).reversed());
-                sender.sendMessage("§6§lTop Banks §7(" + currency.name() + ")");
+                module.sendPrefixed(EconomyLang.ADMIN_BANK_BALTOP_HEADER, sender,
+                                b -> b.with("%currency%", currency::name));
                 int i = 1;
                 for (final BankAccount b : banks) {
                         if (i > 10) {
@@ -175,12 +185,16 @@ public class AdminBankCommands {
                         if (bal <= 0D) {
                                 continue;
                         }
-                        sender.sendMessage("§e#" + i + " §f" + b.name() + " §8- §a" + currency.format(bal) + " §7("
-                                        + b.type().displayName() + ")");
+                        final int rank = i;
+                        module.sendPrefixed(EconomyLang.ADMIN_BANK_BALTOP_ENTRY, sender, m -> m
+                                        .with("%rank%", () -> String.valueOf(rank))
+                                        .with("%bank%", b::name)
+                                        .with("%balance%", () -> currency.format(bal))
+                                        .with("%bank_type%", () -> b.type().displayName()));
                         i++;
                 }
                 if (i == 1) {
-                        sender.sendMessage("§7No data!");
+                        module.sendPrefixed(EconomyLang.ADMIN_BANK_BALTOP_EMPTY, sender);
                 }
                 return 1;
         }

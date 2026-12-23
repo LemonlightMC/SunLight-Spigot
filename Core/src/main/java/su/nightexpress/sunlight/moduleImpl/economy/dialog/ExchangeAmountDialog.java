@@ -12,6 +12,7 @@ import su.nightexpress.nightcore.ui.dialog.build.*;
 import su.nightexpress.nightcore.ui.dialog.wrap.Dialog;
 import su.nightexpress.nightcore.ui.dialog.wrap.DialogKey;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultExchange;
@@ -71,7 +72,7 @@ public class ExchangeAmountDialog extends Dialog<ExchangeAmountDialog.Data> {
                         }
                         result.sendMessage(module, player);
                     } catch (final Exception e) {
-                        player.sendMessage("§cError!");
+                        this.module.sendPrefixed(EconomyLang.ERROR_OPERATION_FAILED, player);
                         viewer.callback();
                     }
                 })

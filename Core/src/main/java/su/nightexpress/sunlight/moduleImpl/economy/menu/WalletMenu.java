@@ -15,6 +15,7 @@ import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 
@@ -111,15 +112,17 @@ public class WalletMenu extends AbstractMenu {
                         final int fSlot = slot;
                         list.add(MenuItem.builder().defaultState(item, e -> {
                                 if (e.getEvent().isShiftClick()) {
-                                        player.sendMessage("§eUse: §f/eco itemwithdraw <amount> " + c.id());
+                                        module.sendPrefixed(EconomyLang.WALLET_ITEMWITHDRAW_HINT, player,
+                                                        b -> b.with("%currency%", c::id));
                                         return;
                                 }
                                 if (e.getEvent().isRightClick()) {
-                                        player.sendMessage(
-                                                        "§eUse: §f/eco exchange " + c.id() + " <toCurrency> <amount>");
+                                        module.sendPrefixed(EconomyLang.WALLET_EXCHANGE_HINT, player,
+                                                        b -> b.with("%from%", c::id));
                                         return;
                                 }
-                                player.sendMessage("§eUse: §f/eco pay <player> <amount> " + c.id());
+                                module.sendPrefixed(EconomyLang.WALLET_PAY_HINT, player,
+                                                b -> b.with("%currency%", c::id));
                         }).slots(fSlot).build());
                         slot++;
                 }

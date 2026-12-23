@@ -119,7 +119,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
                     module.sendPrefixed(
                             acc.isTrusted(targetId) ? EconomyLang.TRUSTED_ADDED : EconomyLang.TRUSTED_REMOVED,
-                            p, b -> b.with(EconomyPlaceholders.TARGET, () -> Utils.nameOf(targetId)));
+                            p, b -> b.with(EconomyPlaceholders.TARGET, () -> targetName));
                     return 1;
                 }));
 
@@ -290,15 +290,19 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         final var list = service.getBaltop(currency.id());
-        sender.sendMessage("§6§lTop " + currency.namePlural() + " §7(baltop)");
+        module.sendPrefixed(EconomyLang.BALTOP_HEADER, sender,
+                b -> b.with("%currency%", currency::namePlural));
         int i = 1;
         for (final var e : list) {
-            sender.sendMessage(
-                    "§e#" + i + " §f" + Utils.nameOf(e.getKey()) + " §8- §a" + currency.format(e.getValue()));
+            final int rank = i;
+            module.sendPrefixed(EconomyLang.BALTOP_ENTRY, sender, b -> b
+                    .with("%rank%", () -> String.valueOf(rank))
+                    .with("%player%", () -> Utils.nameOf(e.getKey()))
+                    .with("%balance%", () -> currency.format(e.getValue())));
             i++;
         }
         if (list.isEmpty())
-            sender.sendMessage("§7No data available yet.");
+            module.sendPrefixed(EconomyLang.BALTOP_EMPTY, sender);
         return 1;
     }
 

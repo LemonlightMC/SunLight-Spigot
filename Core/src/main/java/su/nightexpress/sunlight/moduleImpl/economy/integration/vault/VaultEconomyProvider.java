@@ -10,6 +10,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,8 +37,8 @@ public class VaultEconomyProvider implements Economy {
         final UUID id = player.getUniqueId();
         final String name = player.getName() != null ? player.getName() : id.toString();
         final PlayerAccount account = this.module.dataManager().getOrCreateAccount(id, name);
-        if (player.getName() != null && !player.getName().equals(account.ownerName())) {
-            account.setOwnerName(player.getName());
+        if (player.getName() != null && !player.getName().equals(account.name())) {
+            account.setName(player.getName());
             account.markDirty();
         }
         return account;
@@ -185,7 +186,7 @@ public class VaultEconomyProvider implements Economy {
         final double balance = account.getBalance(currency);
         if (balance < amount)
             return fail(amount, balance, "Insufficient funds.");
-        if (!account.withdraw(currency.id(), amount, currency).success) {
+        if (!account.withdraw(currency, amount, false).success) {
             return fail(amount, account.getBalance(currency), "Withdrawal failed.");
         }
         this.module.dataManager().saveAccount(account);
@@ -224,7 +225,7 @@ public class VaultEconomyProvider implements Economy {
         final PlayerAccount account = this.account(player);
         if (account.isFrozen())
             return fail(amount, account.getBalance(currency), "Account is frozen.");
-        if (!account.deposit(currency.id(), amount, currency).success) {
+        if (!account.deposit(currency, amount).success) {
             return fail(amount, account.getBalance(currency), "Deposit failed.");
         }
         this.module.dataManager().saveAccount(account);
@@ -252,12 +253,14 @@ public class VaultEconomyProvider implements Economy {
     public EconomyResponse createBank(final String name, final OfflinePlayer player) {
         if (name == null || name.isBlank())
             return fail(0D, 0D, "Bank name is empty.");
-        final String id = name.toLowerCase(Locale.ROOT).trim();
+        final String key = name.toLowerCase(Locale.ROOT).trim();
+        final UUID id = bankId(key);
         if (this.module.dataManager().getBanks().containsKey(id)) {
             return fail(0D, 0D, "Bank already exists.");
         }
         final UUID owner = player == null ? new UUID(0L, 0L) : player.getUniqueId();
-        final BankAccount bank = new BankAccount(id, name, owner);
+        final String ownerName = player == null || player.getName() == null ? "Server" : player.getName();
+        final BankAccount bank = new BankAccount(id, name, owner, ownerName, BankAccount.Type.PERSONAL);
         this.module.dataManager().getBanks().put(id, bank);
         this.module.dataManager().saveBank(bank);
         return ok(0D, 0D);
@@ -371,7 +374,11 @@ public class VaultEconomyProvider implements Economy {
 
     @Override
     public List<String> getBanks() {
-        return new ArrayList<>(this.module.dataManager().getBanks().keySet());
+        final List<String> ids = new ArrayList<>();
+        for (final UUID id : this.module.dataManager().getBanks().keySet()) {
+            ids.add(id.toString());
+        }
+        return ids;
     }
 
     @Override
@@ -402,7 +409,19 @@ public class VaultEconomyProvider implements Economy {
     private BankAccount bank(final String name) {
         if (name == null)
             return null;
-        return this.module.dataManager().getBanks().get(name.toLowerCase(Locale.ROOT).trim());
+        final String key = name.toLowerCase(Locale.ROOT).trim();
+        final BankAccount byName = this.module.dataManager().getBanks().get(bankId(key));
+        if (byName != null)
+            return byName;
+        try {
+            return this.module.dataManager().getBanks().get(UUID.fromString(key));
+        } catch (final IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private static UUID bankId(final String name) {
+        return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     }
 
     private double bankBalanceAmount(final BankAccount bank) {

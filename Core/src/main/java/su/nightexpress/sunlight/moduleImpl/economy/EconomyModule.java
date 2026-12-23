@@ -190,15 +190,17 @@ public class EconomyModule extends Module {
     public void openWallet(final Player player) {
         if (this.walletMenu != null && this.walletMenu.open(player))
             return;
-        player.sendMessage("§6§lWallet");
+        this.sendPrefixed(EconomyLang.WALLET_HEADER, player);
         final PlayerAccount acc = service.getAccount(player.getUniqueId());
         if (acc.isFrozen())
-            player.sendMessage("§cYour account is frozen.");
+            this.sendPrefixed(EconomyLang.ERROR_FROZEN, player);
         for (final Currency currency : dataManager.getCurrencies().values()) {
             if (!currency.isUsable())
                 continue;
             final double bal = acc.getBalance(currency);
-            player.sendMessage(" §e" + currency.name() + ": §a" + currency.format(bal));
+            this.sendPrefixed(EconomyLang.WALLET_ENTRY, player, b -> b
+                    .with("%currency%", currency::name)
+                    .with("%balance%", () -> currency.format(bal)));
         }
     }
 
@@ -206,16 +208,17 @@ public class EconomyModule extends Module {
         BankAccount bank = bankService.primaryBank(player.getUniqueId());
         if (bank == null) {
             if (bankService.ownedBankCount(player.getUniqueId()) >= settings.maxBanksPerPlayer()) {
-                player.sendMessage("§cYou cannot create more banks.");
+                this.sendPrefixed(EconomyLang.ERROR_BANK_LIMIT, player);
                 return null;
             }
             bank = bankService.createBank(player
                     .getUniqueId(), player.getName() + "'s Bank", BankAccount.Type.PERSONAL);
             if (bank == null) {
-                player.sendMessage("§cYou cannot create more banks.");
+                this.sendPrefixed(EconomyLang.ERROR_BANK_LIMIT, player);
                 return null;
             }
-            player.sendMessage("§aCreated personal bank: §f" + bank.name());
+            final BankAccount created = bank;
+            this.sendPrefixed(EconomyLang.BANK_CREATED, player, b -> b.with("%bank%", created::name));
         }
         return openBank(player, bank);
     }
@@ -228,13 +231,17 @@ public class EconomyModule extends Module {
         if (this.bankMenu.open(player, bank)) {
             return bank;
         }
-        player.sendMessage("§6§l" + bank.name() + " §7(" + bank.id() + ", " + bank.type().displayName() + ")");
+        this.sendPrefixed(EconomyLang.BANK_VIEW_HEADER, player, b -> b
+                .with("%bank%", bank::name)
+                .with("%bank_id%", () -> String.valueOf(bank.id()))
+                .with("%bank_type%", () -> bank.type().displayName()));
         for (final Currency currency : dataManager.getCurrencies().values()) {
             if (!currency.isUsable()) {
                 continue;
             }
-            player.sendMessage(
-                    " §e" + currency.name() + ": §a" + currency.format(bank.getBalance(currency)));
+            this.sendPrefixed(EconomyLang.BANK_VIEW_ENTRY, player, b -> b
+                    .with("%currency%", currency::name)
+                    .with("%balance%", () -> currency.format(bank.getBalance(currency))));
         }
         return bank;
     }
@@ -243,13 +250,18 @@ public class EconomyModule extends Module {
         if (this.bankListMenu != null && this.bankListMenu.open(viewer, targetId))
             return;
         final java.util.List<BankAccount> banks = bankService.banksOf(targetId);
-        viewer.sendMessage("§6§lBanks of §f" + Utils.nameOf(targetId) + " §7(" + banks.size() + ")");
+        this.sendPrefixed(EconomyLang.BANK_LIST_TARGET_HEADER, viewer, b -> b
+                .with("%player%", () -> Utils.nameOf(targetId))
+                .with("%count%", () -> String.valueOf(banks.size())));
         for (final BankAccount bank : banks) {
-            viewer.sendMessage(" §e" + bank.id() + " §7- §f" + bank.name() + " §8("
-                    + bank.type().displayName() + ", frozen=" + bank.isFrozen() + ")");
+            this.sendPrefixed(EconomyLang.BANK_LIST_ADMIN_ENTRY, viewer, b -> b
+                    .with("%bank_id%", () -> String.valueOf(bank.id()))
+                    .with("%bank%", bank::name)
+                    .with("%bank_type%", () -> bank.type().displayName())
+                    .with("%frozen%", () -> String.valueOf(bank.isFrozen())));
         }
         if (banks.isEmpty())
-            viewer.sendMessage("§7No banks.");
+            this.sendPrefixed(EconomyLang.BANK_LIST_EMPTY, viewer);
     }
 
     public void openHistory(final CommandSender sender, final UUID targetId, final int page) {
@@ -265,10 +277,13 @@ public class EconomyModule extends Module {
 
         final HistoryService.HistoryPage history = historyService.getPage(targetId, page, currency, payer, receiver,
                 isBank);
-        sender.sendMessage("§6§lTransactions §7- §f" + Utils.nameOf(targetId) + " §7(page " + history.page() + "/"
-                + history.pages() + ", " + history.total() + " total)");
+        this.sendPrefixed(EconomyLang.HISTORY_HEADER, sender, b -> b
+                .with("%player%", () -> Utils.nameOf(targetId))
+                .with("%page%", () -> String.valueOf(history.page()))
+                .with("%max_page%", () -> String.valueOf(history.pages()))
+                .with("%total%", () -> String.valueOf(history.total())));
         if (history.isEmpty()) {
-            sender.sendMessage("§7No transactions found.");
+            this.sendPrefixed(EconomyLang.HISTORY_EMPTY, sender);
             return;
         }
         for (final TransactionRecord record : history.records()) {
@@ -277,10 +292,14 @@ public class EconomyModule extends Module {
             final String gross = c == null ? NumberUtil.format(record.gross()) : c.format(record.gross());
             final String net = c == null ? NumberUtil.format(record.net()) : c.format(record.net());
 
-            sender.sendMessage(
-                    "§8#" + record.id() + " §7" + record.type() + " §f" + curName + " §7gross §e" + gross + " §7fee §c"
-                            + NumberUtil.format(record.fee()) + " §7tax §c" + NumberUtil.format(record.tax())
-                            + " §7net §a" + net);
+            this.sendPrefixed(EconomyLang.HISTORY_ENTRY, sender, b -> b
+                    .with("%id%", () -> String.valueOf(record.id()))
+                    .with("%type%", () -> String.valueOf(record.type()))
+                    .with("%currency%", () -> curName)
+                    .with("%gross%", () -> gross)
+                    .with("%fee%", () -> NumberUtil.format(record.fee()))
+                    .with("%tax%", () -> NumberUtil.format(record.tax()))
+                    .with("%net%", () -> net));
         }
     }
 
@@ -292,8 +311,10 @@ public class EconomyModule extends Module {
     public void openBankAmountDialog(final Player player, final BankAccount bank, final Currency currency,
             final String action, final java.util.function.BiConsumer<Player, Double> onAmount) {
         if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
-            player.sendMessage("§eEnter amount in chat is not supported here. Use: §f/bank "
-                    + action.toLowerCase(Locale.ROOT) + " <amount> " + currency.id() + " " + bank.id());
+            this.sendPrefixed(EconomyLang.BEDROCK_BANK_AMOUNT_USAGE, player, b -> b
+                    .with("%operation%", () -> action.toLowerCase(Locale.ROOT))
+                    .with("%currency%", currency::id)
+                    .with("%bank%", () -> String.valueOf(bank.id())));
             return;
         }
         this.dialogRegistry.show(player, BankAmountDialog.KEY,
@@ -302,7 +323,9 @@ public class EconomyModule extends Module {
 
     public void openExchangeAmountDialog(final Player player, final Currency from, final Currency to) {
         if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
-            player.sendMessage("§eUse: §f/eco exchange " + from.id() + " " + to.id() + " <amount>");
+            this.sendPrefixed(EconomyLang.BEDROCK_EXCHANGE_AMOUNT_USAGE, player, b -> b
+                    .with("%from%", from::id)
+                    .with("%to%", to::id));
             return;
         }
         this.dialogRegistry.show(player, ExchangeAmountDialog.KEY, new ExchangeAmountDialog.Data(from, to), null);

@@ -15,6 +15,7 @@ import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 
 import java.util.*;
@@ -148,11 +149,11 @@ public class ExchangeMenu extends AbstractMenu {
                             final Currency t = toByViewer.get(vid) == null ? null
                                     : module.dataManager().getCurrency(toByViewer.get(vid));
                             if (f == null || t == null) {
-                                player.sendMessage("§cSelect both FROM and TO currencies.");
+                                module.sendPrefixed(EconomyLang.ERROR_SELECT_BOTH_CURRENCIES, player);
                                 return;
                             }
                             if (f.id().equalsIgnoreCase(t.id())) {
-                                player.sendMessage("§cSelect different currencies.");
+                                module.sendPrefixed(EconomyLang.ERROR_SELECT_DIFFERENT_CURRENCIES, player);
                                 return;
                             }
                             module.openExchangeAmountDialog(player, f, t);

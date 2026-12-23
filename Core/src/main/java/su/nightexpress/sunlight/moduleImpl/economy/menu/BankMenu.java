@@ -16,6 +16,7 @@ import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest;
@@ -109,7 +110,7 @@ public class BankMenu extends AbstractMenu {
                         e -> {
                             final List<BankAccount> banks = module.bankService().banksOf(player.getUniqueId());
                             if (banks.size() <= 1) {
-                                player.sendMessage("§7You have no other banks.");
+                                module.sendPrefixed(EconomyLang.BANK_NO_OTHER_BANKS, player);
                                 return;
                             }
                             int idx = 0;
@@ -147,11 +148,11 @@ public class BankMenu extends AbstractMenu {
                 if (click.isShiftClick() && click.isLeftClick()) {
                     final double amount = module.service().getAccount(player.getUniqueId()).getBalance(c);
                     if (amount <= 0D) {
-                        player.sendMessage("§cNo funds to deposit.");
+                        module.sendPrefixed(EconomyLang.ERROR_NO_FUNDS_DEPOSIT, player);
                         return;
                     }
-                    final EconomyResult<?> res = module.bankService().bankDeposit(player.getUniqueId(), b,
-                            c,
+                    final EconomyResult<?> res = module.bankService().bankDeposit(player.getUniqueId(),
+                            player.getName(), b, c,
                             amount, player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             player.hasPermission(EconomyPerms.BYPASS_FEE)
                                     || player.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -162,11 +163,11 @@ public class BankMenu extends AbstractMenu {
                 if (click.isShiftClick() && click.isRightClick()) {
                     final double amount = b.getBalance(c);
                     if (amount <= 0D) {
-                        player.sendMessage("§cNo funds to withdraw.");
+                        module.sendPrefixed(EconomyLang.ERROR_NO_FUNDS_WITHDRAW, player);
                         return;
                     }
                     final EconomyResult<?> res = module.bankService().bankWithdraw(player.getUniqueId(),
-                            b, c,
+                            player.getName(), b, c,
                             amount, player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             player.hasPermission(EconomyPerms.BYPASS_FEE)
                                     || player.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -176,8 +177,8 @@ public class BankMenu extends AbstractMenu {
                 }
                 if (click.isRightClick()) {
                     module.openBankAmountDialog(player, b, c, "withdraw", (p, amount) -> {
-                        final EconomyResult<?> res = module.bankService().bankWithdraw(p.getUniqueId(), b,
-                                c,
+                        final EconomyResult<?> res = module.bankService().bankWithdraw(p.getUniqueId(),
+                                p.getName(), b, c,
                                 amount, p.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                                 p.hasPermission(EconomyPerms.BYPASS_FEE) || p.hasPermission(EconomyPerms.BYPASS_TAX));
                         handleResult(p, b, c, "BANK_WITHDRAW", res);
@@ -186,7 +187,8 @@ public class BankMenu extends AbstractMenu {
                     return;
                 }
                 module.openBankAmountDialog(player, b, c, "deposit", (p, amount) -> {
-                    final EconomyResult<?> res = module.bankService().bankDeposit(p.getUniqueId(), b, c,
+                    final EconomyResult<?> res = module.bankService().bankDeposit(p.getUniqueId(),
+                            p.getName(), b, c,
                             amount,
                             p.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             p.hasPermission(EconomyPerms.BYPASS_FEE) || p.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -206,15 +208,18 @@ public class BankMenu extends AbstractMenu {
                             if (b == null)
                                 return;
                             final List<BankWithdrawalRequest> reqs = b.pendingWithdrawalRequests();
-                            player.sendMessage("§6Pending requests for §f" + b.name() + "§6: §f" + reqs.size());
+                            module.sendPrefixed(EconomyLang.BANK_REQUESTS_HEADER, player, m -> m
+                                    .with("%bank%", b::name)
+                                    .with("%count%", () -> String.valueOf(reqs.size())));
                             for (final BankWithdrawalRequest r : reqs) {
-                                final Currency c = module.dataManager().getCurrency(r.currencyId());
-                                final String amt = c == null ? String.valueOf(r.gross()) : c.format(r.gross());
-                                player.sendMessage(" §e" + r.id() + " §7" + Utils.nameOf(r.actorId()) + " §f"
-                                        + amt + " §7/bank approve " + r.id());
+                                module.sendPrefixed(EconomyLang.BANK_REQUESTS_ENTRY, player, m -> m
+                                        .with("%request_id%", r::id)
+                                        .with("%account%", () -> r.account().name())
+                                        .with("%amount%", () -> r.currency().format(r.gross()))
+                                        .with("%currency%", () -> r.currency().name()));
                             }
                             if (reqs.isEmpty())
-                                player.sendMessage("§7No pending requests.");
+                                module.sendPrefixed(EconomyLang.BANK_REQUESTS_EMPTY, player);
                         })
                 .slots(45).build());
 
@@ -226,9 +231,12 @@ public class BankMenu extends AbstractMenu {
                             final BankAccount b = module.bankService().primaryBank(player.getUniqueId());
                             if (b == null)
                                 return;
-                            player.sendMessage("§6Members of §f" + b.name() + "§6:");
-                            b.members().forEach((uid, role) -> player.sendMessage(" §e"
-                                    + Utils.nameOf(uid) + " §8- §f" + role.name()));
+                            module.sendPrefixed(EconomyLang.BANK_MEMBERS_HEADER, player,
+                                    m -> m.with("%bank%", b::name));
+                            b.members().forEach((uid, member) -> module
+                                    .sendPrefixed(EconomyLang.BANK_MEMBER_SIMPLE_ENTRY, player, m -> m
+                                            .with("%member%", () -> Utils.nameOf(uid))
+                                            .with("%role%", () -> member.role().displayName())));
                         })
                 .slots(46).build());
 
@@ -240,8 +248,7 @@ public class BankMenu extends AbstractMenu {
                                 GRAY.wrap("Deposit limit: ") + WHITE.wrap(formatLimit(bank.dailyDepositLimit())), "",
                                 YELLOW.wrap("Use /bank settings, /bank approval, /bank limits"))),
                         e -> {
-                            player.sendMessage(
-                                    "§6Bank settings: /bank limits withdraw|deposit [value] [bank], /bank approval [value] [bank], /bank type <type> [bank], /bank memberlimit <member> <value> [bank]");
+                            module.sendPrefixed(EconomyLang.BANK_SETTINGS_USAGE, player);
                         })
                 .slots(47).build());
 
@@ -269,20 +276,25 @@ public class BankMenu extends AbstractMenu {
             return;
         }
         if (res.isPendingApproval()) {
-            player.sendMessage("§eWithdrawal request §f" + res.requestId + " §epending approval for "
-                    + currency.format(res.gross) + ".");
+            module.sendPrefixed(EconomyLang.BANK_APPROVAL_PENDING, player, b -> b
+                    .with("%request_id%", () -> res.requestId == null ? "?" : res.requestId)
+                    .with("%gross%", () -> currency.format(res.gross))
+                    .with("%currency_name%", currency::name)
+                    .with("%bank%", bank::name));
             return;
         }
         if (!res.success) {
             if (res.messageKey != null) {
                 module.sendPrefixed(res.messageKey, player);
             } else {
-                player.sendMessage("§cBank operation failed.");
+                module.sendPrefixed(EconomyLang.ERROR_BANK_OPERATION_FAILED, player);
             }
             return;
         }
-        player.sendMessage(
-                "§a" + op + " OK: net " + currency.format(res.net) + " (fee " + currency.format(res.fee) + ")");
+        module.sendPrefixed(EconomyLang.BANK_OPERATION_OK, player, b -> b
+                .with("%operation%", () -> op)
+                .with("%net%", () -> currency.format(res.net))
+                .with("%fee%", () -> currency.format(res.fee)));
     }
 
     private String formatLimit(final double value) {

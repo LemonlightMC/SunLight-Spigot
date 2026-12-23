@@ -123,9 +123,20 @@ public final class CommandArgumentConstants {
 
     public static Target target(final Module module,
             final CommandSender sender, final CommandArguments arguments, final String othersPermission) {
+        final Object rawObj = arguments.get(TARGET);
+        return target(module, sender, rawObj instanceof final String raw ? raw : null, othersPermission);
+    }
+
+    /**
+     * Same as {@link #target(Module, CommandSender, CommandArguments, String)}
+     * but reads the target from a raw string instead of the command arguments.
+     * Useful for commands whose target is not stored under {@link #TARGET} or
+     * that need to handle extra flags on their own.
+     */
+    public static Target target(final Module module,
+            final CommandSender sender, final String raw, final String othersPermission) {
         final UUID senderId = sender instanceof final Player player ? player.getUniqueId() : null;
-        final Object rawObj = arguments.get("target");
-        if (rawObj == null || !(rawObj instanceof final String raw) || raw.isBlank()) {
+        if (raw == null || raw.isBlank()) {
             if (senderId == null) {
                 module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
                 return null;
@@ -153,6 +164,14 @@ public final class CommandArgumentConstants {
             }
             playerName = token;
         }
+        if (playerName == null) {
+            // Only flags were given, so the target is the sender.
+            if (senderId == null) {
+                module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+                return null;
+            }
+            return new Target(sender, senderId, silent);
+        }
         if (sender.getName().equals(playerName)) {
             return new Target(sender, senderId, silent);
         }
@@ -161,6 +180,7 @@ public final class CommandArgumentConstants {
             final String playerName2 = playerName;
             module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender,
                     b -> b.with(TARGET, () -> playerName2));
+            return null;
         }
         return new Target(sender, senderId, targetId, playerName, targetId == senderId, silent);
     }
@@ -172,7 +192,8 @@ public final class CommandArgumentConstants {
         public Target(final CommandSender sender, final UUID senderId, final UUID targetId, final String targetName,
                 final boolean isSameAsSender,
                 final boolean silent) {
-            this(sender, senderId, targetId, targetName, Bukkit.getPlayer(senderId), isSameAsSender, silent);
+            this(sender, senderId, targetId, targetName, targetId == null ? null : Bukkit.getPlayer(targetId),
+                    isSameAsSender, silent);
         }
 
         public Target(final CommandSender sender, final UUID senderId, final boolean silent) {
