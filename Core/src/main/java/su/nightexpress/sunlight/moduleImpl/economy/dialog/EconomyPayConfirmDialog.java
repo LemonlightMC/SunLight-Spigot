@@ -1,6 +1,5 @@
 package su.nightexpress.sunlight.moduleImpl.economy.dialog;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.bridge.dialog.wrap.WrappedDialog;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -28,13 +27,8 @@ public class EconomyPayConfirmDialog extends Dialog<ConfirmationTransferPlayerPe
 
     @Override
     public WrappedDialog create(final Player player, final ConfirmationTransferPlayerPending pending) {
-        String target = Bukkit.getOfflinePlayer(pending.targetId).getName();
-        if (target == null) {
-            target = pending.targetId.toString();
-        }
-
         final DialogElementLocale body = LangEntry.builder("Economy.Dialog.Confirm.Pay.Body").dialogElement(420,
-                "Target: " + target,
+                "Target: " + pending.target.name(),
                 "Currency: " + pending.currency.name(),
                 "Amount: " + pending.currency.format(pending.gross),
                 "Fee: " + pending.currency.format(pending.fee),

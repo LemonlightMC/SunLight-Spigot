@@ -23,10 +23,10 @@ public class EconomyColumns {
     public static final Column<Long> TX_TIME = Column.longType("timestamp").defaultValue(0L).build();
     public static final Column<String> TX_SERVER = Column.stringType("serverId", 64).build();
     public static final Column<String> TX_TYPE = Column.stringType("type", 32).build();
-    public static final Column<String> TX_ACTOR_ID = Column.stringType("actorId", 64).build();
-    public static final Column<String> TX_ACTOR_NAME = Column.stringType("actorName", 32).build();
-    public static final Column<String> TX_SOURCE = Column.stringType("sourceId", 64).build();
-    public static final Column<String> TX_TARGET = Column.stringType("targetId", 64).build();
+    public static final Column<String> TX_SOURCE_ID = Column.stringType("sourceId", 64).build();
+    public static final Column<String> TX_SOURCE_NAME = Column.stringType("sourceName", 64).build();
+    public static final Column<String> TX_TARGET_ID = Column.stringType("targetId", 64).build();
+    public static final Column<String> TX_TARGET_NAME = Column.stringType("targetName", 64).build();
     public static final Column<String> TX_CURRENCY = Column.stringType("currencyId", 64).build();
     public static final Column<Double> TX_GROSS = Column.doubleType("gross").defaultValue(0D).build();
     public static final Column<Double> TX_FEE = Column.doubleType("fee").defaultValue(0D).build();

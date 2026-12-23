@@ -22,7 +22,7 @@ public class EconomyBankWithdrawConfirmMenu extends AbstractEconomyConfirmMenu<C
     @Override
     protected List<String> infoLore(Player player, ConfirmationBankPlayerTransferPending pending) {
         return List.of(
-                GRAY.wrap("Bank: " + WHITE.wrap(pending.bank)),
+                GRAY.wrap("Bank: " + WHITE.wrap(pending.bank.name())),
                 GRAY.wrap("Currency: " + WHITE.wrap(pending.currency.name())),
                 GRAY.wrap("Amount: " + WHITE.wrap(pending.currency.format(pending.gross))),
                 GRAY.wrap("Fee: " + WHITE.wrap(pending.currency.format(pending.fee))),

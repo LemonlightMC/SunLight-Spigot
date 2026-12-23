@@ -7,7 +7,9 @@ import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankWithdrawCon
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyExchangeConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyItemWithdrawConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyPayConfirmDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.confirm.EconomyBankDepositConfirmMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.confirm.EconomyBankWithdrawConfirmMenu;
@@ -24,7 +26,7 @@ import org.bukkit.entity.Player;
 public class ConfirmationService {
     public static class ConfirmationPending {
         public final String token;
-        public final UUID actorId;
+        public final EconomyAccount actor;
         public final TransactionType type;
         public final Runnable action;
         public final long expiresAt;
@@ -34,13 +36,13 @@ public class ConfirmationService {
         public final double tax;
         public final double net;
 
-        public ConfirmationPending(final String token, final UUID actorId, final TransactionType type,
+        public ConfirmationPending(final TransactionType type, final EconomyAccount actor,
                 final Currency currency, final double gross, final double fee, final double tax, final double net,
                 final Runnable action,
                 final long expiresAt) {
-            this.token = token;
-            this.actorId = actorId;
+            this.token = UUID.randomUUID().toString();
             this.type = type;
+            this.actor = actor;
             this.currency = currency;
             this.gross = gross;
             this.fee = fee;
@@ -56,25 +58,25 @@ public class ConfirmationService {
     }
 
     public static class ConfirmationTransferPlayerPending extends ConfirmationPending {
-        public final UUID targetId;
+        public final EconomyAccount target;
 
-        public ConfirmationTransferPlayerPending(final String token, final UUID actorId, final TransactionType type,
-                final UUID targetId, final Currency currency,
+        public ConfirmationTransferPlayerPending(final TransactionType type, final EconomyAccount actor,
+                final EconomyAccount target, final Currency currency,
                 final double gross, final double fee, final double tax, final double net, final Runnable action,
                 final long expiresAt) {
-            super(token, actorId, type, currency, gross, fee, tax, net, action, expiresAt);
-            this.targetId = targetId;
+            super(type, actor, currency, gross, fee, tax, net, action, expiresAt);
+            this.target = target;
         }
     }
 
     public static class ConfirmationBankPlayerTransferPending extends ConfirmationPending {
-        public final String bank;
+        public final BankAccount bank;
 
-        public ConfirmationBankPlayerTransferPending(final String token, final UUID actorId, final TransactionType type,
-                final String bank, final Currency currency,
+        public ConfirmationBankPlayerTransferPending(final TransactionType type, final EconomyAccount actor,
+                final BankAccount bank, final Currency currency,
                 final double gross, final double fee, final double tax, final double net, final Runnable action,
                 final long expiresAt) {
-            super(token, actorId, type, currency, gross, fee, tax, net, action, expiresAt);
+            super(type, actor, currency, gross, fee, tax, net, action, expiresAt);
             this.bank = bank;
         }
     }
@@ -84,12 +86,12 @@ public class ConfirmationService {
         public final double spread;
         public final double rate;
 
-        public ConfirmationExchangePending(final String token, final UUID actorId, final TransactionType type,
+        public ConfirmationExchangePending(final TransactionType type, final EconomyAccount actor,
                 final Currency currentCurrency, final Currency targetCurrency,
                 final double gross, final double fee, final double tax, final double net, final double spread,
                 final double rate, final Runnable action,
                 final long expiresAt) {
-            super(token, actorId, type, currentCurrency, gross, fee, tax, net, action, expiresAt);
+            super(type, actor, currentCurrency, gross, fee, tax, net, action, expiresAt);
             this.targetCurrency = targetCurrency;
             this.spread = spread;
             this.rate = rate;
@@ -98,11 +100,11 @@ public class ConfirmationService {
 
     public static class ConfirmationItemWithdrawPending extends ConfirmationPending {
 
-        public ConfirmationItemWithdrawPending(final String token, final UUID actorId, final TransactionType type,
+        public ConfirmationItemWithdrawPending(final TransactionType type, final EconomyAccount actor,
                 final Currency currency,
                 final double gross, final double fee, final double tax, final double net, final Runnable action,
                 final long expiresAt) {
-            super(token, actorId, type, currency, gross, fee, tax, net, action, expiresAt);
+            super(type, actor, currency, gross, fee, tax, net, action, expiresAt);
         }
     }
 
@@ -127,76 +129,64 @@ public class ConfirmationService {
         this.itemWithdrawConfirmMenu = new EconomyItemWithdrawConfirmMenu(module);
     }
 
-    public ConfirmationBankPlayerTransferPending createBankWithDraw(final UUID actorId,
-            final String bank,
+    public ConfirmationBankPlayerTransferPending createBankWithdraw(final EconomyAccount actor,
+            final BankAccount bank,
             final Currency currency,
             final double gross, final double fee, final double tax, final double net, final Runnable action) {
-        final ConfirmationBankPlayerTransferPending p = new ConfirmationBankPlayerTransferPending(generateToken(),
-                actorId,
-                TransactionType.BANK_WITHDRAW,
+        final ConfirmationBankPlayerTransferPending p = new ConfirmationBankPlayerTransferPending(
+                TransactionType.BANK_WITHDRAW, actor,
                 bank, currency,
                 gross, fee, tax, net, action,
                 System.currentTimeMillis() + timeoutMs);
-        this.pendingByActor.put(actorId, p);
+        this.pendingByActor.put(actor.id(), p);
         return p;
     }
 
-    public ConfirmationBankPlayerTransferPending createBankDeposit(final UUID actorId,
-            final String bank,
+    public ConfirmationBankPlayerTransferPending createBankDeposit(final EconomyAccount actor,
+            final BankAccount bank,
             final Currency currency,
             final double gross, final double fee, final double tax, final double net, final Runnable action) {
-        final ConfirmationBankPlayerTransferPending p = new ConfirmationBankPlayerTransferPending(generateToken(),
-                actorId,
-                TransactionType.BANK_DEPOSIT,
+        final ConfirmationBankPlayerTransferPending p = new ConfirmationBankPlayerTransferPending(
+                TransactionType.BANK_DEPOSIT, actor,
                 bank, currency,
                 gross, fee, tax, net, action,
                 System.currentTimeMillis() + timeoutMs);
-        this.pendingByActor.put(actorId, p);
+        this.pendingByActor.put(actor.id(), p);
         return p;
     }
 
-    public ConfirmationTransferPlayerPending createTransferPlayer(final UUID actorId, final UUID targetId,
+    public ConfirmationTransferPlayerPending createTransferPlayer(final EconomyAccount from, final EconomyAccount to,
             final Currency currency,
             final double gross, final double fee, final double tax, final double net, final Runnable action) {
-        final ConfirmationTransferPlayerPending p = new ConfirmationTransferPlayerPending(generateToken(), actorId,
-                TransactionType.PAY,
-                targetId, currency,
+        final ConfirmationTransferPlayerPending p = new ConfirmationTransferPlayerPending(TransactionType.PAY,
+                from, to, currency,
                 gross, fee, tax, net, action,
                 System.currentTimeMillis() + timeoutMs);
-        this.pendingByActor.put(actorId, p);
+        this.pendingByActor.put(from.id(), p);
         return p;
     }
 
-    public ConfirmationExchangePending createExchange(final UUID actorId, final Currency currentCurrency,
+    public ConfirmationExchangePending createExchange(final EconomyAccount actor, final Currency currentCurrency,
             final Currency targetCurrency,
             final double gross, final double fee, final double tax, final double net, final double spread,
             final double rate, final Runnable action) {
-        final ConfirmationExchangePending p = new ConfirmationExchangePending(generateToken(), actorId,
-                TransactionType.EXCHANGE,
+        final ConfirmationExchangePending p = new ConfirmationExchangePending(TransactionType.EXCHANGE, actor,
                 currentCurrency, targetCurrency,
                 gross, fee, tax, net, spread, rate, action,
                 System.currentTimeMillis() + timeoutMs);
-        this.pendingByActor.put(actorId, p);
+        this.pendingByActor.put(actor.id(), p);
         return p;
     }
 
-    public ConfirmationItemWithdrawPending createItemWithdraw(final UUID actorId, final Currency currency,
+    public ConfirmationItemWithdrawPending createItemWithdraw(final EconomyAccount actor, final Currency currency,
             final double gross, final double fee, final double tax, final double net, final Runnable action) {
-        final ConfirmationItemWithdrawPending p = new ConfirmationItemWithdrawPending(generateToken(), actorId,
-                TransactionType.ITEM_WITHDRAW,
+        final ConfirmationItemWithdrawPending p = new ConfirmationItemWithdrawPending(
+                TransactionType.ITEM_WITHDRAW, actor,
                 currency,
                 gross, fee, tax, net, action,
                 System.currentTimeMillis() + timeoutMs);
-        this.pendingByActor.put(actorId, p);
+        this.pendingByActor.put(actor.id(), p);
         return p;
-    }
-
-    private String generateToken() {
-        UUID token = UUID.randomUUID();
-        if (pendingByActor.containsKey(token)) {
-            token = UUID.randomUUID();
-        }
-        return token.toString();
     }
 
     public boolean hasPending(final UUID actorId) {

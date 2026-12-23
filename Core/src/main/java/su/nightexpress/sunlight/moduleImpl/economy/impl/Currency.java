@@ -130,24 +130,14 @@ public class Currency {
         }
         this.decimalPlaces = Math.max(0, Math.min(8, this.decimalPlaces));
 
-        if (minBalance > Double.MAX_VALUE) {
-            this.minBalance = Double.MAX_VALUE;
-        }
-        if (minBalance < Double.MIN_VALUE) {
-            this.minBalance = Double.MIN_VALUE;
-        }
-        if (maxBalance > Double.MAX_VALUE) {
-            this.maxBalance = Double.MAX_VALUE;
-        }
-        if (maxBalance < Double.MIN_VALUE) {
-            this.maxBalance = Double.MIN_VALUE;
-        }
+        this.minBalance = Math.max(0D, this.minBalance);
+        this.maxBalance = Math.max(0D, this.maxBalance);
         if (this.maxBalance < this.minBalance) {
             final double temp = this.minBalance;
             this.minBalance = this.maxBalance;
             this.maxBalance = temp;
         }
-        this.startBalance = Math.max(Math.min(startBalance, maxBalance), minBalance);
+        this.startBalance = Math.max(Math.min(this.startBalance, this.maxBalance), this.minBalance);
         this.exchangeSpreadPercent = Math.max(0, Math.min(100D, exchangeSpreadPercent));
         this.payFeePercent = sanitizePercent(this.payFeePercent, module.settings().paymentFeePercent());
         this.payTaxPercent = sanitizePercent(this.payTaxPercent, module.settings().paymentTaxPercent());
@@ -163,8 +153,8 @@ public class Currency {
         this.maxPayAmount = sanitizeAmount(this.maxPayAmount, module.settings().payMaxAmount());
         this.minExchangeAmount = sanitizeAmount(this.minExchangeAmount, module.settings().exchangeMinAmount());
         this.maxExchangeAmount = sanitizeAmount(this.maxExchangeAmount, module.settings().exchangeMaxAmount());
-        this.minWithdrawAmount = sanitizeAmount(this.minWithdrawAmount, module.settings().withdrawMaxAmount());
-        this.maxWithdrawAmount = sanitizeAmount(this.maxWithdrawAmount, module.settings().withdrawMinAmount());
+        this.minWithdrawAmount = sanitizeAmount(this.minWithdrawAmount, module.settings().withdrawMinAmount());
+        this.maxWithdrawAmount = sanitizeAmount(this.maxWithdrawAmount, module.settings().withdrawMaxAmount());
         this.minDepositAmount = sanitizeAmount(this.minDepositAmount, 0);
         this.maxDepositAmount = sanitizeAmount(this.maxDepositAmount, Double.MAX_VALUE);
 
@@ -183,15 +173,13 @@ public class Currency {
                 && this.maxDepositAmount < this.minDepositAmount) {
             this.maxDepositAmount = this.minDepositAmount;
         }
-        if (this.transferPermission != null || transferPermission.isBlank()) {
-            this.transferPermission = null;
-        }
-        if (this.receivePermission != null || receivePermission.isBlank()) {
-            this.receivePermission = null;
-        }
-        if (this.ownPermission != null || ownPermission.isBlank()) {
-            this.ownPermission = null;
-        }
+        this.transferPermission = normalizePermission(this.transferPermission);
+        this.receivePermission = normalizePermission(this.receivePermission);
+        this.ownPermission = normalizePermission(this.ownPermission);
+    }
+
+    private static String normalizePermission(final String permission) {
+        return permission == null || permission.isBlank() ? null : permission.trim();
     }
 
     private static double sanitizePercent(final double v, final double def) {
@@ -248,10 +236,17 @@ public class Currency {
     }
 
     public boolean hasPermission(final org.bukkit.entity.Player player, final String permission) {
-        if (permission == null) {
+        if (permission == null || permission.isBlank()) {
             return true;
         }
         return player != null && player.hasPermission(permission);
+    }
+
+    public double normalizeMaxExchangeAmount(final double amount) {
+        if (maxExchangeAmount < 0D) {
+            return amount;
+        }
+        return Math.min(amount, maxExchangeAmount);
     }
 
     public String id() {
@@ -544,5 +539,28 @@ public class Currency {
 
     public void setOwnPermission(final String ownPermission) {
         this.ownPermission = ownPermission;
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 + id.hashCode();
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        return id.equals(((Currency) obj).id);
+    }
+
+    @Override
+    public String toString() {
+        return "Currency [id=" + id + ", name=" + name + ", symbol=" + symbol + ", decimalPlaces=" + decimalPlaces
+                + ", primary=" + primary + ", enabled=" + enabled + ", startBalance=" + startBalance + ", minBalance="
+                + minBalance + ", maxBalance=" + maxBalance + ", exchangeRate=" + exchangeRate + "]";
     }
 }

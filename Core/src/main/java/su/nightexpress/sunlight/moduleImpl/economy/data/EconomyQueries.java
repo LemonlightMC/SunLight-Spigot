@@ -6,11 +6,12 @@ import su.nightexpress.nightcore.db.statement.template.SelectStatement;
 import su.nightexpress.sunlight.data.DataHandler;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static su.nightexpress.sunlight.moduleImpl.economy.data.EconomyColumns.*;
 
@@ -44,10 +45,10 @@ public class EconomyQueries {
 
     public static final SelectStatement<Currency> SELECT_CURRENCY = SelectStatement.builder(CURRENCY_LOADER).build();
 
-    public static final RowMapper<EconomyAccount> ACCOUNT_LOADER = rs -> {
+    public static final RowMapper<PlayerAccount> ACCOUNT_LOADER = rs -> {
         try {
-            final EconomyAccount account = fromJson(rs.getString(ACCOUNT_DATA.getName()), EconomyAccount.class);
-            if (account == null || account.ownerId() == null) {
+            final PlayerAccount account = fromJson(rs.getString(ACCOUNT_DATA.getName()), PlayerAccount.class);
+            if (account == null || account.id() == null) {
                 return null;
             }
             account.pruneOldDaily();
@@ -58,19 +59,19 @@ public class EconomyQueries {
         }
     };
 
-    public static final InsertStatement<EconomyAccount> INSERT_ACCOUNT = InsertStatement.builder(EconomyAccount.class)
-            .setUUID(ACCOUNT_ID, EconomyAccount::ownerId)
+    public static final InsertStatement<PlayerAccount> INSERT_ACCOUNT = InsertStatement.builder(PlayerAccount.class)
+            .setUUID(ACCOUNT_ID, PlayerAccount::id)
             .setString(ACCOUNT_DATA, a -> DataHandler.GSON.toJson(a))
             .updateOnConflict()
             .build();
 
-    public static final SelectStatement<EconomyAccount> SELECT_ACCOUNT = SelectStatement.builder(ACCOUNT_LOADER)
+    public static final SelectStatement<PlayerAccount> SELECT_ACCOUNT = SelectStatement.builder(ACCOUNT_LOADER)
             .build();
 
     public static final RowMapper<BankAccount> BANK_LOADER = rs -> {
         try {
             final BankAccount bank = fromJson(rs.getString(BANK_DATA.getName()), BankAccount.class);
-            if (bank == null || bank.id() == null || bank.id().isBlank()) {
+            if (bank == null) {
                 return null;
             }
             bank.pruneExpired();
@@ -82,7 +83,7 @@ public class EconomyQueries {
     };
 
     public static final InsertStatement<BankAccount> INSERT_BANK = InsertStatement.builder(BankAccount.class)
-            .setString(BANK_ID, BankAccount::id)
+            .setString(BANK_ID, b -> b.id().toString())
             .setString(BANK_DATA, b -> DataHandler.GSON.toJson(b))
             .updateOnConflict()
             .build();
@@ -91,7 +92,7 @@ public class EconomyQueries {
 
     public static final RowMapper<TransactionRecord> TX_LOADER = rs -> {
         try {
-            final String id = rs.getString(TX_ID.getName());
+            final UUID id = rs.getObject(TX_ID.getName(), UUID.class);
             if (id == null) {
                 return null;
             }
@@ -105,16 +106,16 @@ public class EconomyQueries {
                     Instant.ofEpochMilli(rs.getLong(TX_TIME.getName())),
                     rs.getString(TX_SERVER.getName()),
                     type,
-                    rs.getString(TX_ACTOR_ID.getName()),
-                    rs.getString(TX_ACTOR_NAME.getName()),
-                    rs.getString(TX_SOURCE.getName()),
-                    rs.getString(TX_TARGET.getName()),
+                    rs.getObject(TX_SOURCE_ID.getName(), UUID.class),
+                    rs.getString(TX_SOURCE_NAME.getName()),
+                    rs.getObject(TX_TARGET_ID.getName(), UUID.class),
+                    rs.getString(TX_TARGET_NAME.getName()),
                     rs.getString(TX_CURRENCY.getName()),
                     rs.getDouble(TX_GROSS.getName()),
                     rs.getDouble(TX_FEE.getName()),
                     rs.getDouble(TX_TAX.getName()),
                     rs.getDouble(TX_NET.getName()),
-                    rs.getString(TX_STATUS.getName()),
+                    rs.getBoolean(TX_STATUS.getName()),
                     rs.getString(TX_REASON.getName()));
         } catch (final Exception e) {
             return null;
@@ -122,20 +123,20 @@ public class EconomyQueries {
     };
 
     public static final InsertStatement<TransactionRecord> INSERT_TX = InsertStatement.builder(TransactionRecord.class)
-            .setString(TX_ID, TransactionRecord::id)
+            .setString(TX_ID, r -> r.id().toString())
             .setLong(TX_TIME, record -> record.timestamp().toEpochMilli())
             .setString(TX_SERVER, TransactionRecord::serverId)
             .setString(TX_TYPE, r -> r.type().name())
-            .setString(TX_ACTOR_ID, TransactionRecord::actorId)
-            .setString(TX_ACTOR_NAME, TransactionRecord::actorName)
-            .setString(TX_SOURCE, TransactionRecord::sourceId)
-            .setString(TX_TARGET, TransactionRecord::targetId)
+            .setString(TX_SOURCE_ID, r -> r.sourceId().toString())
+            .setString(TX_SOURCE_NAME, TransactionRecord::sourceName)
+            .setString(TX_TARGET_ID, r -> r.targetId().toString())
+            .setString(TX_TARGET_NAME, TransactionRecord::targetName)
             .setString(TX_CURRENCY, TransactionRecord::currencyId)
             .setDouble(TX_GROSS, TransactionRecord::gross)
             .setDouble(TX_FEE, TransactionRecord::fee)
             .setDouble(TX_TAX, TransactionRecord::tax)
             .setDouble(TX_NET, TransactionRecord::net)
-            .setString(TX_STATUS, TransactionRecord::status)
+            .setBoolean(TX_STATUS, TransactionRecord::success)
             .setString(TX_REASON, TransactionRecord::reason)
             .updateOnConflict()
             .build();

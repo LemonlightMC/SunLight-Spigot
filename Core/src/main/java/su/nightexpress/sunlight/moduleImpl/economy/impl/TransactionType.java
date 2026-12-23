@@ -5,6 +5,7 @@ public enum TransactionType {
     ADMIN_GIVE,
     ADMIN_TAKE,
     ADMIN_SET,
+    ADMIN_RESET,
     EXCHANGE,
     DEPOSIT,
     WITHDRAW,

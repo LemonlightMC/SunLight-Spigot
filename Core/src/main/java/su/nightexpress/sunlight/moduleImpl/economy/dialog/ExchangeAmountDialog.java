@@ -1,5 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.dialog;
 
+import static su.nightexpress.sunlight.moduleImpl.economy.command.EconomyCommandUtil.handleResult;
+
 import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.bridge.dialog.wrap.WrappedDialog;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -12,7 +14,7 @@ import su.nightexpress.nightcore.ui.dialog.wrap.DialogKey;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultExchange;
 
 public class ExchangeAmountDialog extends Dialog<ExchangeAmountDialog.Data> {
 
@@ -53,23 +55,23 @@ public class ExchangeAmountDialog extends Dialog<ExchangeAmountDialog.Data> {
                             throw new NumberFormatException();
                         }
                         viewer.callback();
-                        final EconomyService.OperationResult res = module.service().exchange(player.getUniqueId(),
+                        final EconomyResultExchange result = module.service().exchange(player.getUniqueId(),
+                                player.getName(),
                                 data.from(), data.to(), amount,
                                 player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                                 player.hasPermission(EconomyPerms.BYPASS_FEE)
                                         || player.hasPermission(EconomyPerms.BYPASS_TAX));
-                        if (res.confirmation != null) {
-                            module.confirmationService().openConfirm(player, res.confirmation);
+
+                        if (handleResult(module, player, result)) {
                             return;
                         }
-                        if (!res.success) {
-                            player.sendMessage("§cExchange failed: " + res.messageKey);
+                        if (result.confirmation != null) {
+                            module.confirmationService().openConfirm(player, result.confirmation);
                             return;
                         }
-                        player.sendMessage("§aExchanged " + data.from().format(res.gross) + " to "
-                                + data.to().format(res.net) + ".");
+                        result.sendMessage(module, player);
                     } catch (final Exception e) {
-                        player.sendMessage("§cInvalid amount.");
+                        player.sendMessage("§cError!");
                         viewer.callback();
                     }
                 })

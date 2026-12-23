@@ -5,7 +5,7 @@ import su.nightexpress.sunlight.hook.placeholder.PlaceholderRegistry;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankMember;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 
 import java.util.List;
 import java.util.Map;
@@ -39,11 +39,11 @@ public class EconomyPlaceholders {
         });
         registry.register("bank_id", (player, payload) -> {
             final BankAccount bank = primaryBank(module, player);
-            return bank == null ? "" : bank.id();
+            return bank == null ? "" : bank.id().toString();
         });
         registry.register("bank_type", (player, payload) -> {
             final BankAccount bank = primaryBank(module, player);
-            return bank == null ? "" : bank.typeName();
+            return bank == null ? "" : bank.type().displayName();
         });
         registry.register("bank_role", (player, payload) -> {
             final BankAccount bank = primaryBank(module, player);
@@ -62,15 +62,15 @@ public class EconomyPlaceholders {
         });
 
         registry.register("pay_enabled", (player, payload) -> String
-                .valueOf(account(module, player).map(EconomyAccount::isPayEnabled).orElse(true)));
+                .valueOf(account(module, player).map(PlayerAccount::isPayEnabled).orElse(true)));
         registry.register("baltop_hidden", (player, payload) -> String
-                .valueOf(account(module, player).map(EconomyAccount::isBaltopHidden).orElse(false)));
+                .valueOf(account(module, player).map(PlayerAccount::isBaltopHidden).orElse(false)));
         registry.register("trusted_only", (player, payload) -> String
-                .valueOf(account(module, player).map(EconomyAccount::isTrustedOnly).orElse(false)));
+                .valueOf(account(module, player).map(PlayerAccount::isTrustedOnly).orElse(false)));
         registry.register("trusted_count",
                 (player, payload) -> String.valueOf(account(module, player).map(a -> a.trusted().size()).orElse(0)));
         registry.register("account_frozen", (player, payload) -> String
-                .valueOf(account(module, player).map(EconomyAccount::isFrozen).orElse(false)));
+                .valueOf(account(module, player).map(PlayerAccount::isFrozen).orElse(false)));
 
         registry.register("primary_currency_id", (player, payload) -> {
             final Currency c = module.dataManager().getPrimaryCurrency();
@@ -129,17 +129,20 @@ public class EconomyPlaceholders {
     }
 
     private static double balanceOf(final EconomyModule module, final Player player, final String currencyId) {
-        if (player == null)
+        if (player == null) {
             return 0D;
-        return module.service().getAccount(player.getUniqueId()).getBalance(currencyId);
+        }
+        return module.service().getAccount(player.getUniqueId()).getBalance(
+                module.service().resolveCurrency(currencyId));
     }
 
     private static double bankBalanceOf(final EconomyModule module, final Player player, final String currencyId) {
         if (player == null) {
             return 0;
         }
-        final BankAccount bank =  module.bankService().primaryBank(player.getUniqueId());
-        return bank == null ? 0D : bank.getBalance(currencyId);
+        final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
+
+        return bank == null ? 0D : bank.getBalance(module.service().resolveCurrency(currencyId));
     }
 
     private static BankAccount primaryBank(final EconomyModule module, final Player player) {
@@ -149,7 +152,7 @@ public class EconomyPlaceholders {
         return module.bankService().primaryBank(player.getUniqueId());
     }
 
-    private static Optional<EconomyAccount> account(final EconomyModule module, final Player player) {
+    private static Optional<PlayerAccount> account(final EconomyModule module, final Player player) {
         if (player == null) {
             return Optional.empty();
         }

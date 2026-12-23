@@ -15,9 +15,7 @@ import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
-import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
-import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -85,9 +83,8 @@ public class BankListMenu extends AbstractMenu {
             if (slot >= 27)
                 break;
             final List<String> lore = new ArrayList<>();
-            lore.add(GRAY.wrap("ID: ") + WHITE.wrap(bank.id()));
-            lore.add(GRAY.wrap("Type: ") + WHITE.wrap(bank.typeName()));
-            lore.add(GRAY.wrap("Owner: ") + WHITE.wrap(Utils.nameOf(bank.ownerId())));
+            lore.add(GRAY.wrap("Type: ") + WHITE.wrap(bank.type().displayName()));
+            lore.add(GRAY.wrap("Owner: ") + WHITE.wrap(bank.ownerName()));
             lore.add(GRAY.wrap("Members: ") + WHITE.wrap(String.valueOf(bank.memberCount())));
             lore.add(GRAY.wrap("Frozen: ") + WHITE.wrap(String.valueOf(bank.isFrozen())));
             lore.add("");

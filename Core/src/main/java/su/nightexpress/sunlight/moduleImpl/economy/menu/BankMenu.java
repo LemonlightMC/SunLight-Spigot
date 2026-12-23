@@ -20,7 +20,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult;
 import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.*;
@@ -94,8 +94,7 @@ public class BankMenu extends AbstractMenu {
         }
 
         final List<String> infoLore = new ArrayList<>();
-        infoLore.add(GRAY.wrap("ID: ") + WHITE.wrap(bank.id()));
-        infoLore.add(GRAY.wrap("Type: ") + WHITE.wrap(bank.typeName()));
+        infoLore.add(GRAY.wrap("Type: ") + WHITE.wrap(bank.type().displayName()));
         infoLore.add(GRAY.wrap("Owner: ") + WHITE.wrap(bank.ownerName()));
         infoLore.add(GRAY.wrap("Members: ") + WHITE.wrap(String.valueOf(bank.memberCount())));
         infoLore.add(GRAY.wrap("Frozen: ") + WHITE.wrap(String.valueOf(bank.isFrozen())));
@@ -115,7 +114,7 @@ public class BankMenu extends AbstractMenu {
                             }
                             int idx = 0;
                             for (int i = 0; i < banks.size(); i++)
-                                if (banks.get(i).id().equalsIgnoreCase(bank.id())) {
+                                if (banks.get(i).id().equals(bank.id())) {
                                     idx = i;
                                     break;
                                 }
@@ -133,7 +132,7 @@ public class BankMenu extends AbstractMenu {
             if (slot >= 36)
                 break;
             final List<String> lore = new ArrayList<>();
-            lore.add(GRAY.wrap("Balance: ") + GREEN.wrap(c.format(bank.getBalance(c.id()))));
+            lore.add(GRAY.wrap("Balance: ") + GREEN.wrap(c.format(bank.getBalance(c))));
             lore.add("");
             lore.add(YELLOW.wrap("Left-click: deposit"));
             lore.add(YELLOW.wrap("Right-click: withdraw"));
@@ -146,12 +145,12 @@ public class BankMenu extends AbstractMenu {
                     return;
                 final ClickType click = e.getEvent().getClick();
                 if (click.isShiftClick() && click.isLeftClick()) {
-                    final double amount = module.service().getAccount(player.getUniqueId()).getBalance(c.id());
+                    final double amount = module.service().getAccount(player.getUniqueId()).getBalance(c);
                     if (amount <= 0D) {
                         player.sendMessage("§cNo funds to deposit.");
                         return;
                     }
-                    final EconomyService.OperationResult res = module.bankService().bankDeposit(player.getUniqueId(), b,
+                    final EconomyResult<?> res = module.bankService().bankDeposit(player.getUniqueId(), b,
                             c,
                             amount, player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             player.hasPermission(EconomyPerms.BYPASS_FEE)
@@ -161,12 +160,12 @@ public class BankMenu extends AbstractMenu {
                     return;
                 }
                 if (click.isShiftClick() && click.isRightClick()) {
-                    final double amount = b.getBalance(c.id());
+                    final double amount = b.getBalance(c);
                     if (amount <= 0D) {
                         player.sendMessage("§cNo funds to withdraw.");
                         return;
                     }
-                    final EconomyService.OperationResult res = module.bankService().bankWithdraw(player.getUniqueId(),
+                    final EconomyResult<?> res = module.bankService().bankWithdraw(player.getUniqueId(),
                             b, c,
                             amount, player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             player.hasPermission(EconomyPerms.BYPASS_FEE)
@@ -177,7 +176,7 @@ public class BankMenu extends AbstractMenu {
                 }
                 if (click.isRightClick()) {
                     module.openBankAmountDialog(player, b, c, "withdraw", (p, amount) -> {
-                        final EconomyService.OperationResult res = module.bankService().bankWithdraw(p.getUniqueId(), b,
+                        final EconomyResult<?> res = module.bankService().bankWithdraw(p.getUniqueId(), b,
                                 c,
                                 amount, p.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                                 p.hasPermission(EconomyPerms.BYPASS_FEE) || p.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -187,7 +186,7 @@ public class BankMenu extends AbstractMenu {
                     return;
                 }
                 module.openBankAmountDialog(player, b, c, "deposit", (p, amount) -> {
-                    final EconomyService.OperationResult res = module.bankService().bankDeposit(p.getUniqueId(), b, c,
+                    final EconomyResult<?> res = module.bankService().bankDeposit(p.getUniqueId(), b, c,
                             amount,
                             p.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                             p.hasPermission(EconomyPerms.BYPASS_FEE) || p.hasPermission(EconomyPerms.BYPASS_TAX));
@@ -264,18 +263,22 @@ public class BankMenu extends AbstractMenu {
     }
 
     private void handleResult(final Player player, final BankAccount bank, final Currency currency, final String op,
-            final EconomyService.OperationResult res) {
+            final EconomyResult res) {
         if (res.confirmation != null) {
             module.confirmationService().openConfirm(player, res.confirmation);
             return;
         }
-        if (res.success && "APPROVAL_PENDING".equals(res.messageKey)) {
+        if (res.isPendingApproval()) {
             player.sendMessage("§eWithdrawal request §f" + res.requestId + " §epending approval for "
                     + currency.format(res.gross) + ".");
             return;
         }
         if (!res.success) {
-            player.sendMessage("§cBank operation failed: " + res.messageKey);
+            if (res.messageKey != null) {
+                module.sendPrefixed(res.messageKey, player);
+            } else {
+                player.sendMessage("§cBank operation failed.");
+            }
             return;
         }
         player.sendMessage(

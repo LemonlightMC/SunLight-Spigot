@@ -1,6 +1,8 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 
 public enum BankPerm {
@@ -33,10 +35,10 @@ public enum BankPerm {
     }
 
     public enum Role {
-        OWNER(EnumSet.allOf(BankPerm.class)),
-        MANAGER(EnumSet.of(VIEW_BALANCE, DEPOSIT, WITHDRAW, INVITE, MANAGE_MEMBERS, VIEW_AUDIT,
+        OWNER("Owner", EnumSet.allOf(BankPerm.class)),
+        MANAGER("Manager", EnumSet.of(VIEW_BALANCE, DEPOSIT, WITHDRAW, INVITE, MANAGE_MEMBERS, VIEW_AUDIT,
                 APPROVE_REQUESTS, TRANSFER)),
-        MEMBER(EnumSet.of(VIEW_BALANCE, DEPOSIT));
+        MEMBER("Member", EnumSet.of(VIEW_BALANCE, DEPOSIT));
 
         public static EnumSet<BankPerm> defaults(final Role role) {
             return role == null ? EnumSet.noneOf(BankPerm.class) : role.defaults();
@@ -46,10 +48,40 @@ public enum BankPerm {
             return role == null ? false : perm != null && role.defaults().contains(perm);
         }
 
-        private final EnumSet<BankPerm> perms;
+        public static List<String> displayNames() {
+            if (displayNames == null) {
+                List<String> list = new ArrayList<>();
+                for (Role role : Role.values()) {
+                    list.add(role.displayName);
+                }
+                displayNames = list;
+            }
+            return displayNames;
+        }
 
-        private Role(final EnumSet<BankPerm> perms) {
+        public static Role from(final String name) {
+            if (name == null || name.isEmpty()) {
+                return Role.MEMBER;
+            }
+            try {
+                return valueOf(name.toUpperCase(Locale.ROOT));
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        public static List<String> displayNames;
+
+        private final EnumSet<BankPerm> perms;
+        private final String displayName;
+
+        private Role(final String displayName, final EnumSet<BankPerm> perms) {
             this.perms = perms;
+            this.displayName = displayName;
+        }
+
+        public String displayName() {
+            return displayName;
         }
 
         public EnumSet<BankPerm> defaults() {

@@ -21,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 
 public class Utils {
   private static final boolean isPapiPresent = Reflex.classExists("me.clip.placeholderapi.PlaceholderAPI");
+  public static final long FULL_DAY_MS = 20L * 60L * 60L * 1000L;
 
   public static boolean isInstalled(String pluginName) {
     Plugin plugin = Bukkit.getPluginManager().getPlugin(pluginName);
@@ -63,6 +64,17 @@ public class Utils {
       return List.of();
     }
     return list.stream().map(Utils::lowercase).toList();
+  }
+
+  public static UUID resolveUUID(String value) {
+    if (value == null || value.isEmpty()) {
+      return null;
+    }
+    try {
+      return UUID.fromString(value);
+    } catch (Exception e) {
+      return null;
+    }
   }
 
   public static double round2(final double v) {

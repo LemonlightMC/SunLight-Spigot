@@ -6,7 +6,6 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
 
 import su.nightexpress.nightcore.manager.AbstractListener;
 import su.nightexpress.sunlight.SunLightPlugin;
@@ -31,15 +30,8 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
-        final ItemStack stack = event.getItem();
-        final ItemCurrency itemCurrency = ItemCurrency.fromItem(module, stack);
-        if (itemCurrency == null) {
-            return;
-        }
-
+        ItemCurrency.redeemItem(module, event.getItem(), event.getPlayer(), event.getPlayer().isSneaking());
         event.setCancelled(true);
-        itemCurrency.redeem(module, event.getPlayer());
-        stack.setAmount(stack.getAmount() - 1);
     }
 
     @EventHandler

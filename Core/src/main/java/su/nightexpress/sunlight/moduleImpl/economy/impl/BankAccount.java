@@ -12,22 +12,42 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.entity.Player;
 
+import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm.Role;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest.BankWithdrawalStatus;
+import su.nightexpress.sunlight.utils.Utils;
 
-public class BankAccount {
+public class BankAccount extends EconomyAccount {
 
     public enum Type {
-        PERSONAL, GUILD, COMPANY, GOVERNMENT
+        PERSONAL("Personal"), GUILD("Guild"), COMPANY("Company"), GOVERNMENT("Government");
+
+        private String displayName;
+
+        private Type(final String displayName) {
+            this.displayName = displayName;
+        }
+
+        public static Type from(final String name) {
+            if (name == null || name.isEmpty()) {
+                return Type.PERSONAL;
+            }
+            try {
+                return valueOf(name.toUpperCase(Locale.ROOT));
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        public String displayName() {
+            return displayName;
+        }
     }
 
-    private String id;
-    private volatile String name;
-    private volatile UUID ownerId;
+    private UUID ownerId;
+    private String ownerName;
     private volatile Type type = Type.PERSONAL;
-    private volatile boolean frozen = false;
     private final Map<UUID, BankMember> members = new ConcurrentHashMap<>();
-    private final Map<String, Double> balances = new ConcurrentHashMap<>();
 
     // limits/controls: -1 disables
     private volatile double dailyWithdrawLimit = -1D;
@@ -44,41 +64,53 @@ public class BankAccount {
     private final List<BankInvite> invites = Collections.synchronizedList(new ArrayList<>());
     private final List<BankWithdrawalRequest> withdrawalRequests = Collections.synchronizedList(new ArrayList<>());
 
-    private transient volatile boolean dirty;
-
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
     private BankAccount() {
+        super();
     }
 
-    public BankAccount(final String id, final String name, final UUID ownerId) {
-        this.id = id.toLowerCase(Locale.ROOT);
-        this.name = name;
+    public BankAccount(final UUID id, final String name, final UUID ownerId, final String ownerName, final Type type) {
+        super(id, normalizeBankName(name));
         this.ownerId = ownerId;
-        this.members.put(ownerId, new BankMember(ownerId, Role.OWNER));
-    }
-
-    public BankAccount(final String id, final String name, final UUID ownerId, final Type type) {
-        this.id = id.toLowerCase(Locale.ROOT);
-        this.name = name;
-        this.ownerId = ownerId;
+        this.ownerName = ownerName;
         this.type = type == null ? Type.PERSONAL : type;
         this.members.put(ownerId, new BankMember(ownerId, Role.OWNER));
     }
 
-    public BankAccount(final String id, final String name, final Player owner) {
-        this.id = id.toLowerCase(Locale.ROOT);
-        this.name = name;
-        this.ownerId = owner.getUniqueId();
-        this.members.put(ownerId, new BankMember(ownerId, owner.getName(), Role.OWNER));
+    public BankAccount(final String name, final UUID ownerId, final String ownerName, final Type type) {
+        super(UUID.randomUUID(), normalizeBankName(name));
+        this.ownerId = ownerId;
+        this.ownerName = ownerName;
+        this.type = type == null ? Type.PERSONAL : type;
+        this.members.put(ownerId, new BankMember(ownerId, Role.OWNER));
     }
 
-    public BankAccount(final String id, final String name, final Player owner, final Type type) {
-        this.id = id.toLowerCase(Locale.ROOT);
-        this.name = name;
-        this.ownerId = owner.getUniqueId();
-        this.type = type == null ? Type.PERSONAL : type;
-        this.members.put(ownerId, new BankMember(ownerId, owner.getName(), Role.OWNER));
+    public BankAccount(final String name, final UUID ownerId, final Type type) {
+        this(name, ownerId, null, type);
+    }
+
+    public BankAccount(final String name, final UUID ownerId) {
+        this(name, ownerId, null, Type.PERSONAL);
+    }
+
+    public BankAccount(final String name, final Player owner) {
+        this(name, owner == null ? null : owner.getUniqueId(), owner == null ? null : owner.getName(), Type.PERSONAL);
+    }
+
+    public BankAccount(final String name, final Player owner, final Type type) {
+        this(name, owner == null ? null : owner.getUniqueId(), owner == null ? null : owner.getName(), type);
+    }
+
+    public static String normalizeBankName(String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        name = name.trim().replaceAll(" ", "-");
+        if (name.isEmpty()) {
+            name = "MyBank";
+        }
+        return name;
     }
 
     public boolean hasPerm(final UUID uuid, final BankPerm perm) {
@@ -196,19 +228,6 @@ public class BankAccount {
         return hasPerm(uuid, BankPerm.MANAGE_SETTINGS);
     }
 
-    public Map<String, Double> balances() {
-        return balances;
-    }
-
-    public double getBalance(final String currencyId) {
-        return balances.getOrDefault(Currency.prepare(currencyId), 0D);
-    }
-
-    public void setBalance(final String currencyId, final double amount) {
-        balances.put(Currency.prepare(currencyId), amount);
-        dirty = true;
-    }
-
     public BankMember getMember(final UUID uuid) {
         if (uuid == null) {
             return null;
@@ -323,6 +342,67 @@ public class BankAccount {
         }
     }
 
+    public synchronized void processInterest(EconomyModule module) {
+        for (Map.Entry<Currency, Double> entry : balances.entrySet()) {
+            final Currency currency = entry.getKey();
+            if (!currency.isUsable()) {
+                continue;
+            }
+            final double bal = entry.getValue();
+            if (bal <= 0D) {
+                continue;
+            }
+            double interest = Utils.round2(bal * module.settings().bankInterestPercent() / 100D);
+            if (module.settings().bankInterestCap() >= 0D) {
+                interest = Math.min(interest, module.settings().bankInterestCap());
+            }
+            if (interest <= 0D) {
+                continue;
+            }
+            if (bal + interest > currency.maxBalance()) {
+                interest = Math.max(0D, currency.maxBalance() - bal);
+            }
+            if (interest <= 0D) {
+                continue;
+            }
+            this.balances.put(currency, Utils.round2(bal + interest));
+            addAudit("interest +" + currency.format(interest), module.settings().bankAuditCap());
+            module.transactionLogger().recordSuccess(TransactionType.INTEREST,
+                    module.service().getOrCreateTreasury(), this, currency,
+                    interest, 0, 0, interest, "bank interest");
+        }
+        markDirty();
+    }
+
+    public synchronized void processUpkeep(EconomyModule module) {
+        for (Map.Entry<Currency, Double> entry : balances.entrySet()) {
+            final Currency currency = entry.getKey();
+            if (!currency.isUsable()) {
+                continue;
+            }
+            final double bal = entry.getValue();
+            if (bal <= 0D) {
+                continue;
+            }
+            double tax = Utils.round2(bal * module.settings().bankUpkeepPercent() / 100D);
+            if (tax <= 0D) {
+                continue;
+            }
+            final double next = Math.max(currency.minBalance(), bal - tax);
+            tax = Utils.round2(bal - next);
+            if (tax <= 0D) {
+                continue;
+            }
+            this.balances.put(currency, next);
+            addAudit("upkeep -" + currency.format(tax), module.settings().bankAuditCap());
+            module.service().routeToTreasury(currency, tax, "bank_upkeep:" + id);
+            module.transactionLogger().recordSuccess(TransactionType.TAX, module.service().getOrCreateTreasury(),
+                    this, currency,
+                    tax, 0d, 0d, tax, "bank upkeep");
+        }
+        markDirty();
+    }
+
     public synchronized void recordWithdraw(final UUID uuid, final String currencyId, final double amount) {
         final BankMember member = members.get(uuid);
         if (member != null) {
@@ -390,6 +470,13 @@ public class BankAccount {
         synchronized (invites) {
             invites.removeIf(i -> i.targetId().equals(invite.targetId()));
             invites.add(invite);
+        }
+        dirty = true;
+    }
+
+    public void removeInvite(final BankInvite invite) {
+        synchronized (invites) {
+            invites.remove(invite);
         }
         dirty = true;
     }
@@ -513,35 +600,12 @@ public class BankAccount {
         }
     }
 
-    public String id() {
-        return id;
-    }
-
-    public String name() {
-        return name;
-    }
-
-    public void setName(final String name) {
-        if (name == null || name.isBlank())
-            return;
-        this.name = name;
-        this.dirty = true;
-    }
-
     public UUID ownerId() {
         return ownerId;
     }
 
     public String ownerName() {
-        final BankMember owner = this.ownerId == null ? null : this.members.get(this.ownerId);
-        if (owner != null && owner.name() != null && !owner.name().isBlank()) {
-            return owner.name();
-        }
-        if (this.ownerId == null) {
-            return "Unknown";
-        }
-        final org.bukkit.OfflinePlayer off = org.bukkit.Bukkit.getOfflinePlayer(this.ownerId);
-        return off.getName() != null ? off.getName() : this.ownerId.toString();
+        return ownerName;
     }
 
     public void setOwner(final UUID newOwnerId) {
@@ -569,11 +633,13 @@ public class BankAccount {
     }
 
     public void setOwner(final Player newOwner) {
-        if (newOwner == null)
+        if (newOwner == null) {
             return;
+        }
         final UUID newOwnerId = newOwner.getUniqueId();
-        if (newOwnerId.equals(this.ownerId))
+        if (newOwnerId.equals(this.ownerId)) {
             return;
+        }
         setOwner(newOwnerId);
         final BankMember member = this.members.get(newOwnerId);
         if (member != null && (member.name() == null || member.name().isBlank())) {
@@ -586,21 +652,18 @@ public class BankAccount {
         return type;
     }
 
-    public String typeName() {
-        return type.name().toLowerCase();
-    }
-
     public void setType(final Type type) {
         this.type = type == null ? Type.PERSONAL : type;
         this.dirty = true;
     }
 
-    public boolean isFrozen() {
-        return frozen;
-    }
-
-    public void setFrozen(final boolean frozen) {
-        this.frozen = frozen;
+    @Override
+    public void setName(String name) {
+        name = normalizeBankName(name);
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        this.name = name;
         this.dirty = true;
     }
 
@@ -689,17 +752,4 @@ public class BankAccount {
         }
         dirty = true;
     }
-
-    public boolean isDirty() {
-        return dirty;
-    }
-
-    public void markDirty() {
-        dirty = true;
-    }
-
-    public void markClean() {
-        dirty = false;
-    }
-
 }

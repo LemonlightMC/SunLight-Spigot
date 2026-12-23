@@ -12,13 +12,19 @@ public final class EconomyPerms {
     public static final String COMMAND_PAY = COMMAND + ".pay";
     public static final String COMMAND_PAY_TOGGLE = COMMAND + ".pay.toggle";
     public static final String COMMAND_EXCHANGE = COMMAND + ".exchange";
+    public static final String COMMAND_EXCHANGE_OTHER = COMMAND + ".exchange.others";
     public static final String COMMAND_BALTOP = COMMAND + ".baltop";
     public static final String COMMAND_BALTOP_TOGGLE = COMMAND + ".baltop.toggle";
     public static final String COMMAND_HISTORY = COMMAND + ".history";
     public static final String COMMAND_HISTORY_OTHERS = COMMAND + ".history.others";
     public static final String COMMAND_PAYREQUEST = COMMAND + ".payrequest";
+    public static final String COMMAND_PAYREQUEST_OTHERS = COMMAND + ".payrequest.other";
     public static final String COMMAND_FEES = COMMAND + ".fees";
     public static final String COMMAND_LIMITS = COMMAND + ".limits";
+    public static final String COMMAND_ITEM_WITHDRAW = COMMAND + ".item.withdraw";
+    public static final String COMMAND_ITEM_WITHDRAW_OTHERS = COMMAND + ".item.withdraw.others";
+    public static final String COMMAND_ITEM_REDEEM = COMMAND + ".item.redeem";
+    public static final String COMMAND_ITEM_REDEEM_OTHERS = COMMAND + ".item.redeem.others";
 
     // Bank commands
     public static final String COMMAND_BANK = COMMAND + ".bank";
@@ -46,19 +52,19 @@ public final class EconomyPerms {
     public static final String COMMAND_BANK_PERM = COMMAND + ".bank.perm";
 
     public static final String COMMAND_ECO_ADMIN = COMMAND + ".admin";
-    public static final String COMMAND_ECO_CURRENCY = COMMAND + ".currency";
-    public static final String COMMAND_ECO_GIVE = COMMAND + ".give";
-    public static final String COMMAND_ECO_TAKE = COMMAND + ".take";
-    public static final String COMMAND_ECO_SET = COMMAND + ".set";
-    public static final String COMMAND_ECO_RESET = COMMAND + ".reset";
-    public static final String COMMAND_ECO_ITEM = COMMAND + ".item";
-    public static final String COMMAND_ECO_ITEM_WITHDRAW = COMMAND + ".item.withdraw";
-    public static final String COMMAND_ECO_REPORT = COMMAND + ".report";
-    public static final String COMMAND_ECO_EXPORT = COMMAND + ".export";
-    public static final String COMMAND_ECO_INTEGRITY = COMMAND + ".integrity";
-    public static final String COMMAND_ECO_ACCOUNT = COMMAND + ".account";
-    public static final String COMMAND_ECO_BANK = COMMAND + ".eco.bank";
-    public static final String COMMAND_ECO_BALTOP_BANKS = COMMAND + ".baltop.banks";
+    public static final String COMMAND_ECO_CURRENCY = COMMAND_ECO_ADMIN + ".currency";
+    public static final String COMMAND_ECO_GIVE = COMMAND_ECO_ADMIN + ".give";
+    public static final String COMMAND_ECO_TAKE = COMMAND_ECO_ADMIN + ".take";
+    public static final String COMMAND_ECO_SET = COMMAND_ECO_ADMIN + ".set";
+    public static final String COMMAND_ECO_RESET = COMMAND_ECO_ADMIN + ".reset";
+
+    public static final String COMMAND_ECO_REPORT = COMMAND_ECO_ADMIN + ".report";
+    public static final String COMMAND_ECO_EXPORT = COMMAND_ECO_ADMIN + ".export";
+    public static final String COMMAND_ECO_INTEGRITY = COMMAND_ECO_ADMIN + ".integrity";
+    public static final String COMMAND_ECO_ACCOUNT = COMMAND_ECO_ADMIN + ".account";
+    public static final String COMMAND_ECO_BANK = COMMAND_ECO_ADMIN + ".eco.bank";
+    public static final String COMMAND_ECO_BALTOP_BANKS = COMMAND_ECO_ADMIN + ".baltop.banks";
+    public static final String COMMAND_ECO_ITEM = COMMAND_ECO_ADMIN + ".item";
 
     public static final String BYPASS_TAX = BYPASS + ".tax";
     public static final String BYPASS_FEE = BYPASS + ".fee";

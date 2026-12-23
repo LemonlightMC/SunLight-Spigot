@@ -16,7 +16,7 @@ import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 
 import java.util.*;
 import java.util.stream.IntStream;
@@ -71,12 +71,12 @@ public class WalletMenu extends AbstractMenu {
         public void onPrepare(final ViewerContext context, final InventoryView view, final Inventory inventory,
                         final List<MenuItem> list) {
                 final Player player = context.getPlayer();
-                final EconomyAccount acc = module.service().getAccount(player.getUniqueId());
+                final PlayerAccount acc = module.service().getAccount(player.getUniqueId());
                 final List<Currency> currencies = module.dataManager().getCurrencies().values().stream()
                                 .filter(Currency::isUsable).sorted(Comparator.comparing(Currency::id)).toList();
 
                 final List<String> headerLore = new ArrayList<>();
-                headerLore.add(GRAY.wrap("Owner: ") + WHITE.wrap(acc.ownerName()));
+                headerLore.add(GRAY.wrap("Owner: ") + WHITE.wrap(acc.name()));
                 headerLore.add(GRAY.wrap("Frozen: ") + WHITE.wrap(String.valueOf(acc.isFrozen())));
                 headerLore.add(GRAY.wrap("Pay enabled: ") + WHITE.wrap(String.valueOf(acc.isPayEnabled())));
                 headerLore.add(GRAY.wrap("Baltop hidden: ") + WHITE.wrap(String.valueOf(acc.isBaltopHidden())));
@@ -95,7 +95,7 @@ public class WalletMenu extends AbstractMenu {
                 for (final Currency c : currencies) {
                         if (slot >= 36)
                                 break;
-                        final double bal = acc.getBalance(c.id());
+                        final double bal = acc.getBalance(c);
                         final List<String> lore = new ArrayList<>();
                         lore.add(GRAY.wrap("Balance: ") + GREEN.wrap(c.format(bal)));
                         lore.add(GRAY.wrap("Rate: ") + WHITE.wrap(String.valueOf(c.exchangeRate())));
@@ -174,9 +174,9 @@ public class WalletMenu extends AbstractMenu {
                                                                                                 .wrap("Open bank menu"),
                                                                                                 GRAY.wrap("Selected: ")
                                                                                                                 + WHITE.wrap(acc.selectedBankId() == null
-                                                                                                                                || acc.selectedBankId()
-                                                                                                                                                .isBlank() ? "auto"
-                                                                                                                                                                : acc.selectedBankId()))),
+                                                                                                                                ? "auto"
+                                                                                                                                : acc.selectedBankId()
+                                                                                                                                                .toString()))),
                                                                 e -> module.openBank(player))
                                                 .slots(41).build());
                 list.add(MenuItem.builder()

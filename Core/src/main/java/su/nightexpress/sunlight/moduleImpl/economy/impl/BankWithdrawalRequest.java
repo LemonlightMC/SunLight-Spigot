@@ -4,9 +4,9 @@ import java.util.UUID;
 
 public record BankWithdrawalRequest(
         String id,
-        String bankId,
-        UUID actorId,
-        String currencyId,
+        BankAccount bank,
+        PlayerAccount account,
+        Currency currency,
         double gross,
         double fee,
         double tax,
@@ -19,16 +19,17 @@ public record BankWithdrawalRequest(
 
     public BankWithdrawalRequest(
             String id,
-            String bankId,
-            UUID actorId,
-            String currencyId,
+            BankAccount bank,
+            PlayerAccount account,
+            Currency currency,
             double gross,
             double fee,
             double tax,
             double net,
             long createdAt,
             long expiresAt) {
-        this(id, bankId, actorId, currencyId, gross, fee, tax, net, createdAt, expiresAt, BankWithdrawalStatus.PENDING,
+        this(id, bank,
+                account, currency, gross, fee, tax, net, createdAt, expiresAt, BankWithdrawalStatus.PENDING,
                 null, null);
     }
 
@@ -43,7 +44,9 @@ public record BankWithdrawalRequest(
 
     public BankWithdrawalRequest withStatus(final BankWithdrawalStatus status, final UUID resolverId,
             final String note) {
-        return new BankWithdrawalRequest(id, bankId, actorId, currencyId, gross, fee, tax, net, createdAt, expiresAt,
+        return new BankWithdrawalRequest(id, 
+                bank,
+                account, currency, gross, fee, tax, net, createdAt, expiresAt,
                 status, resolverId, note);
     }
 

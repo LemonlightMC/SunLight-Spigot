@@ -5,7 +5,6 @@ import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.integration.currency.EconomyBridge;
 import su.nightexpress.nightcore.util.NumberUtil;
 import su.nightexpress.sunlight.module.Module;
-import su.nightexpress.sunlight.utils.PermissionUtils;
 
 public class EconomyUtils {
 

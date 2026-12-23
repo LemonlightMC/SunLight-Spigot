@@ -8,6 +8,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.MenuType;
+
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.ui.inventory.item.MenuItem;
 import su.nightexpress.nightcore.ui.inventory.menu.AbstractMenu;
@@ -37,7 +38,7 @@ public class HistoryMenu extends AbstractMenu {
     private final EconomyModule module;
     private final Map<UUID, UUID> targetByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, String> currencyByViewer = new ConcurrentHashMap<>();
-    private final Map<UUID, String> bankByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, Boolean> bankByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> payerByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> receiverByViewer = new ConcurrentHashMap<>();
 
@@ -48,15 +49,15 @@ public class HistoryMenu extends AbstractMenu {
     }
 
     public boolean open(final Player viewer, final UUID targetId, final int page) {
-        return open(viewer, targetId, page, null, null, null, null);
+        return open(viewer, targetId, page, null, null, null, false);
     }
 
     public boolean open(final Player viewer, final UUID targetId, final int page, final String currency,
-            final UUID payer, final UUID receiver, final String bank) {
+            final UUID payer, final UUID receiver, final boolean isBank) {
         final UUID vid = viewer.getUniqueId();
         targetByViewer.put(vid, targetId == null ? vid : targetId);
         setFilter(currencyByViewer, vid, currency);
-        setFilter(bankByViewer, vid, bank);
+        setFilter(bankByViewer, vid, isBank);
         setUuidFilter(payerByViewer, vid, payer);
         setUuidFilter(receiverByViewer, vid, receiver);
 
@@ -70,8 +71,8 @@ public class HistoryMenu extends AbstractMenu {
         return ok;
     }
 
-    private void setFilter(final Map<UUID, String> map, final UUID id, final String value) {
-        if (value == null || value.isBlank()) {
+    private <T> void setFilter(final Map<UUID, T> map, final UUID id, final T value) {
+        if (value == null) {
             map.remove(id);
         } else {
             map.put(id, value);
@@ -130,13 +131,14 @@ public class HistoryMenu extends AbstractMenu {
         final UUID vid = player.getUniqueId();
         final UUID targetId = targetByViewer.getOrDefault(vid, vid);
         final String currency = currencyByViewer.get(vid);
-        final String bank = bankByViewer.get(vid);
+        final boolean isBank = bankByViewer.get(vid);
         final UUID payer = payerByViewer.get(vid);
         final UUID receiver = receiverByViewer.get(vid);
 
         final MenuViewer viewer = context.getViewer();
         final int requestedPage = Math.max(1, viewer.getCurrentPage());
-        HistoryPage page = module.historyService().getPage(targetId, requestedPage, PAGE_SIZE, currency, bank, payer, receiver);
+        HistoryPage page = module.historyService().getPage(targetId, requestedPage, PAGE_SIZE, currency, payer,
+                receiver, isBank);
         viewer.setTotalPages(page.pages());
         if (page.page() != requestedPage) {
             viewer.setCurrentPage(page.page());
@@ -154,19 +156,19 @@ public class HistoryMenu extends AbstractMenu {
             final String feeTax = NumberUtil.format(r.fee() + r.tax());
             final List<String> lore = new ArrayList<>();
             lore.add(GRAY.wrap("Type: ") + WHITE.wrap(r.type().name()));
-            lore.add(GRAY.wrap("When: ") + WHITE.wrap(r.timestamp() == null ? "unknown" : fmt.format(new Date(r.timestamp().toEpochMilli()))));
+            lore.add(GRAY.wrap("When: ") + WHITE
+                    .wrap(r.timestamp() == null ? "unknown" : fmt.format(new Date(r.timestamp().toEpochMilli()))));
             lore.add(GRAY.wrap("Currency: ") + WHITE.wrap(String.valueOf(r.currencyId())));
             lore.add(GRAY.wrap("Gross: ") + YELLOW.wrap(gross));
             lore.add(GRAY.wrap("Fee/Tax: ") + RED.wrap(feeTax));
             lore.add(GRAY.wrap("Net: ") + GREEN.wrap(net));
-            lore.add(GRAY.wrap("Status: ") + WHITE.wrap(String.valueOf(r.status())));
-            lore.add(GRAY.wrap("Actor: ") + WHITE.wrap(String.valueOf(r.actorName())));
-            lore.add(GRAY.wrap("Source: ") + WHITE.wrap(String.valueOf(r.sourceId())));
-            lore.add(GRAY.wrap("Target: ") + WHITE.wrap(String.valueOf(r.targetId())));
+            lore.add(GRAY.wrap("Success: ") + WHITE.wrap(String.valueOf(r.success())));
+            lore.add(GRAY.wrap("Source: ") + WHITE.wrap(String.valueOf(r.sourceName())));
+            lore.add(GRAY.wrap("Target: ") + WHITE.wrap(String.valueOf(r.targetName())));
             if (r.reason() != null && !r.reason().isBlank()) {
                 lore.add(GRAY.wrap("Reason: ") + DARK_GRAY.wrap(r.reason()));
             }
-            final Material mat = "OK".equalsIgnoreCase(r.status()) ? Material.PAPER : Material.MAP;
+            final Material mat = r.success() ? Material.PAPER : Material.MAP;
             final NightItem item = NightItem.fromType(mat).setDisplayName(ORANGE.wrap("#" + r.id())).setLore(lore);
             final int fSlot = slot++;
             list.add(MenuItem.builder().defaultState(item, e -> {
@@ -187,11 +189,10 @@ public class HistoryMenu extends AbstractMenu {
         infoLore.add(GRAY.wrap("Page: ") + WHITE.wrap(page.page() + "/" + page.pages()));
         infoLore.add(GRAY.wrap("Total: ") + WHITE.wrap(String.valueOf(page.total())));
         infoLore.add(GRAY.wrap("Currency: ") + WHITE.wrap(currency == null ? "any" : currency));
-        infoLore.add(GRAY.wrap("Bank: ") + WHITE.wrap(bank == null ? "any" : bank));
         infoLore.add(GRAY.wrap("Payer: ") + WHITE.wrap(payer == null ? "any" : Utils.nameOf(payer)));
         infoLore.add(GRAY.wrap("Receiver: ") + WHITE.wrap(receiver == null ? "any" : Utils.nameOf(receiver)));
         infoLore.add("");
-        infoLore.add(DARK_GRAY.wrap("/eco history --page N --currency X --bank X --payer X --receiver X"));
+        infoLore.add(DARK_GRAY.wrap("/eco history --page N --currency X --bank --payer X --receiver X"));
         list.add(MenuItem.builder()
                 .defaultState(
                         NightItem.fromType(Material.BOOK).setDisplayName(GOLD.wrap("Filters & Info")).setLore(infoLore),
@@ -228,7 +229,7 @@ public class HistoryMenu extends AbstractMenu {
                         })
                 .slots(47).build());
 
-        if (currency != null || bank != null || payer != null || receiver != null) {
+        if (currency != null || payer != null || receiver != null) {
             list.add(MenuItem.builder()
                     .defaultState(NightItem.fromType(Material.WATER_BUCKET).setDisplayName(AQUA.wrap("Clear Filters"))
                             .setLore(List.of(GRAY.wrap("Click to clear all filters."))), e -> {
@@ -242,8 +243,9 @@ public class HistoryMenu extends AbstractMenu {
                     .slots(48).build());
         }
 
-        list.add(MenuItem.builder().defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close")),
-                e -> e.getViewer().closeMenu()).slots(50).build());
+        list.add(
+                MenuItem.builder().defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close")),
+                        e -> e.getViewer().closeMenu()).slots(50).build());
     }
 
     @Override

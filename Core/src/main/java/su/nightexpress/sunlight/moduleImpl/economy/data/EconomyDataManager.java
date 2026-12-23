@@ -7,7 +7,7 @@ import su.nightexpress.sunlight.data.DataHandler;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 
 import java.sql.ResultSet;
@@ -30,8 +30,8 @@ public class EconomyDataManager {
     private final Table tableTransactions;
 
     private final Map<String, Currency> currencies = new ConcurrentHashMap<>();
-    private final Map<UUID, EconomyAccount> accounts = new ConcurrentHashMap<>();
-    private final Map<String, BankAccount> banks = new ConcurrentHashMap<>();
+    private final Map<UUID, PlayerAccount> accounts = new ConcurrentHashMap<>();
+    private final Map<UUID, BankAccount> banks = new ConcurrentHashMap<>();
     private final List<TransactionRecord> history = Collections.synchronizedList(new ArrayList<>());
 
     private Currency primaryCurrency;
@@ -56,7 +56,7 @@ public class EconomyDataManager {
                 .build();
         this.tableTransactions = Table.builder(
                 "sunlight_eco_transactions")
-                .withColumn(TX_ID, TX_TIME, TX_SERVER, TX_TYPE, TX_ACTOR_ID, TX_ACTOR_NAME, TX_SOURCE, TX_TARGET,
+                .withColumn(TX_ID, TX_TIME, TX_SERVER, TX_TYPE, TX_SOURCE_ID, TX_TARGET_ID,
                         TX_CURRENCY, TX_GROSS, TX_FEE, TX_TAX, TX_NET, TX_STATUS, TX_REASON)
                 .build();
 
@@ -89,9 +89,9 @@ public class EconomyDataManager {
 
     private void syncAccount(final ResultSet rs) {
         try {
-            final EconomyAccount a = ACCOUNT_LOADER.map(rs);
+            final PlayerAccount a = ACCOUNT_LOADER.map(rs);
             if (a != null) {
-                accounts.put(a.ownerId(), a);
+                accounts.put(a.id(), a);
             }
         } catch (final SQLException e) {
             e.printStackTrace();
@@ -194,10 +194,10 @@ public class EconomyDataManager {
 
     public void loadAccounts() {
         this.accounts.clear();
-        final List<EconomyAccount> list = this.dataHandler.selectAny(this.tableAccounts, SELECT_ACCOUNT);
-        for (final EconomyAccount account : list) {
+        final List<PlayerAccount> list = this.dataHandler.selectAny(this.tableAccounts, SELECT_ACCOUNT);
+        for (final PlayerAccount account : list) {
             if (account != null) {
-                this.accounts.put(account.ownerId(), account);
+                this.accounts.put(account.id(), account);
             }
         }
     }
@@ -270,7 +270,7 @@ public class EconomyDataManager {
 
     public CompletableFuture<Void> saveAccounts(final boolean onlyDirty) {
         final java.util.List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
-        for (final EconomyAccount acc : accounts.values()) {
+        for (final PlayerAccount acc : accounts.values()) {
             if (acc == null || (onlyDirty && !acc.isDirty())) {
                 continue;
             }
@@ -279,8 +279,8 @@ public class EconomyDataManager {
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
     }
 
-    public CompletableFuture<Void> upsertAccount(final EconomyAccount account) {
-        if (account == null || account.ownerId() == null) {
+    public CompletableFuture<Void> upsertAccount(final PlayerAccount account) {
+        if (account == null) {
             return CompletableFuture.completedFuture(null);
         }
         if (this.isInactive()) {
@@ -313,7 +313,7 @@ public class EconomyDataManager {
     }
 
     public CompletableFuture<Void> upsertBank(final BankAccount bank) {
-        if (bank == null || bank.id() == null || bank.id().isBlank()) {
+        if (bank == null) {
             return CompletableFuture.completedFuture(null);
         }
         if (this.isInactive()) {
@@ -350,11 +350,11 @@ public class EconomyDataManager {
         });
     }
 
-    public CompletableFuture<Void> deleteAccount(final EconomyAccount account) {
+    public CompletableFuture<Void> deleteAccount(final PlayerAccount account) {
         if (account == null) {
             return CompletableFuture.completedFuture(null);
         }
-        this.accounts.remove(account.ownerId());
+        this.accounts.remove(account.id());
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
@@ -362,7 +362,7 @@ public class EconomyDataManager {
             if (this.isInactive())
                 return;
             this.dataHandler.delete(this.tableAccounts,
-                    Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.ownerId().toString()));
+                    Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.id().toString()));
         });
     }
 
@@ -395,7 +395,7 @@ public class EconomyDataManager {
         // DB-backed: history is inserted on append; nothing to batch-save.
     }
 
-    public CompletableFuture<Void> saveAccount(final EconomyAccount account) {
+    public CompletableFuture<Void> saveAccount(final PlayerAccount account) {
         return upsertAccount(account);
     }
 
@@ -407,11 +407,11 @@ public class EconomyDataManager {
         return currencies;
     }
 
-    public Map<UUID, EconomyAccount> getAccounts() {
+    public Map<UUID, PlayerAccount> getAccounts() {
         return accounts;
     }
 
-    public Map<String, BankAccount> getBanks() {
+    public Map<UUID, BankAccount> getBanks() {
         return banks;
     }
 
@@ -426,20 +426,12 @@ public class EconomyDataManager {
         if (playerId == null) {
             return List.of();
         }
-        final String id = playerId.toString();
-        final Map<String, TransactionRecord> byId = new LinkedHashMap<>();
+        final Map<UUID, TransactionRecord> byId = new LinkedHashMap<>();
         try {
-            final List<TransactionRecord> asActor = this.dataHandler.selectWhere(this.tableTransactions, SELECT_TX,
-                    Wheres.where(TX_ACTOR_ID, Operator.EQUALS, o -> id));
             final List<TransactionRecord> asSource = this.dataHandler.selectWhere(this.tableTransactions, SELECT_TX,
-                    Wheres.where(TX_SOURCE, Operator.EQUALS, o -> id));
+                    Wheres.where(TX_SOURCE_ID, Operator.EQUALS, o -> playerId));
             final List<TransactionRecord> asTarget = this.dataHandler.selectWhere(this.tableTransactions, SELECT_TX,
-                    Wheres.where(TX_TARGET, Operator.EQUALS, o -> id));
-            for (final TransactionRecord record : asActor) {
-                if (record != null) {
-                    byId.put(record.id(), record);
-                }
-            }
+                    Wheres.where(TX_TARGET_ID, Operator.EQUALS, o -> playerId));
             for (final TransactionRecord record : asSource) {
                 if (record != null) {
                     byId.put(record.id(), record);
@@ -453,7 +445,8 @@ public class EconomyDataManager {
         } catch (final Exception ignored) {
             synchronized (history) {
                 for (final TransactionRecord record : history) {
-                    if (id.equals(record.sourceId()) || id.equals(record.targetId()) || id.equals(record.actorId())) {
+                    if (playerId.equals(record.sourceId()) || playerId.equals(record.targetId())
+                            || playerId.equals(record.id())) {
                         byId.put(record.id(), record);
                     }
                 }
@@ -476,32 +469,32 @@ public class EconomyDataManager {
         return primaryCurrency;
     }
 
-    public EconomyAccount getOrCreateAccount(final UUID id, final String name) {
-        final EconomyAccount existing = accounts.get(id);
+    public PlayerAccount getOrCreateAccount(final UUID id, final String name) {
+        final PlayerAccount existing = accounts.get(id);
         if (existing != null) {
-            if (name != null && !name.equals(existing.ownerName())) {
-                existing.setOwnerName(name);
+            if (name != null && !name.equals(existing.name())) {
+                existing.setName(name);
                 upsertAccount(existing);
             }
             return existing;
         }
         // try DB (cross-server)
         try {
-            final EconomyAccount db = this.dataHandler.selectFirst(this.tableAccounts, SELECT_ACCOUNT,
+            final PlayerAccount db = this.dataHandler.selectFirst(this.tableAccounts, SELECT_ACCOUNT,
                     Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> id.toString())).orElse(null);
             if (db != null) {
                 accounts.put(id, db);
-                if (name != null && !name.equals(db.ownerName())) {
-                    db.setOwnerName(name);
+                if (name != null && !name.equals(db.name())) {
+                    db.setName(name);
                     upsertAccount(db);
                 }
                 return db;
             }
         } catch (final Exception ignored) {
         }
-        final EconomyAccount acc = new EconomyAccount(id, name);
+        final PlayerAccount acc = new PlayerAccount(id, name);
         for (final Currency c : currencies.values()) {
-            acc.setBalance(c.id(), c.startBalance());
+            acc.setBalance(c, c.startBalance());
         }
         accounts.put(id, acc);
         upsertAccount(acc);

@@ -9,7 +9,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm.Role;
 
 import java.math.BigDecimal;
@@ -41,13 +41,13 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return this.module.dataManager().getCurrency(currencyId);
     }
 
-    private EconomyAccount account(final UUID accountId) {
+    private PlayerAccount account(final UUID accountId) {
         return this.account(accountId, null);
     }
 
-    private EconomyAccount account(final UUID accountId, final String name) {
+    private PlayerAccount account(final UUID accountId, final String name) {
         final String accountName = (name != null && !name.isBlank()) ? name : accountId.toString();
-        final EconomyAccount account = this.module.dataManager().getOrCreateAccount(accountId, accountName);
+        final PlayerAccount account = this.module.dataManager().getOrCreateAccount(accountId, accountName);
         if (name != null && !name.isBlank() && !name.equals(account.ownerName())) {
             account.setOwnerName(name);
             account.markDirty();
@@ -210,7 +210,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
     @Override
     public @NotNull Map<UUID, String> getUUIDNameMap() {
         final Map<UUID, String> map = new HashMap<>();
-        for (final EconomyAccount account : this.module.dataManager().getAccounts().values()) {
+        for (final PlayerAccount account : this.module.dataManager().getAccounts().values()) {
             map.put(account.ownerId(), account.ownerName());
         }
         return map;
@@ -218,7 +218,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
 
     @Override
     public Optional<String> getAccountName(@NotNull final UUID accountID) {
-        final EconomyAccount account = this.module.dataManager().getAccounts().get(accountID);
+        final PlayerAccount account = this.module.dataManager().getAccounts().get(accountID);
         if (account == null) {
             final BankAccount bank = this.shared(accountID);
             if (bank != null)
@@ -246,7 +246,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
     @Override
     public boolean renameAccount(@NotNull final String pluginName, @NotNull final UUID accountID,
             @NotNull final String name) {
-        final EconomyAccount account = this.module.dataManager().getAccounts().get(accountID);
+        final PlayerAccount account = this.module.dataManager().getAccounts().get(accountID);
         if (account != null) {
             account.setOwnerName(name);
             this.module.dataManager().saveAccount(account);
@@ -263,7 +263,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
 
     @Override
     public boolean deleteAccount(@NotNull final String pluginName, @NotNull final UUID accountID) {
-        final EconomyAccount account = this.module.dataManager().getAccounts().remove(accountID);
+        final PlayerAccount account = this.module.dataManager().getAccounts().remove(accountID);
         if (account != null) {
             this.module.dataManager().deleteAccount(account);
             return true;
@@ -341,9 +341,9 @@ public class VaultUnlockedEconomyProvider implements Economy {
             return BigDecimal.ZERO;
         final BankAccount bank = this.shared(accountID);
         if (bank != null)
-            return bd(bank.getBalance(c.id()));
-        final EconomyAccount account = this.account(accountID);
-        return bd(account.getBalance(c.id()));
+            return bd(bank.getBalance(c));
+        final PlayerAccount account = this.account(accountID);
+        return bd(account.getBalance(c));
     }
 
     @Override
@@ -390,29 +390,30 @@ public class VaultUnlockedEconomyProvider implements Economy {
     @Override
     public @NotNull EconomyResponse set(@NotNull final String pluginName, @NotNull final UUID accountID,
             @NotNull final String worldName,
-            @NotNull final String currency, @NotNull final BigDecimal amount) {
-        final Currency c = this.currency(currency);
-        if (c == null)
+            @NotNull final String currencyId, @NotNull final BigDecimal amount) {
+        final Currency currency = this.currency(currencyId);
+        if (currency == null)
             return fail(amount, BigDecimal.ZERO, "Unknown currency.");
         if (isNegative(amount))
-            return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
+            return fail(amount, this.balance(pluginName, accountID, worldName, currencyId), "Negative amount.");
         final double value = dbl(amount);
-        if (value < c.minBalance() || value > c.maxBalance()) {
-            return fail(amount, this.balance(pluginName, accountID, worldName, currency),
+        if (value < currency.minBalance() || value > currency.maxBalance()) {
+            return fail(amount, this.balance(pluginName, accountID, worldName,
+                    currencyId),
                     "Amount outside currency limits.");
         }
 
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            bank.setBalance(c.id(), c.normalize(value));
+            bank.setBalance(currency, currency.normalize(value));
             this.module.dataManager().saveBank(bank);
-            return ok(amount, bd(bank.getBalance(c.id())));
+            return ok(amount, bd(bank.getBalance(currency)));
         }
 
-        final EconomyAccount account = this.account(accountID);
-        account.setBalance(c.id(), c.normalize(value));
+        final PlayerAccount account = this.account(accountID);
+        account.setBalance(currency, currency.normalize(value));
         this.module.dataManager().saveAccount(account);
-        return ok(amount, bd(account.getBalance(c.id())));
+        return ok(amount, bd(account.getBalance(currency)));
     }
 
     /* -------------------- withdraw / deposit -------------------- */
@@ -452,29 +453,29 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
             if (bank.isFrozen())
-                return fail(amount, bd(bank.getBalance(c.id())), "Bank is frozen.");
-            final double balance = bank.getBalance(c.id());
+                return fail(amount, bd(bank.getBalance(c)), "Bank is frozen.");
+            final double balance = bank.getBalance(c);
             if (balance < value)
                 return fail(amount, bd(balance), "Insufficient funds.");
             final double next = balance - value;
             if (next < c.minBalance())
                 return fail(amount, bd(balance), "Below minimum balance.");
-            bank.setBalance(c.id(), c.normalize(next));
+            bank.setBalance(c, c.normalize(next));
             this.module.dataManager().saveBank(bank);
-            return ok(amount, bd(bank.getBalance(c.id())));
+            return ok(amount, bd(bank.getBalance(c)));
         }
 
-        final EconomyAccount account = this.account(accountID);
+        final PlayerAccount account = this.account(accountID);
         if (account.isFrozen())
-            return fail(amount, bd(account.getBalance(c.id())), "Account is frozen.");
-        final double balance = account.getBalance(c.id());
+            return fail(amount, bd(account.getBalance(c)), "Account is frozen.");
+        final double balance = account.getBalance(c);
         if (balance < value)
             return fail(amount, bd(balance), "Insufficient funds.");
         if (!account.withdraw(c.id(), value, c).success) {
-            return fail(amount, bd(account.getBalance(c.id())), "Withdrawal failed.");
+            return fail(amount, bd(account.getBalance(c)), "Withdrawal failed.");
         }
         this.module.dataManager().saveAccount(account);
-        return ok(amount, bd(account.getBalance(c.id())));
+        return ok(amount, bd(account.getBalance(c)));
     }
 
     @Override
@@ -512,24 +513,24 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
             if (bank.isFrozen())
-                return fail(amount, bd(bank.getBalance(c.id())), "Bank is frozen.");
-            final double balance = bank.getBalance(c.id());
+                return fail(amount, bd(bank.getBalance(c)), "Bank is frozen.");
+            final double balance = bank.getBalance(c);
             final double next = balance + value;
             if (next > c.maxBalance())
                 return fail(amount, bd(balance), "Exceeds maximum balance.");
-            bank.setBalance(c.id(), c.normalize(next));
+            bank.setBalance(c, c.normalize(next));
             this.module.dataManager().saveBank(bank);
-            return ok(amount, bd(bank.getBalance(c.id())));
+            return ok(amount, bd(bank.getBalance(c)));
         }
 
-        final EconomyAccount account = this.account(accountID);
+        final PlayerAccount account = this.account(accountID);
         if (account.isFrozen())
-            return fail(amount, bd(account.getBalance(c.id())), "Account is frozen.");
+            return fail(amount, bd(account.getBalance(c)), "Account is frozen.");
         if (!account.deposit(c.id(), value, c).success) {
-            return fail(amount, bd(account.getBalance(c.id())), "Deposit failed.");
+            return fail(amount, bd(account.getBalance(c)), "Deposit failed.");
         }
         this.module.dataManager().saveAccount(account);
-        return ok(amount, bd(account.getBalance(c.id())));
+        return ok(amount, bd(account.getBalance(c)));
     }
 
     /* -------------------- shared accounts -------------------- */

@@ -3,11 +3,14 @@ package su.nightexpress.sunlight.command;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import dev.jorel.commandapi.SuggestionInfo;
@@ -18,9 +21,12 @@ import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.arguments.StringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import su.nightexpress.nightcore.core.config.CoreLang;
+import su.nightexpress.nightcore.locale.entry.MessageLocale;
+import su.nightexpress.nightcore.util.placeholder.PlaceholderContext;
 import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.utils.Utils;
 import su.nightexpress.sunlight.module.Module;
+import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.playtime.model.PlaytimePeriod;
 
 public final class CommandArgumentConstants {
@@ -78,12 +84,27 @@ public final class CommandArgumentConstants {
         return new CustomArgument<PlaytimePeriod, String>(new StringArgument("period"), info -> {
             try {
                 return PlaytimePeriod.valueOf(info.currentInput().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
+            } catch (final IllegalArgumentException e) {
                 CoreLang.COMMAND_SYNTAX_GENERIC_ERROR.value().sendWith(info.sender(), replacer -> replacer
                         .with("argument", () -> info.currentInput()));
                 return null;
             }
         }).replaceSuggestions(ArgumentSuggestions.strings(info -> Utils.getEnumNamesArray(PlaytimePeriod.class)));
+    }
+
+    public static UUID resolvePlayerId(final String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        final Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            return online.getUniqueId();
+        }
+        final OfflinePlayer off = Bukkit.getOfflinePlayer(name);
+        if (off != null && (off.hasPlayedBefore() || off.isOnline()) && off.getUniqueId() != null) {
+            return off.getUniqueId();
+        }
+        return null;
     }
 
     /**
@@ -92,7 +113,7 @@ public final class CommandArgumentConstants {
      * arguments.
      */
     public static Argument<String> targetArgument() {
-        return targetArgument(info -> onlinePlayerNames());
+        return greedy("target", info -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList());
     }
 
     public static Argument<String> targetArgument(
@@ -100,14 +121,24 @@ public final class CommandArgumentConstants {
         return greedy("target", suggestions);
     }
 
-    public static Target target(final CommandArguments arguments) {
+    public static Target target(final Module module,
+            final CommandSender sender, final CommandArguments arguments, final String othersPermission) {
+        final UUID senderId = sender instanceof final Player player ? player.getUniqueId() : null;
         final Object rawObj = arguments.get("target");
         if (rawObj == null || !(rawObj instanceof final String raw) || raw.isBlank()) {
-            return new Target(null, false);
+            if (senderId == null) {
+                module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+                return null;
+            }
+            return new Target(sender, senderId, false);
+        }
+        if (othersPermission != null && !sender.hasPermission(othersPermission)) {
+            module.sendPrefixed(CoreLang.ERROR_NO_PERMISSION, sender);
+            return null;
         }
 
-        String playerName = null;
         boolean silent = false;
+        String playerName = null;
         for (final String token : raw.trim().split("\\s+")) {
             if (token.isBlank()) {
                 continue;
@@ -122,14 +153,71 @@ public final class CommandArgumentConstants {
             }
             playerName = token;
         }
-
-        return new Target(playerName, silent);
+        if (sender.getName().equals(playerName)) {
+            return new Target(sender, senderId, silent);
+        }
+        final UUID targetId = resolvePlayerId(playerName);
+        if (targetId == null) {
+            final String playerName2 = playerName;
+            module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender,
+                    b -> b.with(TARGET, () -> playerName2));
+        }
+        return new Target(sender, senderId, targetId, playerName, targetId == senderId, silent);
     }
 
-    public record Target(String playerName, boolean silent) {
+    public record Target(CommandSender sender, UUID senderId, UUID targetId, String targetName, Player targetPlayer,
+            boolean isSameAsSender,
+            boolean silent) {
+
+        public Target(final CommandSender sender, final UUID senderId, final UUID targetId, final String targetName,
+                final boolean isSameAsSender,
+                final boolean silent) {
+            this(sender, senderId, targetId, targetName, Bukkit.getPlayer(senderId), isSameAsSender, silent);
+        }
+
+        public Target(final CommandSender sender, final UUID senderId, final boolean silent) {
+            this(sender, senderId, senderId, sender.getName(), (sender instanceof final Player player) ? player : null,
+                    true, silent);
+        }
 
         public boolean hasTarget() {
-            return this.playerName != null;
+            return this.targetName != null;
+        }
+
+        public boolean isSameAsSender() {
+            return isSameAsSender;
+        }
+
+        public Player senderPlayer() {
+            if (sender instanceof final Player player) {
+                return player;
+            }
+            return null;
+        }
+
+        public Player targetPlayer() {
+            return targetPlayer;
+        }
+
+        public void sendMessage(final EconomyModule module, final MessageLocale message) {
+            if (targetPlayer != null) {
+                module.sendPrefixed(message, targetPlayer);
+            }
+        }
+
+        public void sendMessage(final EconomyModule module, final MessageLocale message,
+                final Consumer<PlaceholderContext.Builder> consumer) {
+            if (targetPlayer != null) {
+                module.sendPrefixed(message, targetPlayer, consumer);
+            }
+        }
+
+        public boolean hasSenderPermission(final String perm) {
+            return sender.hasPermission(perm);
+        }
+
+        public boolean hasTargetPermission(final String perm) {
+            return targetPlayer != null && targetPlayer.hasPermission(perm);
         }
 
         /**
@@ -143,23 +231,9 @@ public final class CommandArgumentConstants {
          *
          * @return false when the command could not be dispatched.
          */
-        public int runAs(final Module module,
-                final CommandSender sender, final String othersPermission,
-                final BiConsumer<SunUser, Player> consumer) {
+        public int runAs(final Module module, final CommandSender sender, final BiConsumer<SunUser, Player> consumer) {
 
-            String playername2 = playerName();
-            if (playername2 == null) {
-                if (!(sender instanceof Player)) {
-                    module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-                    return 0;
-                }
-                playername2 = sender.getName();
-            } else if (!sender.hasPermission(othersPermission)) {
-                module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
-                return 0;
-            }
-
-            module.userManager().loadByNameAsync(playername2).thenCompose(userOptional -> {
+            module.userManager().loadByNameAsync(targetName).thenCompose(userOptional -> {
                 final SunUser user = userOptional.orElse(null);
                 if (user == null) {
                     module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);

@@ -1,6 +1,5 @@
 package su.nightexpress.sunlight.moduleImpl.economy.menu.confirm;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationTransferPlayerPending;
@@ -22,12 +21,8 @@ public class EconomyPayConfirmMenu extends AbstractEconomyConfirmMenu<Confirmati
 
     @Override
     protected List<String> infoLore(Player player, ConfirmationTransferPlayerPending pending) {
-        String target = Bukkit.getOfflinePlayer(pending.targetId).getName();
-        if (target == null)
-            target = pending.targetId.toString();
-
         return List.of(
-                GRAY.wrap("Target: " + WHITE.wrap(target)),
+                GRAY.wrap("Target: " + WHITE.wrap(pending.target.name())),
                 GRAY.wrap("Currency: " + WHITE.wrap(pending.currency.name())),
                 GRAY.wrap("Amount: " + WHITE.wrap(pending.currency.format(pending.gross))),
                 GRAY.wrap("Fee: " + WHITE.wrap(pending.currency.format(pending.fee))),
