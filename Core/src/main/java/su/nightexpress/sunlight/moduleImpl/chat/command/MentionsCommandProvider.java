@@ -57,14 +57,12 @@ public class MentionsCommandProvider extends CommandProvider<ChatModule> {
 
     private int toggleMentions(CommandSender sender, CommandArguments arguments,
             ToggleMode mode) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, ChatPerms.COMMAND_MENTIONS_TOGGLE_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender,
-                ChatPerms.COMMAND_MENTIONS_TOGGLE_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
                     boolean state = mode.apply(user.getPropertyOrDefault(ChatProperties.MENTIONS));
 
                     user.setProperty(ChatProperties.MENTIONS, state);

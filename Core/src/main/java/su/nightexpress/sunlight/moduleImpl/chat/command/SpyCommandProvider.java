@@ -136,9 +136,13 @@ public class SpyCommandProvider extends CommandProvider<ChatModule> {
                 case SOCIAL -> ChatPerms.COMMAND_SPY_SOCIAL_OTHERS;
             };
             final SpyType captured = spyType;
-            String playerName = (String) arguments.get(CommandArgumentConstants.PLAYER);
-            CommandArgumentConstants.Target target = new CommandArgumentConstants.Target(playerName, false);
-            int r = target.runAs(this.module, sender, othersPermission, (user, targetPlayer) -> {
+            final String playerName = (String) arguments.get(CommandArgumentConstants.PLAYER);
+            final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender,
+                    playerName, othersPermission);
+            if (target == null) {
+                continue;
+            }
+            final int r = target.runAs(this.module, sender, (user, targetPlayer) -> {
                 UserProperty<Boolean> property = ChatProperties.getSpyInfoProperty(captured);
                 boolean state = mode.apply(user.getPropertyOrDefault(property));
 

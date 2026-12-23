@@ -74,13 +74,12 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int toggleFly(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, "sunlight.command.fly.others");
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, "sunlight.command.fly.others", (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         module.setAllowFlight(player, mode);
 
                         if (sender != player) {

@@ -121,13 +121,13 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
     }
 
     private int toggleAfkMode(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                AfkPerms.COMMAND_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, AfkPerms.COMMAND_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             final boolean state = mode.apply(this.module.isAfk(targetPlayer));
             if (state) {
                 this.module.handler().enterAfk(targetPlayer, false);
@@ -143,22 +143,14 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
     }
 
     private void showStatus(final CommandSender sender, final CommandArguments arguments, final boolean detailed) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                AfkPerms.COMMAND_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return;
         }
 
-        final String name = target.playerName();
-        final Player player = name == null ? (sender instanceof final Player p ? p : null) : Utils.getPlayer(name);
+        final Player player = target.targetPlayer();
         if (player == null) {
-            if (name == null)
-                this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            else
-                this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
-            return;
-        }
-        if (name != null && sender != player && !sender.hasPermission(AfkPerms.COMMAND_OTHERS)) {
             this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return;
         }

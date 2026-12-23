@@ -5,7 +5,6 @@ import org.bukkit.command.CommandSender;
 
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
@@ -30,13 +29,12 @@ public class BackCommandProvider extends CommandProvider<BackLocationModule> {
     }
 
     private int moveToPreviousLocation(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, BackLocationPerms.COMMAND_BACK_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, BackLocationPerms.COMMAND_BACK_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     final boolean silent = target.silent();
                     if (!this.module.teleportToLocation(targetPlayer, LocationType.PREVIOUS, silent)) {

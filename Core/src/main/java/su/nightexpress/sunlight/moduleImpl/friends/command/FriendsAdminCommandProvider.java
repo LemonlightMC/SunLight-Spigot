@@ -79,13 +79,12 @@ public class FriendsAdminCommandProvider extends CommandProvider<FriendsModule> 
     }
 
     private int info(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, FriendsPerms.COMMAND_FRIENDS_ADMIN_ROOT,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     final int count = this.module.repository().getFriendsCount(targetPlayer.getUniqueId());
                     final int limit = this.module.getFriendLimit(targetPlayer);

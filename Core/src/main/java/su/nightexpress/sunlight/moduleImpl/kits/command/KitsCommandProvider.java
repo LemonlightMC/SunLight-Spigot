@@ -139,13 +139,14 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
-        if (target == null || !target.hasTarget()) {
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                null);
+        if (target == null || target.isSameAsSender()) {
             this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return this.loadPlayerAndRunInMainThread(sender, target.playerName(), recipient -> {
+        return this.loadPlayerAndRunInMainThread(sender, target.targetName(), recipient -> {
             final boolean force = sender != recipient;
 
             this.module.giveKit(kit, recipient, force, target.silent());
@@ -157,13 +158,13 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
     }
 
     private int listKits(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                KitsPerms.COMMAND_KIT_LIST_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, KitsPerms.COMMAND_KIT_LIST_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     this.module.openKitsMenu(targetPlayer);
 
@@ -180,13 +181,13 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                KitsPerms.COMMAND_PREVIEW_KIT_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, KitsPerms.COMMAND_PREVIEW_KIT_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     this.module.previewKit(targetPlayer, kit);
 
@@ -204,13 +205,14 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
-        if (target == null || !target.hasTarget()) {
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                null);
+        if (target == null || target.isSameAsSender()) {
             this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        this.module.userManager().loadTargetProfile(target.playerName()).thenCompose(profile -> {
+        this.module.userManager().loadTargetProfile(target.targetName()).thenCompose(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);
@@ -247,13 +249,14 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
-        if (target == null || !target.hasTarget()) {
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                null);
+        if (target == null || target.isSameAsSender()) {
             this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        this.module.userManager().loadTargetProfile(target.playerName()).thenCompose(profile -> {
+        this.module.userManager().loadTargetProfile(target.targetName()).thenCompose(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);

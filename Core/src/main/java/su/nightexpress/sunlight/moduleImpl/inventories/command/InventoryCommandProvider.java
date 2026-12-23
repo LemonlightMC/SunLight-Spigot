@@ -214,13 +214,12 @@ public class InventoryCommandProvider extends CommandProvider<InventoriesModule>
         }
 
         private int clearInventory(CommandSender sender, CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_CLEAR_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERMISSION_CLEAR_OTHERS,
+                return target.runAs(this.module, sender,
                         (user, targetPlayer) -> {
                                 final boolean self = sender == targetPlayer;
                                 final boolean confirm = this.module.isClearConfirmationRequired()
@@ -261,14 +260,14 @@ public class InventoryCommandProvider extends CommandProvider<InventoriesModule>
                         return 0;
                 }
 
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender,
+                                arguments, PERMISSION_COPY_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
                 // Mirrors the legacy per-argument permission: naming another executor needs the
                 // 'others' node, omitting it always means the sender.
-                if (target.hasTarget() && !sender.hasPermission(PERMISSION_COPY_OTHERS)) {
+                if (!target.isSameAsSender() && !sender.hasPermission(PERMISSION_COPY_OTHERS)) {
                         this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
@@ -354,13 +353,12 @@ public class InventoryCommandProvider extends CommandProvider<InventoriesModule>
         }
 
         private int repairInventoryItems(CommandSender sender, CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_REPAIR_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERMISSION_REPAIR_OTHERS,
+                return target.runAs(this.module, sender,
                         (user, targetPlayer) -> {
                                 this.getInventory(sender, targetPlayer).ifPresent(inventory -> {
                                         inventory.forEach(ItemStackUtils::repairItem);

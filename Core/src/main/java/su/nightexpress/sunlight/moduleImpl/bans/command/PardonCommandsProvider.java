@@ -81,7 +81,7 @@ public class PardonCommandsProvider extends CommandProvider<BansModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, null);
         final boolean silent = target != null && target.silent();
 
         return this.module.pardonInet(address, sender, silent) ? 1 : 0;
@@ -94,7 +94,7 @@ public class PardonCommandsProvider extends CommandProvider<BansModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, null);
         final boolean silent = target != null && target.silent();
 
         this.module.userManager().loadTargetProfile(targetName).thenAcceptAsync(profile -> {

@@ -8,7 +8,6 @@ import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -68,9 +67,8 @@ public class FlySpeedCommandProvider extends CommandProvider<EssentialModule> {
     }
 
     private int setFlySpeed(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
@@ -79,7 +77,7 @@ public class FlySpeedCommandProvider extends CommandProvider<EssentialModule> {
         }
         final int speed = Math.clamp(value, 1, SPEEDS_AMOUNT);
 
-        return target.runAs(this.module, sender, PERMISSION_OTHERS, (user, player) -> {
+        return target.runAs(this.module, sender, (user, player) -> {
             final float realSpeed = DEF_SPEED
                     + (MAX_SPEED - DEF_SPEED) * (speed - 1) / (SPEEDS_AMOUNT - 1);
 

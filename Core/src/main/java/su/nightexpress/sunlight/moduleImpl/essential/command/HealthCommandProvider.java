@@ -10,7 +10,6 @@ import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -173,13 +172,12 @@ public class HealthCommandProvider extends CommandProvider<EssentialModule> {
                         return 0;
                 }
 
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERM_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         if (player.isDead()) {
                                 (sender == player ? MESSAGE_DEAD_NOTIFY : MESSAGE_DEAD_FEEDBACK).message()
                                                 .send(sender, replacer -> replacer.replace(forPlayer(player)));
@@ -232,13 +230,12 @@ public class HealthCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int restoreHealth(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERM_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         if (player.isDead()) {
                                 player.spigot().respawn();
                                 if (player != sender) {

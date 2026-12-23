@@ -38,7 +38,7 @@ public class ClearChatCommandProvider extends CommandProvider<ChatModule> {
             players.forEach(player -> player.sendMessage(" "));
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, null);
         final boolean silent = target != null && target.silent();
 
         if (!silent) {

@@ -168,13 +168,12 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
 
         final GlowEffect effect2 = effect;
         final NamedTextColor color = singleColor;
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_COLOR + ".others");
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, PERM_COLOR + ".others", (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             if (effect2 != null) {
                 this.module.handler().setEffect(targetPlayer, effect2);
             } else {
@@ -198,13 +197,12 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
     // --- clear ---
 
     private int clearGlow(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_CLEAR + ".others");
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, PERM_CLEAR + ".others", (user, targetUser) -> {
+        return target.runAs(this.module, sender, (user, targetUser) -> {
             this.module.handler().setEffect(targetUser, null);
 
             if (sender != targetUser) {
@@ -241,13 +239,12 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
     // --- on / off ---
 
     private int glowOn(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_ON + ".others");
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, PERM_ON + ".others", (user, targetUser) -> {
+        return target.runAs(this.module, sender, (user, targetUser) -> {
             if (!this.module.handler().setGlowEnabled(targetUser, true)) {
                 this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_SELECTION, sender);
                 return;
@@ -269,13 +266,12 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
     }
 
     private int glowOff(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OFF + ".others");
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, PERM_OFF + ".others", (user, targetUser) -> {
+        return target.runAs(this.module, sender, (user, targetUser) -> {
             this.module.handler().setGlowEnabled(targetUser, false);
 
             if (sender != targetUser) {

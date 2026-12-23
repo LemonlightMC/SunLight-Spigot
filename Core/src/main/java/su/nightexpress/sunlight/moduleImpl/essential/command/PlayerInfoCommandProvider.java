@@ -56,13 +56,13 @@ public class PlayerInfoCommandProvider extends CommandProvider<EssentialModule> 
         }
 
         private int showPlayerInfo(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender,
+                                arguments, PERMISSION);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                target.runAs(this.module, sender, PERMISSION, (user, player) -> {
+                target.runAs(this.module, sender, (user, player) -> {
                         final Replacer replacer = Replacer.create()
                                         .replace(forPlayerWithPAPI(player))
                                         .replace(forLocation(player.getLocation()))

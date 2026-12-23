@@ -48,13 +48,12 @@ public class GodCommandProvider extends CommandProvider<EssentialModule> {
     }
 
     private int toggleGod(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, EssentialPerms.COMMAND_GOD_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, EssentialPerms.COMMAND_GOD_OTHERS, (user, player) -> {
+        return target.runAs(this.module, sender, (user, player) -> {
             final boolean state = mode.apply(user.getPropertyOrDefault(EssentialModule.GOD));
             user.setProperty(EssentialModule.GOD, state);
             user.markDirty();

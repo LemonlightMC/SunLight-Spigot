@@ -114,18 +114,18 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
     }
 
     private int showOwnStats(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_STATS_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
         // Bare /playtime opens the menu for players checking themselves.
-        if (!target.hasTarget() && sender instanceof final Player player
+        if (target.isSameAsSender() && sender instanceof final Player player
                 && sender.hasPermission(PlaytimePerms.COMMAND_MENU)) {
             final SunUser self = this.module.userManager().getOrFetch(player);
             return self != null && this.module.openStatsMenu(player, self) ? 1 : 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_STATS_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.sendPrefixed(PlaytimeLang.STATS_HEADER, sender, b -> b
                     .with(SLPlaceholders.PLAYER_NAME, user::getName));
 
@@ -169,12 +169,12 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
     private int showStats(final CommandSender sender, final CommandArguments arguments) {
         final PlaytimePeriod period = arguments.getOrDefaultUnchecked("period", PlaytimePeriod.ALLTIME);
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_STATS_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_STATS_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.sendPrefixed(PlaytimeLang.STATS_HEADER, sender, b -> b
                     .with(SLPlaceholders.PLAYER_NAME, user::getName));
 
@@ -227,12 +227,12 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
             this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
             return 0;
         }
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_MENU_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_MENU_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.openStatsMenu(player, user);
         });
     }
@@ -242,12 +242,12 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
             this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
             return 0;
         }
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_CALENDAR_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_CALENDAR_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.openCalendarMenu(player, user, null);
         });
     }
@@ -356,12 +356,12 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
         }
         final long deltaMs = (long) minutes * 60_000L;
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_ADMIN_ADD);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_ADMIN_ADD, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.addPlaytime(user, deltaMs);
             this.module.sendPrefixed(PlaytimeLang.ADMIN_ADDED, sender, b -> b
                     .with(SLPlaceholders.GENERIC_TIME, () -> TimeUtil.formatMillis(deltaMs))
@@ -380,12 +380,12 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
         }
         final long valueMs = (long) minutes * 60_000L;
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_ADMIN_SET);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_ADMIN_SET, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.setPlaytime(user, valueMs);
             this.module.sendPrefixed(PlaytimeLang.ADMIN_SET, sender, b -> b
                     .with(SLPlaceholders.GENERIC_TIME, () -> TimeUtil.formatMillis(valueMs))
@@ -405,12 +405,12 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PlaytimePerms.COMMAND_ADMIN_RESET);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
-        return target.runAs(this.module, sender, PlaytimePerms.COMMAND_ADMIN_RESET, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.resetScope(user, scope);
             this.module.sendPrefixed(PlaytimeLang.ADMIN_RESET, sender, b -> b
                     .with(SLPlaceholders.GENERIC_NAME, () -> scope)

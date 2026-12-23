@@ -215,13 +215,12 @@ public class EnderchestCommandsProvider extends CommandProvider<InventoriesModul
         }
 
         public int executeClear(CommandSender sender, CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_CLEAR_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERMISSION_CLEAR_OTHERS,
+                return target.runAs(this.module, sender,
                         (user, targetPlayer) -> {
                                 final boolean self = sender == targetPlayer;
                                 final boolean confirm = this.module.isClearConfirmationRequired()
@@ -321,13 +320,12 @@ public class EnderchestCommandsProvider extends CommandProvider<InventoriesModul
                         return 0;
                 }
 
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_OPEN_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERMISSION_OPEN_OTHERS,
+                return target.runAs(this.module, sender,
                         (user, targetPlayer) -> {
                                 this.getEnderChest(sender, targetPlayer).ifPresent(inventory -> {
                                         player.openInventory(inventory);
@@ -344,13 +342,12 @@ public class EnderchestCommandsProvider extends CommandProvider<InventoriesModul
         }
 
         public int executeRepair(CommandSender sender, CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_REPAIR_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERMISSION_REPAIR_OTHERS,
+                return target.runAs(this.module, sender,
                         (user, targetPlayer) -> {
                                 this.getEnderChest(sender, targetPlayer).ifPresent(inventory -> {
                                         inventory.forEach(ItemStackUtils::repairItem);

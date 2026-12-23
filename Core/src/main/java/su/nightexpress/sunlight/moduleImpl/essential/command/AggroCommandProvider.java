@@ -88,7 +88,11 @@ public class AggroCommandProvider extends CommandProvider<EssentialModule> {
                         this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
-                final CommandArgumentConstants.Target target = new CommandArgumentConstants.Target(playerName, false);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender,
+                                playerName, PERMISSION_OTHERS);
+                if (target == null) {
+                        return 0;
+                }
 
                 final int radius = (arguments.get(CommandArgumentConstants.RADIUS) instanceof final Integer r && r > 0)
                                 ? r
@@ -97,7 +101,7 @@ public class AggroCommandProvider extends CommandProvider<EssentialModule> {
                                 ? d
                                 : 0;
 
-                return target.runAs(this.module, sender, PERMISSION_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         this.module.setAggro(executor, radius, duration * 20);
 
                         this.module.sendPrefixed(MESSAGE_SET_FEEDBACK, sender, builder -> builder

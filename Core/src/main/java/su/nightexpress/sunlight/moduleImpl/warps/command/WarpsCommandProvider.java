@@ -147,13 +147,13 @@ public class WarpsCommandProvider extends CommandProvider<WarpsModule> {
     }
 
     private int openWarps(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                WarpsPerms.COMMAND_WARPS_LIST_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, WarpsPerms.COMMAND_WARPS_LIST_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     if (!targetPlayer.isOnline()) {
                         this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
@@ -178,14 +178,14 @@ public class WarpsCommandProvider extends CommandProvider<WarpsModule> {
             return 0;
         }
 
-        final TargetWithForce parsed = TargetWithForce.parse(arguments);
+        final TargetWithForce parsed = TargetWithForce.parse(this.module, sender, arguments,
+                WarpsPerms.COMMAND_WARPS_JUMP_OTHERS);
         if (parsed == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
         final boolean force = parsed.force();
-        return parsed.target().runAs(this.module, sender, WarpsPerms.COMMAND_WARPS_JUMP_OTHERS,
+        return parsed.target().runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     if (sender != targetPlayer) {
                         this.module.sendPrefixed(WarpsLang.WARP_TELEPORT_FEEDBACK, sender, replacer -> replacer
@@ -199,35 +199,32 @@ public class WarpsCommandProvider extends CommandProvider<WarpsModule> {
 
     private record TargetWithForce(CommandArgumentConstants.Target target, boolean force) {
 
-        static TargetWithForce parse(final CommandArguments arguments) {
+        static TargetWithForce parse(final WarpsModule module, final CommandSender sender,
+                final CommandArguments arguments, final String othersPermission) {
             final Object rawObj = arguments.get(CommandArgumentConstants.TARGET);
-            if (!(rawObj instanceof final String raw) || raw.isBlank()) {
-                return new TargetWithForce(new CommandArgumentConstants.Target(null, false), false);
+            final String raw = rawObj instanceof final String value ? value : null;
+
+            boolean force = false;
+            final StringBuilder cleaned = new StringBuilder();
+            if (raw != null) {
+                for (final String token : raw.trim().split("\\s+")) {
+                    if (token.isBlank()) {
+                        continue;
+                    }
+                    if (Utils.lowercase(token).equals(CommandArgumentConstants.FLAG_FORCE)) {
+                        force = true;
+                        continue;
+                    }
+                    if (cleaned.length() > 0) {
+                        cleaned.append(' ');
+                    }
+                    cleaned.append(token);
+                }
             }
 
-            String playerName = null;
-            boolean silent = false;
-            boolean force = false;
-            for (final String token : raw.trim().split("\\s+")) {
-                if (token.isBlank()) {
-                    continue;
-                }
-                final String lower = Utils.lowercase(token);
-                if (lower.equals(CommandArgumentConstants.FLAG_SILENT)
-                        || lower.equals(CommandArgumentConstants.FLAG_SILENT_LONG)) {
-                    silent = true;
-                    continue;
-                }
-                if (lower.equals(CommandArgumentConstants.FLAG_FORCE)) {
-                    force = true;
-                    continue;
-                }
-                if (playerName != null) {
-                    return null;
-                }
-                playerName = token;
-            }
-            return new TargetWithForce(new CommandArgumentConstants.Target(playerName, silent), force);
+            final CommandArgumentConstants.Target target = CommandArgumentConstants.target(module, sender,
+                    cleaned.toString(), othersPermission);
+            return target == null ? null : new TargetWithForce(target, force);
         }
     }
 }

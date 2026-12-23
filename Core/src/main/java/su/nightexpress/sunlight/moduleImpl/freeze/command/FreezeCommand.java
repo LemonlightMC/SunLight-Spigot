@@ -51,13 +51,12 @@ public class FreezeCommand extends CommandProvider<FreezeModule> {
     }
 
     private int toggleFreeze(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, FreezePerms.COMMAND_FREEZE_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, FreezePerms.COMMAND_FREEZE_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             if (targetPlayer.hasPermission(FreezePerms.BYPASS_IMMUNE)
                     && !sender.hasPermission(FreezePerms.BYPASS_IMMUNE)) {
                 this.module.sendPrefixed(FreezeLang.ERROR_IMMUNE, sender,

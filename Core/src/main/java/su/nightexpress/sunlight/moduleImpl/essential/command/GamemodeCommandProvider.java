@@ -72,13 +72,12 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int toggleGameMode(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTEHRS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERM_OTEHRS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         final GameMode current = player.getGameMode();
                         final GameMode next = (current == GameMode.CREATIVE || current == GameMode.SPECTATOR)
                                         ? GameMode.SURVIVAL
@@ -125,13 +124,12 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int changeGameMode(final CommandSender sender, final CommandArguments arguments, final GameMode mode) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTEHRS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERM_OTEHRS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         module.setGamemode(player, mode);
 
                         if (sender != player) {

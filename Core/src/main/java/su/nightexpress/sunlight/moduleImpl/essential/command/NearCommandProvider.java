@@ -11,7 +11,6 @@ import org.bukkit.entity.Player;
 
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -86,13 +85,13 @@ public class NearCommandProvider extends CommandProvider<EssentialModule> {
     }
 
     private int showNearbyPlayers(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PERMISSION_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, PERMISSION_OTHERS, (user, source) -> {
+        return target.runAs(this.module, sender, (user, source) -> {
             final Player executor = sender instanceof final Player player ? player : null;
             final List<NearbyPlayer> nearbyPlayers = new ArrayList<>();
 

@@ -5,7 +5,6 @@ import org.bukkit.inventory.Inventory;
 
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -49,13 +48,12 @@ public class DisposalCommandProvider extends CommandProvider<ExtrasModule> {
     }
 
     private int openDisposal(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, PERMISSION_OTHERS, (user, player) -> {
+        return target.runAs(this.module, sender, (user, player) -> {
             final Inventory inventory = this.module.plugin().getServer().createInventory(null,
                     this.module.settings().disposalSize.get(),
                     NightMessage.asLegacy(this.module.settings().disposalTitle.get()));

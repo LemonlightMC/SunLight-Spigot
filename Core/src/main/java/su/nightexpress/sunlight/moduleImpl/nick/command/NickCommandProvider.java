@@ -120,12 +120,12 @@ public class NickCommandProvider extends CommandProvider<NickModule> {
     }
 
     private int clearNick(final CommandSender sender, final CommandArguments arguments) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, NickPerms.COMMAND_NICK_CLEAR_OTHERS);
         if (target == null) {
             return 0;
         }
 
-        return target.runAs(this.module, sender, NickPerms.COMMAND_NICK_CLEAR_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     this.module.setNickname(user, null);
 

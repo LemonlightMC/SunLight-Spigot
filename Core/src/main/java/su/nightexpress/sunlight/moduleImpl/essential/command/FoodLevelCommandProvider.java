@@ -9,7 +9,6 @@ import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -139,9 +138,8 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int modifyFood(final CommandSender sender, final CommandArguments arguments, final ModifyMode mode) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
@@ -150,7 +148,7 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERM_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         final int oldFoodLevel = module.getFoodLevel(player);
                         final int newFoodLevel = module.setFoodLevel(player, (int) mode.modify(oldFoodLevel, amount));
 
@@ -191,13 +189,12 @@ public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int restoreFood(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERM_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         module.resetFoodLevel(player);
 
                         if (this.module.settings().foodSaturationEnabled.get()) {

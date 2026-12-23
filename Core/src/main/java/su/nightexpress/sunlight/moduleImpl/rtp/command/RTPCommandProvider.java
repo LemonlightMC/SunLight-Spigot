@@ -7,7 +7,6 @@ import org.bukkit.command.CommandSender;
 import dev.jorel.commandapi.arguments.WorldArgument;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
@@ -33,13 +32,12 @@ public class RTPCommandProvider extends CommandProvider<RTPModule> {
 
     private int execute(final CommandSender sender, final CommandArguments arguments) {
         final World world = (World) arguments.get(CommandArgumentConstants.WORLD);
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, RTPPerms.COMMAND_RTP_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, RTPPerms.COMMAND_RTP_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             this.module.plugin().runTaskAsync(() -> {
                 final boolean result;
                 try {

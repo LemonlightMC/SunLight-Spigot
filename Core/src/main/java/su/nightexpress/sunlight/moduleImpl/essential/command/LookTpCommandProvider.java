@@ -42,9 +42,9 @@ public class LookTpCommandProvider extends CommandProvider<EssentialModule> {
         if (!(sender instanceof final Player executor)) {
             return 0;
         }
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
+                PERMISSION);
         if (target == null) {
-            this.module.sendPrefixed(su.nightexpress.nightcore.core.config.CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
@@ -56,7 +56,7 @@ public class LookTpCommandProvider extends CommandProvider<EssentialModule> {
         destination.setYaw(executor.getLocation().getYaw());
         destination.setPitch(executor.getLocation().getPitch());
 
-        return target.runAs(this.module, sender, PERMISSION, (user, player) -> {
+        return target.runAs(this.module, sender, (user, player) -> {
             final TeleportContext context = TeleportContext.builder(this.module, player,
                     destination)
                     .sender(sender)

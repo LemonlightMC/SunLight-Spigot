@@ -149,13 +149,12 @@ public class HomeCommonCommandProvider extends CommandProvider<HomesModule> {
             this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
             return 0;
         }
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, HomesPerms.COMMAND_HOMES_LIST_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, HomesPerms.COMMAND_HOMES_LIST_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> {
                     this.module.openHomes(player, user.getId());
                 });

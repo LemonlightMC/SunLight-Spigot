@@ -13,7 +13,6 @@ import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.EnumLocale;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
 import su.nightexpress.nightcore.util.sound.VanillaSound;
 import su.nightexpress.sunlight.SLPlaceholders;
@@ -133,13 +132,12 @@ public class ContainerCommandProvider extends CommandProvider<InventoriesModule>
                         return 0;
                 }
 
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
-                return target.runAs(this.module, sender, PERMISSION_OTHERS, (user, targetPlayer) -> {
+                return target.runAs(this.module, sender, (user, targetPlayer) -> {
                         nms.openContainer(targetPlayer, container);
                         VanillaSound.of(this.getSound(container)).play(targetPlayer);
 

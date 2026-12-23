@@ -16,7 +16,6 @@ import dev.jorel.commandapi.arguments.EnchantmentArgument;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.executors.CommandArguments;
-import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.locale.LangEntry;
 import su.nightexpress.nightcore.locale.entry.MessageLocale;
 import su.nightexpress.nightcore.locale.entry.TextLocale;
@@ -167,9 +166,8 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
         }
 
         private int enchantSlot(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_ENCHANT_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
@@ -186,7 +184,7 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
                 final Object levelArg = arguments.get(ARG_LEVEL);
                 final int level = levelArg instanceof final Integer value ? value : 1;
 
-                return target.runAs(this.module, sender, PERMISSION_ENCHANT_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         final ItemStack item = player.getInventory().getItem(slot);
                         if (item.getType().isAir() || item.getItemMeta() == null) {
                                 this.module.sendPrefixed(MESSAGE_ERROR_NO_ITEM, sender,
@@ -240,9 +238,8 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
         }
 
         private int disenchantSlot(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERMISSION_DISENCHANT_OTHERS);
                 if (target == null) {
-                        this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                         return 0;
                 }
 
@@ -255,7 +252,7 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
                 final Enchantment enchant = enchantArg instanceof final Enchantment parsed ? parsed : null;
                 final boolean hasEnchant = enchant != null;
 
-                return target.runAs(this.module, sender, PERMISSION_DISENCHANT_OTHERS, (user, player) -> {
+                return target.runAs(this.module, sender, (user, player) -> {
                         final ItemStack item = player.getInventory().getItem(slot);
                         if (item.getType().isAir() || item.getItemMeta() == null) {
                                 this.module.sendPrefixed(MESSAGE_ERROR_NO_ITEM, sender,

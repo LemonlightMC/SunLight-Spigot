@@ -206,13 +206,12 @@ public class FriendsCommandProvider extends CommandProvider<FriendsModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, FriendsPerms.COMMAND_FRIENDS_TOGGLE_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, FriendsPerms.COMMAND_FRIENDS_TOGGLE_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             final boolean state = mode.apply(toggle.get(user));
 
             this.module.applyToggle(user, toggle, state);
@@ -293,13 +292,12 @@ public class FriendsCommandProvider extends CommandProvider<FriendsModule> {
             return 0;
         }
 
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, FriendsPerms.COMMAND_FRIENDS_LIST_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, FriendsPerms.COMMAND_FRIENDS_LIST_OTHERS,
+        return target.runAs(this.module, sender,
                 (user, targetPlayer) -> this.module.openFriends(player, targetPlayer.getUniqueId()));
     }
 

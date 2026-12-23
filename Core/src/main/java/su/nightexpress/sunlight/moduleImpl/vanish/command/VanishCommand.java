@@ -44,13 +44,12 @@ public class VanishCommand extends CommandProvider<VanishModule> {
     }
 
     private int toggleVanish(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(arguments);
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, VanishPerms.COMMAND_VANISH_OTHERS);
         if (target == null) {
-            this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             return 0;
         }
 
-        return target.runAs(this.module, sender, VanishPerms.COMMAND_VANISH_OTHERS, (user, targetPlayer) -> {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
             final UserProperty<Boolean> setting = VanishModule.VANISH;
 
             final boolean previous = user.getPropertyOrDefault(setting);
