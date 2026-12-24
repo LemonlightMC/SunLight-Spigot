@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.bukkit.entity.Player;
 
@@ -27,6 +28,19 @@ public class BankAccount extends EconomyAccount {
         private Type(final String displayName) {
             this.displayName = displayName;
         }
+
+        public static List<String> displayNames() {
+            if (displayNames == null) {
+                List<String> list = new ArrayList<>();
+                for (Type role : Type.values()) {
+                    list.add(role.displayName);
+                }
+                displayNames = list;
+            }
+            return displayNames;
+        }
+
+        public static List<String> displayNames;
 
         public static Type from(final String name) {
             if (name == null || name.isEmpty()) {
@@ -55,8 +69,22 @@ public class BankAccount extends EconomyAccount {
     private volatile double approvalThreshold = -1D;
     private int memberLimit = -1;
 
+    // per-bank economy overrides: -1 inherits the global value
+    private volatile double upkeepPercent = -1D;
+    private volatile double upkeepCap = -1D;
+    private volatile double interestPercent = -1D;
+    private volatile double interestCap = -1D;
+    private volatile int auditCap = -1;
+
+    // per-bank salary overrides by role: -1 inherits the global role salary
+    private volatile double salaryOwner = -1D;
+    private volatile double salaryManager = -1D;
+    private volatile double salaryMember = -1D;
+
     // audit/tracking
     private final List<String> auditLog = Collections.synchronizedList(new ArrayList<>());
+    private volatile boolean auditEnabled = true;
+    private AtomicInteger auditSequence = new AtomicInteger(0);
 
     private final Map<String, Double> dailyWithdrawTotals = new ConcurrentHashMap<>(); // per currency
     private final Map<String, Double> dailyDepositTotals = new ConcurrentHashMap<>(); // per currency
@@ -86,20 +114,12 @@ public class BankAccount extends EconomyAccount {
         this.members.put(ownerId, new BankMember(ownerId, Role.OWNER));
     }
 
-    public BankAccount(final String name, final UUID ownerId, final Type type) {
-        this(name, ownerId, null, type);
-    }
-
-    public BankAccount(final String name, final UUID ownerId) {
-        this(name, ownerId, null, Type.PERSONAL);
-    }
-
-    public BankAccount(final String name, final Player owner) {
-        this(name, owner == null ? null : owner.getUniqueId(), owner == null ? null : owner.getName(), Type.PERSONAL);
-    }
-
-    public BankAccount(final String name, final Player owner, final Type type) {
-        this(name, owner == null ? null : owner.getUniqueId(), owner == null ? null : owner.getName(), type);
+    public void initDefaults(EconomyModule module) {
+        this.upkeepPercent = module.settings().bankUpkeepPercent();
+        this.upkeepCap = module.settings().bankUpkeepCap();
+        this.interestPercent = module.settings().bankInterestPercent();
+        this.interestCap = module.settings().bankInterestCap();
+        this.auditCap = Math.max(20, module.settings().bankAuditCap());
     }
 
     public static String normalizeBankName(String name) {
@@ -343,6 +363,9 @@ public class BankAccount extends EconomyAccount {
     }
 
     public synchronized void processInterest(EconomyModule module) {
+        if (interestPercent <= 0D) {
+            return;
+        }
         for (Map.Entry<Currency, Double> entry : balances.entrySet()) {
             final Currency currency = entry.getKey();
             if (!currency.isUsable()) {
@@ -352,9 +375,9 @@ public class BankAccount extends EconomyAccount {
             if (bal <= 0D) {
                 continue;
             }
-            double interest = Utils.round2(bal * module.settings().bankInterestPercent() / 100D);
-            if (module.settings().bankInterestCap() >= 0D) {
-                interest = Math.min(interest, module.settings().bankInterestCap());
+            double interest = Utils.round2(bal * interestPercent / 100D);
+            if (interestCap >= 0D) {
+                interest = Math.min(interest, interestCap);
             }
             if (interest <= 0D) {
                 continue;
@@ -366,7 +389,7 @@ public class BankAccount extends EconomyAccount {
                 continue;
             }
             this.balances.put(currency, Utils.round2(bal + interest));
-            addAudit("interest +" + currency.format(interest), module.settings().bankAuditCap());
+            addAudit("interest +" + currency.format(interest));
             module.transactionLogger().recordSuccess(TransactionType.INTEREST,
                     module.service().getOrCreateTreasury(), this, currency,
                     interest, 0, 0, interest, "bank interest");
@@ -375,6 +398,9 @@ public class BankAccount extends EconomyAccount {
     }
 
     public synchronized void processUpkeep(EconomyModule module) {
+        if (upkeepPercent <= 0D) {
+            return;
+        }
         for (Map.Entry<Currency, Double> entry : balances.entrySet()) {
             final Currency currency = entry.getKey();
             if (!currency.isUsable()) {
@@ -384,7 +410,10 @@ public class BankAccount extends EconomyAccount {
             if (bal <= 0D) {
                 continue;
             }
-            double tax = Utils.round2(bal * module.settings().bankUpkeepPercent() / 100D);
+            double tax = Utils.round2(bal * upkeepPercent / 100D);
+            if (upkeepCap >= 0D) {
+                tax = Math.min(tax, upkeepCap);
+            }
             if (tax <= 0D) {
                 continue;
             }
@@ -394,7 +423,7 @@ public class BankAccount extends EconomyAccount {
                 continue;
             }
             this.balances.put(currency, next);
-            addAudit("upkeep -" + currency.format(tax), module.settings().bankAuditCap());
+            addAudit("upkeep -" + currency.format(tax));
             module.service().routeToTreasury(currency, tax, "bank_upkeep:" + id);
             module.transactionLogger().recordSuccess(TransactionType.TAX, module.service().getOrCreateTreasury(),
                     this, currency,
@@ -558,20 +587,90 @@ public class BankAccount extends EconomyAccount {
         }
     }
 
-    public void addAudit(final String entry) {
-        addAudit(entry, 200);
-    }
-
     public void addAudit(final String entry, final int cap) {
+        if (!this.auditEnabled) {
+            return;
+        }
         final String safe = entry == null ? "" : entry.replace('\n', ' ').replace('\r', ' ');
         synchronized (this.auditLog) {
-            this.auditLog.add(System.currentTimeMillis() + "|" + safe);
-            final int limit = Math.max(20, cap);
-            while (this.auditLog.size() > limit) {
+            this.auditLog.add(this.auditSequence.getAndIncrement() + "|" + System.currentTimeMillis() + "|" + safe);
+            while (this.auditLog.size() > auditCap) {
                 this.auditLog.remove(0);
             }
         }
         this.dirty = true;
+    }
+
+    public void addAudit(final String entry) {
+        if (!this.auditEnabled) {
+            return;
+        }
+        final String safe = entry == null ? "" : entry.replace('\n', ' ').replace('\r', ' ');
+        synchronized (this.auditLog) {
+            this.auditLog.add(this.auditSequence.getAndIncrement() + "|" + System.currentTimeMillis() + "|" + safe);
+            while (this.auditLog.size() > auditCap) {
+                this.auditLog.remove(0);
+            }
+        }
+        this.dirty = true;
+    }
+
+    public boolean isAuditEnabled() {
+        return this.auditEnabled;
+    }
+
+    public void setAuditEnabled(final boolean auditEnabled) {
+        this.auditEnabled = auditEnabled;
+        this.dirty = true;
+    }
+
+    public AtomicInteger auditSequence() {
+        return this.auditSequence;
+    }
+
+    public String findAudit(final String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        synchronized (this.auditLog) {
+            for (int i = this.auditLog.size() - 1; i >= 0; i--) {
+                final String entry = this.auditLog.get(i);
+                if (entry.startsWith(id + "|")) {
+                    return entry;
+                }
+            }
+            try {
+                final int index = Integer.parseInt(id);
+                if (index >= 1 && index <= this.auditLog.size()) {
+                    return this.auditLog.get(index - 1);
+                }
+            } catch (final NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+
+    public static String formatAudit(final String entry) {
+        if (entry == null) {
+            return "";
+        }
+        final String[] parts = entry.split("\\|", 3);
+        if (parts.length == 3 && isDigits(parts[0]) && isDigits(parts[1])) {
+            return "#" + parts[0] + " " + parts[2];
+        }
+        return entry;
+    }
+
+    private static boolean isDigits(final String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (!Character.isDigit(value.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean canAddMember() {
@@ -585,6 +684,99 @@ public class BankAccount extends EconomyAccount {
     public void setMemberLimit(final int memberLimit) {
         this.memberLimit = memberLimit;
         this.dirty = true;
+    }
+
+    public double upkeepPercent() {
+        return this.upkeepPercent;
+    }
+
+    public void setUpkeepPercent(final double upkeepPercent) {
+        this.upkeepPercent = upkeepPercent;
+        this.dirty = true;
+    }
+
+    public double upkeepCap() {
+        return this.upkeepCap;
+    }
+
+    public void setUpkeepCap(final double upkeepCap) {
+        this.upkeepCap = upkeepCap;
+        this.dirty = true;
+    }
+
+    public double interestPercent() {
+        return this.interestPercent;
+    }
+
+    public void setInterestPercent(final double interestPercent) {
+        this.interestPercent = interestPercent;
+        this.dirty = true;
+    }
+
+    public double interestCap() {
+        return this.interestCap;
+    }
+
+    public void setInterestCap(final double interestCap) {
+        this.interestCap = interestCap;
+        this.dirty = true;
+    }
+
+    public int auditCap() {
+        return this.auditCap;
+    }
+
+    public void setAuditCap(final int auditCap) {
+        this.auditCap = Math.max(20, auditCap);
+        this.dirty = true;
+    }
+
+    public double salaryAmount(final Role role) {
+        if (role == null) {
+            return -1D;
+        }
+        return switch (role) {
+            case OWNER -> this.salaryOwner;
+            case MANAGER -> this.salaryManager;
+            case MEMBER -> this.salaryMember;
+        };
+    }
+
+    public void setSalaryAmount(final Role role, final double amount) {
+        if (role == null) {
+            return;
+        }
+        final double value = amount < 0D ? -1D : amount;
+        switch (role) {
+            case OWNER -> this.salaryOwner = value;
+            case MANAGER -> this.salaryManager = value;
+            case MEMBER -> this.salaryMember = value;
+        }
+        this.dirty = true;
+    }
+
+    public double salaryOwner() {
+        return this.salaryOwner;
+    }
+
+    public void setSalaryOwner(final double salaryOwner) {
+        this.setSalaryAmount(Role.OWNER, salaryOwner);
+    }
+
+    public double salaryManager() {
+        return this.salaryManager;
+    }
+
+    public void setSalaryManager(final double salaryManager) {
+        this.setSalaryAmount(Role.MANAGER, salaryManager);
+    }
+
+    public double salaryMember() {
+        return this.salaryMember;
+    }
+
+    public void setSalaryMember(final double salaryMember) {
+        this.setSalaryAmount(Role.MEMBER, salaryMember);
     }
 
     public List<String> auditLog() {

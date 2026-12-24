@@ -7,10 +7,7 @@ import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.arguments.StringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.Bukkit;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import su.nightexpress.sunlight.command.CommandArgumentConstants;
-import su.nightexpress.sunlight.command.CommandArgumentConstants.Target;
 import su.nightexpress.sunlight.command.CommandProvider;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
@@ -60,12 +57,12 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                         new CommandAPICommand("info")
                                 .withPermission(EconomyPerms.COMMAND_BANK_INFO)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::info),
                         new CommandAPICommand("balance")
                                 .withPermission(EconomyPerms.COMMAND_BANK_BALANCE)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(currencyArg(module), bankArg(module))
+                                .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::balance),
                         new CommandAPICommand("list")
                                 .withPermission(EconomyPerms.COMMAND_BANK_LIST)
@@ -74,7 +71,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                         new CommandAPICommand("select")
                                 .withPermission(EconomyPerms.COMMAND_BANK_SELECT)
                                 .withRequirement(s -> s instanceof Player)
-                                .withArguments(bankArg(module))
+                                .withArguments(bankArg(module, false))
                                 .executesPlayer(this::select),
                         new CommandAPICommand("create")
                                 .withPermission(EconomyPerms.COMMAND_BANK_CREATE)
@@ -97,18 +94,18 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                         .replaceSuggestions(ArgumentSuggestions.strings(
                                                 Arrays.stream(BankAccount.Type.values())
                                                         .map(t -> t.name().toLowerCase(Locale.ROOT)).toList())))
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::setType),
                         new CommandAPICommand("approval")
                                 .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg(module))
+                                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg(module, false))
                                 .executesPlayer(this::approval),
                         new CommandAPICommand("withdrawlimit")
                                 .withPermission(EconomyPerms.COMMAND_BANK_MEMBERLIMIT)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(memberArg())
-                                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg(module))
+                                .withOptionalArguments(new DoubleArgument(ARG_AMOUNT, -1D), bankArg(module, false))
                                 .executesPlayer(this::memberWithdrawLimit),
                         new CommandAPICommand("audit")
                                 .withPermission(EconomyPerms.COMMAND_BANK_AUDIT)
@@ -118,34 +115,34 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                         new CommandAPICommand("leave")
                                 .withPermission(EconomyPerms.COMMAND_BANK_LEAVE)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::leave),
                         new CommandAPICommand("disband")
                                 .withPermission(EconomyPerms.COMMAND_BANK_DISBAND)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::disband),
                         new CommandAPICommand("transferowner")
                                 .withPermission(EconomyPerms.COMMAND_BANK_DISBAND)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(memberArg())
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::transferOwner),
                         new CommandAPICommand("invite")
                                 .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(memberArg())
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::invite),
                         new CommandAPICommand("accept")
                                 .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
                                 .withRequirement(s -> s instanceof Player)
-                                .withArguments(bankArg(module))
+                                .withArguments(bankArg(module, false))
                                 .executesPlayer(this::accept),
                         new CommandAPICommand("deny")
                                 .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
                                 .withRequirement(s -> s instanceof Player)
-                                .withArguments(bankArg(module))
+                                .withArguments(bankArg(module, false))
                                 .executesPlayer(this::deny),
                         new CommandAPICommand("invites")
                                 .withPermission(EconomyPerms.COMMAND_BANK_INVITE)
@@ -155,47 +152,47 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withPermission(EconomyPerms.COMMAND_BANK)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
-                                .withOptionalArguments(currencyArg(module), bankArg(module))
+                                .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::bankDeposit),
                         new CommandAPICommand("withdraw")
                                 .withPermission(EconomyPerms.COMMAND_BANK)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
-                                .withOptionalArguments(currencyArg(module), bankArg(module))
+                                .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::bankWithdraw),
                         new CommandAPICommand("depositall")
                                 .withPermission(EconomyPerms.COMMAND_BANK_DEPOSIT_ALL)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(currencyArg(module), bankArg(module))
+                                .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::depositAll),
                         new CommandAPICommand("withdrawall")
                                 .withPermission(EconomyPerms.COMMAND_BANK_WITHDRAW_ALL)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(currencyArg(module), bankArg(module))
+                                .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::withdrawAll),
                         new CommandAPICommand("settings")
                                 .withPermission(EconomyPerms.COMMAND_BANK_SETTINGS)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::settingsCmd),
                         new CommandAPICommand("menu")
                                 .withPermission(EconomyPerms.COMMAND_BANK_MENU)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::menu),
                         new CommandAPICommand("members")
                                 .withPermission(EconomyPerms.COMMAND_BANK_MEMBERS)
                                 .withRequirement(s -> s instanceof Player)
                                 .withSubcommands(
                                         new CommandAPICommand("add").withArguments(memberArg())
-                                                .withOptionalArguments(bankArg(module))
+                                                .withOptionalArguments(bankArg(module, false))
                                                 .executesPlayer(this::memberAdd),
                                         new CommandAPICommand("remove").withArguments(memberArg())
-                                                .withOptionalArguments(bankArg(module))
+                                                .withOptionalArguments(bankArg(module, false))
                                                 .executesPlayer(this::memberRemove),
-                                        new CommandAPICommand("list").withOptionalArguments(bankArg(module))
+                                        new CommandAPICommand("list").withOptionalArguments(bankArg(module, false))
                                                 .executesPlayer(this::membersList),
-                                        new CommandAPICommand("removeall").withOptionalArguments(bankArg(module))
+                                        new CommandAPICommand("removeall").withOptionalArguments(bankArg(module, false))
                                                 .executesPlayer(this::membersRemoveAll))
                                 .executesPlayer(this::membersList),
                         new CommandAPICommand("role")
@@ -204,7 +201,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withArguments(memberArg(),
                                         new StringArgument(ARG_ROLE)
                                                 .replaceSuggestions(ArgumentSuggestions.strings(Role.displayNames())))
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::setRole),
                         new CommandAPICommand("roles")
                                 .withPermission(EconomyPerms.COMMAND_BANK_ROLE)
@@ -223,7 +220,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withArguments(new StringArgument(ARG_LIMIT_TYPE)
                                         .replaceSuggestions(ArgumentSuggestions
                                                 .strings("withdraw", "deposit")))
-                                .withOptionalArguments(new DoubleArgument(ARG_VALUE, -1D), bankArg(module))
+                                .withOptionalArguments(new DoubleArgument(ARG_VALUE, -1D), bankArg(module, false))
                                 .executesPlayer(this::limits),
                         new CommandAPICommand("perm")
                                 .withPermission(EconomyPerms.COMMAND_BANK_PERM)
@@ -235,18 +232,18 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                         new StringArgument(ARG_ENABLED)
                                                 .replaceSuggestions(ArgumentSuggestions
                                                         .strings("true", "false", "toggle")))
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::memberPerm),
                         new CommandAPICommand("requests")
                                 .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
                                 .withRequirement(s -> s instanceof Player)
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::requests),
                         new CommandAPICommand("approve")
                                 .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(new StringArgument("requestId"))
-                                .withOptionalArguments(bankArg(module))
+                                .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::approve),
                         new CommandAPICommand("denyrequest")
                                 .withPermission(EconomyPerms.COMMAND_BANK_APPROVAL)
@@ -356,7 +353,8 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             module.sendPrefixed(EconomyLang.ERROR_NO_PERMISSION, player);
             return 0;
         }
-        final BankAccount bank = module.bankService().createBank(player.getUniqueId(), (String) args.get(ARG_NAME),
+        final BankAccount bank = module.bankService().createBank((String) args.get(ARG_NAME), player.getUniqueId(),
+                player.getName(),
                 type);
         if (bank == null) {
             module.sendPrefixed(EconomyLang.ERROR_BANK_LIMIT, player);
@@ -377,7 +375,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setName((String) args.get(ARG_NAME));
-        bank.addAudit(player.getName() + " renamed bank to " + bank.name(), module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " renamed bank to " + bank.name());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_RENAMED, player, b -> b.with("%bank%", () -> bank.name()));
         return 1;
@@ -402,7 +400,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setType(type);
-        bank.addAudit(player.getName() + " set type to " + type.name(), module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " set type to " + type.name());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_TYPE_SET,
                 player, b -> b.with("%bank%", () -> bank.name())
@@ -426,7 +424,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         else
             value = bank.approvalThreshold() < 0D ? 0D : -1D;
         bank.setApprovalThreshold(value);
-        bank.addAudit(player.getName() + " set approval threshold to " + value, module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " set approval threshold to " + value);
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_APPROVAL_SET,
                 player,
@@ -457,7 +455,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         bank.setDailyWithdrawLimit(targetId, amount);
         bank.addAudit(player.getName() + " set member limit for " + memberName
-                + " to " + amount, module.settings().bankAuditCap());
+                + " to " + amount);
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_MEMBER_LIMIT_SET,
                 player, b -> b.with("%bank%", () -> bank.name())
@@ -505,7 +503,8 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                         .with("%page%", () -> String.valueOf(fp)).with("%max_page%", () -> String.valueOf(fm)));
         for (int i = from; i < to; i++) {
             final String entry = entries.get(i);
-            module.sendPrefixed(EconomyLang.BANK_AUDIT_ENTRY, player, b -> b.with("%entry%", () -> entry));
+            module.sendPrefixed(EconomyLang.BANK_AUDIT_ENTRY, player,
+                    b -> b.with("%entry%", () -> BankAccount.formatAudit(entry)));
         }
         if (entries.isEmpty())
             module.sendPrefixed(EconomyLang.BANK_AUDIT_EMPTY, player);
@@ -526,7 +525,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.removeMember(player.getUniqueId());
-        bank.addAudit(player.getName() + " left the bank", module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " left the bank");
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_LEFT, player, b -> b.with("%bank%", () -> bank.name()));
         return 1;
@@ -551,7 +550,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setOwner(targetId);
-        bank.addAudit(player.getName() + " transferred ownership to " + memberName, module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " transferred ownership to " + memberName);
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_OWNER_SET,
                 player, b -> b
@@ -602,7 +601,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         bank.addInvite(new BankInvite(bank, player.getUniqueId(), player.getName(), targetId, memberName,
                 module.settings().bankInviteExpirySeconds() * 1000L));
-        bank.addAudit(player.getName() + " invited " + memberName, module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " invited " + memberName);
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_INVITE_SENT,
                 player,
@@ -633,7 +632,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         bank.removeInvite(inv.get());
         bank.setMember(player.getUniqueId(), Role.MEMBER);
-        bank.addAudit(player.getName() + " accepted invite", module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " accepted invite");
         module.dataManager().saveBank(bank);
         module.bankService().selectBank(player, bank);
         module.sendPrefixed(EconomyLang.BANK_INVITE_ACCEPTED, player, b -> b.with("%bank%", () -> bank.name()));
@@ -830,7 +829,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.setMember(targetId, Role.MEMBER);
-        bank.addAudit(player.getName() + " added " + name, module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " added " + name);
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_MEMBER_ADDED, player, b -> b
                 .with("%target%", () -> name)
@@ -861,7 +860,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         bank.removeMember(targetId);
-        bank.addAudit(player.getName() + " removed " + name, module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " removed " + name);
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_MEMBER_REMOVED, player, b -> b
                 .with("%target%", () -> name)
@@ -905,8 +904,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 1;
         }
         toRemove.forEach(bank::removeMember);
-        bank.addAudit(player.getName() + " removed all members (" + toRemove.size() + ")",
-                module.settings().bankAuditCap());
+        bank.addAudit(player.getName() + " removed all members (" + toRemove.size() + ")");
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_MEMBERS_REMOVED_ALL, player, b -> b
                 .with("%count%", () -> String.valueOf(toRemove.size()))
@@ -943,7 +941,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             bank.setOwner(targetId);
         }
         bank.addAudit(player.getName() + " set role of " + name + " to "
-                + role.name(), module.settings().bankAuditCap());
+                + role.name());
         module.dataManager().saveBank(bank);
         module.sendPrefixed(EconomyLang.BANK_ROLE_SET, player, b -> b
                 .with("%target%", () -> name)
@@ -1035,7 +1033,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
 
         bank.setPerm(targetId, perm, enabled);
         bank.addAudit(player.getName() + " set perm " + perm.id() + "=" + enabled + " for "
-                + name, module.settings().bankAuditCap());
+                + name);
         module.dataManager().saveBank(bank);
         final boolean en = enabled;
         module.sendPrefixed(EconomyLang.BANK_PERMISSION_SET, player,

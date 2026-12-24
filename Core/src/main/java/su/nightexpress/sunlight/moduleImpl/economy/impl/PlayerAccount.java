@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.economy.impl;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +22,9 @@ public class PlayerAccount extends EconomyAccount {
     private final ConcurrentHashMap<String, Integer> dailyCounts = new ConcurrentHashMap<>();
 
     private volatile UUID selectedBankId = null;
+
+    private volatile double salaryOverrideAmount = 0;
+    private volatile Currency salaryOverrideCurrency = null;
 
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
@@ -160,6 +164,36 @@ public class PlayerAccount extends EconomyAccount {
         }
         this.selectedBankId = selectedBankId;
         this.dirty = true;
+    }
+
+    public Double salaryOverrideAmount() {
+        return this.salaryOverrideAmount;
+    }
+
+    public Currency salaryOverrideCurrency() {
+        return this.salaryOverrideCurrency;
+    }
+
+    public boolean hasSalaryOverride() {
+        return this.salaryOverrideAmount != 0;
+    }
+
+    public void setSalaryOverride(double amount, final Currency currency) {
+        amount = Math.max(0D, amount);
+        if (Objects.equals(this.salaryOverrideAmount, amount)
+                && Objects.equals(this.salaryOverrideCurrency, currency)) {
+            return;
+        }
+        this.salaryOverrideAmount = amount;
+        this.salaryOverrideCurrency = currency;
+        this.dirty = true;
+    }
+
+    public void clearSalaryOverride() {
+        if (this.salaryOverrideAmount != 0) {
+            this.salaryOverrideAmount = 0;
+            this.dirty = true;
+        }
     }
 
     private static long currentDay() {

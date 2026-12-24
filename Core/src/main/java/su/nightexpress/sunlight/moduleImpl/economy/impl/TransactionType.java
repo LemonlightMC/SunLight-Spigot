@@ -16,5 +16,6 @@ public enum TransactionType {
     INTEREST,
     FEE,
     TAX,
+    SALARY,
     OTHER
 }

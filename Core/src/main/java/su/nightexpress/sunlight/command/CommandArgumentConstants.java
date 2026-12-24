@@ -80,6 +80,11 @@ public final class CommandArgumentConstants {
         return Bukkit.getOnlinePlayers().stream().map(Player::getName).sorted().toList();
     }
 
+    public static Argument<String> playerArgument() {
+        return new StringArgument("player").replaceSuggestions(ArgumentSuggestions.stringCollection(
+                info -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList()));
+    }
+
     public static Argument<PlaytimePeriod> periodArgument() {
         return new CustomArgument<PlaytimePeriod, String>(new StringArgument("period"), info -> {
             try {

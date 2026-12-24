@@ -51,26 +51,15 @@ public final class EconomyCommandUtil {
     private EconomyCommandUtil() {
     }
 
-    public static UUID resolveUUID(final CommandSender sender) {
-        return sender instanceof final Player player ? player.getUniqueId() : null;
-    }
 
     public static Set<String> currencyIds(final EconomyModule module) {
         return module.dataManager().getCurrencies().keySet();
     }
 
-    public static List<UUID> bankIds(final EconomyModule module, final Player player) {
-        if (player == null) {
-            return List.copyOf(module.dataManager().getBanks().keySet());
-        }
-
-        return module.bankService().banksOf(player.getUniqueId()).stream().map(BankAccount::id).toList();
-    }
-
-    public static Argument<String> bankArg(final EconomyModule module) {
+    public static Argument<String> bankArg(final EconomyModule module, final boolean allBanks) {
         return new StringArgument(ARG_BANK).replaceSuggestions(
                 ArgumentSuggestions.stringCollection(info -> {
-                    if (info.sender() instanceof final Player p) {
+                    if (!allBanks && info.sender() instanceof final Player p) {
                         return module.bankService().bankNamesOf(p.getUniqueId());
                     }
                     return module.dataManager().getBanks().values().stream().map(bank -> bank.name()).toList();
@@ -84,12 +73,6 @@ public final class EconomyCommandUtil {
 
     public static Argument<String> memberArg() {
         return new StringArgument(ARG_MEMBER)
-                .replaceSuggestions(
-                        ArgumentSuggestions.stringCollection(info -> CommandArgumentConstants.onlinePlayerNames()));
-    }
-
-    public static Argument<String> roleArg() {
-        return new StringArgument(ARG_ROLE)
                 .replaceSuggestions(
                         ArgumentSuggestions.stringCollection(info -> CommandArgumentConstants.onlinePlayerNames()));
     }
@@ -128,19 +111,6 @@ public final class EconomyCommandUtil {
                     b -> b.with(GENERIC_INPUT, () -> id == null ? "default" : id));
         }
         return currency;
-    }
-
-    public static boolean handleConfirm(final EconomyModule module, final CommandSender sender,
-            final EconomyResult<?> result) {
-        if (result.confirmation == null) {
-            return false;
-        }
-        if (sender instanceof final Player player) {
-            module.confirmationService().openConfirm(player, result.confirmation);
-        } else {
-            result.sendMessage(module, sender);
-        }
-        return true;
     }
 
     public static boolean handleResult(final EconomyModule module, final CommandSender sender,

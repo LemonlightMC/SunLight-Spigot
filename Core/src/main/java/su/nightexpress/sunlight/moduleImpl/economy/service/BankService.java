@@ -1,6 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,10 +14,12 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest.BankWithdrawalStatus;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultAdminTransfer;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultBankPlayerTransfer;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService.ConfirmationBankPlayerTransferPending;
@@ -50,21 +53,78 @@ public class BankService {
     }
 
     public synchronized void processBankInterest() {
-        if (settings.bankInterestPercent() <= 0D) {
-            return;
-        }
         for (final BankAccount bank : dataManager.getBanks().values()) {
             bank.processInterest(module);
         }
     }
 
     public synchronized void processBankUpkeep() {
-        if (settings.bankUpkeepPercent() <= 0D) {
-            return;
-        }
         for (final BankAccount bank : dataManager.getBanks().values()) {
             bank.processUpkeep(module);
         }
+    }
+
+    public boolean applyBankSetting(final BankAccount bank, final String field, final double value) {
+        if (bank == null || field == null) {
+            return false;
+        }
+        switch (field.toLowerCase(Locale.ROOT)) {
+            case "upkeep_percent" -> bank.setUpkeepPercent(value < 0D ? -1D : Math.min(100D, value));
+            case "upkeep_cap" -> bank.setUpkeepCap(value < 0D ? -1D : value);
+            case "interest_percent" -> bank.setInterestPercent(value < 0D ? -1D : Math.min(100D, value));
+            case "interest_cap" -> bank.setInterestCap(value < 0D ? -1D : value);
+            case "audit_cap" -> bank.setAuditCap(value < 0D ? -1 : (int) Math.max(20D, Math.round(value)));
+            case "salary_owner" -> bank.setSalaryOwner(value);
+            case "salary_manager" -> bank.setSalaryManager(value);
+            case "salary_member" -> bank.setSalaryMember(value);
+            default -> {
+                return false;
+            }
+        }
+        dataManager.saveBank(bank);
+        return true;
+    }
+
+    public double effectiveSalaryAmount(final BankAccount bank, final BankPerm.Role role) {
+        if (bank == null || role == null) {
+            return 0D;
+        }
+        final double override = bank.salaryAmount(role);
+        if (override >= 0D) {
+            return override;
+        }
+        return Math.max(0D, settings.salaryRoleAmount(role));
+    }
+
+    public synchronized boolean paySalaryFromBank(final BankAccount bank, final PlayerAccount account,
+            final Currency currency, final double amount, final String reason) {
+        if (bank == null || account == null || currency == null || !currency.isUsable()
+                || amount <= 0D || !Double.isFinite(amount)) {
+            return false;
+        }
+        if (bank.isFrozen() || account.isFrozen()) {
+            return false;
+        }
+        if (bank.getBalance(currency) + 1e-9 < amount) {
+            return false;
+        }
+        if (account.getBalance(currency) + amount > currency.maxBalance()) {
+            return false;
+        }
+        bank.setBalance(currency, Utils.round2(bank.getBalance(currency) - amount));
+        if (!account.deposit(currency, amount).success) {
+            bank.setBalance(currency, Utils.round2(bank.getBalance(currency) + amount));
+            return false;
+        }
+        final String safeReason = reason == null ? "" : reason;
+        bank.addAudit("salary -" + currency.format(amount) + " to " + account.name()
+                + (safeReason.isBlank() ? "" : " (" + safeReason + ")"), settings.bankAuditCap());
+        bank.markDirty();
+        module.transactionLogger().recordSuccess(TransactionType.SALARY, bank, account,
+                currency, amount, 0D, 0D, amount, "Salary: " + safeReason);
+        module.service().persistAccount(account);
+        persistBank(bank);
+        return true;
     }
 
     private EconomyResultBankPlayerTransfer validateBankWithdraw(final PlayerAccount account, final BankAccount bank,
@@ -317,6 +377,14 @@ public class BankService {
             final String approverName,
             final BankAccount bank,
             final String requestId) {
+        return this.approveBankWithdrawal(approverId, approverName, bank, requestId, false);
+    }
+
+    public synchronized EconomyResultBankPlayerTransfer approveBankWithdrawal(final UUID approverId,
+            final String approverName,
+            final BankAccount bank,
+            final String requestId,
+            final boolean bypassPermission) {
         bank.pruneExpired();
         final Optional<BankWithdrawalRequest> opt = bank.getWithdrawalRequest(requestId);
         if (opt.isEmpty()) {
@@ -326,7 +394,7 @@ public class BankService {
         if (!req.isPending()) {
             return EconomyResultBankPlayerTransfer.failedRequest(EconomyLang.ERROR_NOT_PENDING, bank, req);
         }
-        if (!bank.canApprove(approverId)) {
+        if (!bypassPermission && !bank.canApprove(approverId)) {
             return EconomyResultBankPlayerTransfer.failedRequest(EconomyLang.ERROR_NO_PERMISSION, bank, req);
         }
         if (!req.currency().isUsable()) {
@@ -360,6 +428,14 @@ public class BankService {
             final String approverName,
             final BankAccount bank,
             final String requestId, final String note) {
+        return this.denyBankWithdrawal(approverId, approverName, bank, requestId, note, false);
+    }
+
+    public synchronized EconomyResultBankPlayerTransfer denyBankWithdrawal(final UUID approverId,
+            final String approverName,
+            final BankAccount bank,
+            final String requestId, final String note,
+            final boolean bypassPermission) {
         bank.pruneExpired();
         final Optional<BankWithdrawalRequest> opt = bank.getWithdrawalRequest(requestId);
         if (opt.isEmpty()) {
@@ -371,7 +447,7 @@ public class BankService {
         if (!req.isPending()) {
             return EconomyResultBankPlayerTransfer.failedRequest(EconomyLang.ERROR_NOT_PENDING, bank, req);
         }
-        if (!bank.canApprove(approverId)) {
+        if (!bypassPermission && !bank.canApprove(approverId)) {
             return EconomyResultBankPlayerTransfer.failedRequest(EconomyLang.ERROR_NO_PERMISSION, bank, req);
         }
         final BankWithdrawalRequest denied = req.withStatus(BankWithdrawalStatus.DENIED, approverId,
@@ -387,20 +463,37 @@ public class BankService {
         if (uuid == null) {
             return null;
         }
-        final PlayerAccount acc = module.service().getAccount(uuid);
-        final UUID selected = acc == null ? null : acc.selectedBankId();
-        if (selected != null) {
-            final BankAccount bank = dataManager.getBanks().get(selected);
+        final PlayerAccount account = module.service().getAccount(uuid);
+        if (account != null && account.selectedBankId() != null) {
+            final BankAccount bank = dataManager.getBanks().get(account.selectedBankId());
             if (bank != null && bank.members().containsKey(uuid)) {
                 return bank;
             }
-            if (acc != null) {
-                acc.setSelectedBankId(null);
-                acc.markDirty();
-            }
+            account.setSelectedBankId(null);
+            account.markDirty();
         }
         for (final BankAccount bank : dataManager.getBanks().values()) {
             if (bank.members().containsKey(uuid)) {
+                return bank;
+            }
+        }
+        return null;
+    }
+
+    public BankAccount primaryBank(final PlayerAccount account) {
+        if (account == null) {
+            return null;
+        }
+        if (account.selectedBankId() != null) {
+            final BankAccount bank = dataManager.getBanks().get(account.selectedBankId());
+            if (bank != null && bank.members().containsKey(account.id())) {
+                return bank;
+            }
+            account.setSelectedBankId(null);
+            account.markDirty();
+        }
+        for (final BankAccount bank : dataManager.getBanks().values()) {
+            if (bank.members().containsKey(account.id())) {
                 return bank;
             }
         }
@@ -454,7 +547,8 @@ public class BankService {
                 .toList();
     }
 
-    public BankAccount createBank(final UUID ownerId, final String name, final BankAccount.Type type) {
+    public BankAccount createBank(final String name, final UUID ownerId,
+            final String ownerName, final BankAccount.Type type) {
         if (ownerId == null || name == null || name.isBlank()) {
             return null;
         }
@@ -462,7 +556,8 @@ public class BankService {
             return null;
         }
 
-        final BankAccount bank = new BankAccount(name, ownerId, type);
+        final BankAccount bank = new BankAccount(name, ownerId, ownerName, type);
+        bank.initDefaults(module);
         dataManager.getBanks().put(bank.id(), bank);
         dataManager.saveBank(bank);
 
@@ -531,5 +626,115 @@ public class BankService {
             }
         }
         return null;
+    }
+
+    public synchronized EconomyResultAdminTransfer adminGive(
+            final BankAccount bank, final Currency currency, final double amount, final String reason) {
+        if (bank == null) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_BANK_NOT_FOUND, TransactionType.ADMIN_GIVE, null, "unknown", currency, amount);
+        }
+        if (currency == null || !currency.isUsable()) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_UNKNOWN_CURRENCY, TransactionType.ADMIN_GIVE, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        if (amount <= 0D) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.ADMIN_GIVE, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        final double next = Utils.round2(bank.getBalance(currency) + amount);
+        if (next > currency.maxBalance()) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_MAX_BALANCE, TransactionType.ADMIN_GIVE, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        bank.setBalance(currency, next);
+        final String safeReason = reason == null ? "" : reason;
+        bank.addAudit("admin give " + currency.format(amount) + (safeReason.isBlank() ? "" : " reason=" + safeReason),
+                settings.bankAuditCap());
+        bank.markDirty();
+        persistBank(bank);
+        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_GIVE,
+                EconomyModule.TREASURY_BANK, "SERVER",
+                bank.id(), bank.name(),
+                currency, amount, 0D, 0D, amount, safeReason);
+        return EconomyResultAdminTransfer.success(
+                EconomyLang.ADMIN_BANK_GIVE, TransactionType.ADMIN_GIVE, bank.id(), bank.name(), currency, amount)
+                .withTransactionId(txId);
+    }
+
+    public synchronized EconomyResultAdminTransfer adminTake(
+            final BankAccount bank, final Currency currency, final double amount, final String reason) {
+        if (bank == null) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_BANK_NOT_FOUND, TransactionType.ADMIN_TAKE, null, "unknown", currency, amount);
+        }
+        if (currency == null || !currency.isUsable()) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_UNKNOWN_CURRENCY, TransactionType.ADMIN_TAKE, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        if (amount <= 0D) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.ADMIN_TAKE, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        final double current = bank.getBalance(currency);
+        if (current + 1e-9 < amount) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_BANK_NO_FUNDS, TransactionType.ADMIN_TAKE, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        final double next = Utils.round2(Math.max(currency.minBalance(), current - amount));
+        bank.setBalance(currency, next);
+        final String safeReason = reason == null ? "" : reason;
+        bank.addAudit("admin take " + currency.format(amount) + (safeReason.isBlank() ? "" : " reason=" + safeReason),
+                settings.bankAuditCap());
+        bank.markDirty();
+        persistBank(bank);
+        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_TAKE,
+                bank.id(), bank.name(),
+                EconomyModule.TREASURY_BANK, "SERVER",
+                currency, amount, 0D, 0D, amount, safeReason);
+        return EconomyResultAdminTransfer.success(
+                EconomyLang.ADMIN_BANK_TAKE, TransactionType.ADMIN_TAKE, bank.id(), bank.name(), currency, amount)
+                .withTransactionId(txId);
+    }
+
+    public synchronized EconomyResultAdminTransfer adminSet(
+            final BankAccount bank, final Currency currency, final double amount, final String reason) {
+        if (bank == null) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_BANK_NOT_FOUND, TransactionType.ADMIN_SET, null, "unknown", currency, amount);
+        }
+        if (currency == null || !currency.isUsable()) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_UNKNOWN_CURRENCY, TransactionType.ADMIN_SET, bank.id(), bank.name(), currency,
+                    amount);
+        }
+        if (amount < currency.minBalance()) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_MIN_BALANCE, TransactionType.ADMIN_SET, bank.id(), bank.name(), currency, amount);
+        }
+        if (amount > currency.maxBalance()) {
+            return EconomyResultAdminTransfer.failed(
+                    EconomyLang.ERROR_MAX_BALANCE, TransactionType.ADMIN_SET, bank.id(), bank.name(), currency, amount);
+        }
+        final double net = Utils.round2(Math.abs(amount - bank.getBalance(currency)));
+        bank.setBalance(currency, currency.normalize(amount));
+        final String safeReason = reason == null ? "" : reason;
+        bank.addAudit("admin set " + currency.name() + " to " + currency.format(amount)
+                + (safeReason.isBlank() ? "" : " reason=" + safeReason), settings.bankAuditCap());
+        bank.markDirty();
+        persistBank(bank);
+        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_SET,
+                EconomyModule.TREASURY_BANK, "SERVER",
+                bank.id(), bank.name(),
+                currency, amount, 0D, 0D, net, safeReason);
+        return EconomyResultAdminTransfer.success(
+                EconomyLang.ADMIN_BANK_SET, TransactionType.ADMIN_SET, bank.id(), bank.name(), currency, net)
+                .withTransactionId(txId);
     }
 }

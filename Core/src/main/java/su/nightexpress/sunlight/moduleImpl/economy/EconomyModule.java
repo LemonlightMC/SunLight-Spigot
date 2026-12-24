@@ -17,6 +17,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankAmountDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankSettingDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankDepositConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankWithdrawConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyExchangeConfirmDialog;
@@ -39,6 +40,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.TransactionLogger;
 import su.nightexpress.sunlight.moduleImpl.economy.service.BankService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.ConfirmationService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.SalaryService;
 import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.Locale;
@@ -55,6 +57,7 @@ public class EconomyModule extends Module {
     private TransactionLogger transactionLogger;
     private EconomyVaultHook vaultHook;
     private ConfirmationService confirmationService;
+    private SalaryService salaryService;
 
     private WalletMenu walletMenu;
     private BankMenu bankMenu;
@@ -82,6 +85,7 @@ public class EconomyModule extends Module {
         this.bankService = new BankService(this);
         this.historyService = new HistoryService(this, settings.historyPageSize());
         this.confirmationService = new ConfirmationService(this);
+        this.salaryService = new SalaryService(this);
 
         this.transactionLogger = new TransactionLogger(this, path.resolve(this.settings.logFileName()));
         if (this.settings.isTreasuryEnabled()) {
@@ -104,6 +108,7 @@ public class EconomyModule extends Module {
         this.dialogRegistry.register(EconomyItemWithdrawConfirmDialog.KEY,
                 () -> new EconomyItemWithdrawConfirmDialog(this));
         this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog());
+        this.dialogRegistry.register(BankSettingDialog.KEY, () -> new BankSettingDialog());
         this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
 
         this.commandRegistry.addProvider(new EconomyCommandProvider(this));
@@ -114,14 +119,12 @@ public class EconomyModule extends Module {
         this.addAsyncTask(() -> this.service.saveDirty(), Math.max(30, this.settings.dataSaveInterval()));
         this.addAsyncTask(() -> this.service.rebuildBaltop(), Math.max(60, this.settings.baltopRefreshInterval()));
 
-        if (this.settings.bankInterestPercent() > 0D) {
-            this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankInterest),
-                    Math.max(300, this.settings.bankInterestInterval()));
-        }
-        if (this.settings.bankUpkeepPercent() > 0D) {
-            this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankUpkeep),
-                    Math.max(300, this.settings.bankUpkeepInterval()));
-        }
+        this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankInterest),
+                Math.max(300, this.settings.bankInterestInterval()));
+        this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankUpkeep),
+                Math.max(300, this.settings.bankUpkeepInterval()));
+        this.addAsyncTask(() -> this.plugin.runTask(this.salaryService::processScheduled),
+                Math.max(60, this.settings.salaryInterval()));
 
         this.vaultHook = new EconomyVaultHook(this);
         this.vaultHook.hook();
@@ -170,6 +173,10 @@ public class EconomyModule extends Module {
         return confirmationService;
     }
 
+    public SalaryService salaryService() {
+        return salaryService;
+    }
+
     public EconomyDataManager dataManager() {
         return dataManager;
     }
@@ -184,6 +191,9 @@ public class EconomyModule extends Module {
         this.dataManager.loadCurrencies();
         this.dataManager.setHistoryRetention(this.settings.historyRetention());
         this.historyService = new HistoryService(this, this.settings.historyPageSize());
+        if (this.salaryService != null) {
+            this.salaryService.reload();
+        }
         this.service.rebuildBaltop();
     }
 
@@ -211,8 +221,8 @@ public class EconomyModule extends Module {
                 this.sendPrefixed(EconomyLang.ERROR_BANK_LIMIT, player);
                 return null;
             }
-            bank = bankService.createBank(player
-                    .getUniqueId(), player.getName() + "'s Bank", BankAccount.Type.PERSONAL);
+            bank = bankService.createBank(player.getName() + "'s Bank", player
+                    .getUniqueId(), player.getName(), BankAccount.Type.PERSONAL);
             if (bank == null) {
                 this.sendPrefixed(EconomyLang.ERROR_BANK_LIMIT, player);
                 return null;
@@ -319,6 +329,23 @@ public class EconomyModule extends Module {
         }
         this.dialogRegistry.show(player, BankAmountDialog.KEY,
                 new BankAmountDialog.Data(bank, currency, action, onAmount), null);
+    }
+
+    public void openBankSettingDialog(final Player player, final BankAccount bank, final String field,
+            final String label, final double current,
+            final java.util.function.BiConsumer<Player, Double> onValue) {
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.BEDROCK_BANK_SETTING_USAGE, player, b -> b
+                    .with("%bank%", () -> String.valueOf(bank.id()))
+                    .with("%field%", () -> field.replace('_', ' ')));
+            return;
+        }
+        this.sendPrefixed(EconomyLang.BANK_SETTING_PROMPT, player, b -> b
+                .with("%bank%", () -> bank.name())
+                .with("%field%", () -> label)
+                .with("%current%", () -> current < 0D ? "inherit" : String.valueOf(current)));
+        this.dialogRegistry.show(player, BankSettingDialog.KEY,
+                new BankSettingDialog.Data(onValue), null);
     }
 
     public void openExchangeAmountDialog(final Player player, final Currency from, final Currency to) {

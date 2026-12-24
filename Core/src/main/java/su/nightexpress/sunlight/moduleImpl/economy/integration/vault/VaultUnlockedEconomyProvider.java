@@ -542,6 +542,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
         final BankAccount bank = new BankAccount(this.bankId(accountID),
                 name == null || name.isBlank() ? accountID.toString() : name, owner, ownerAccount.name(),
                 BankAccount.Type.PERSONAL);
+        bank.initDefaults(module);
         this.module.dataManager().getBanks().put(bank.id(), bank);
         this.module.dataManager().saveBank(bank);
         return true;

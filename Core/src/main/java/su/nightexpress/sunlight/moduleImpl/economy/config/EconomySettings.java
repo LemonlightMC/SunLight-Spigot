@@ -1,10 +1,14 @@
 package su.nightexpress.sunlight.moduleImpl.economy.config;
 
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import su.nightexpress.nightcore.configuration.AbstractConfig;
 import su.nightexpress.nightcore.configuration.ConfigProperty;
 import su.nightexpress.nightcore.configuration.ConfigTypes;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 
 public class EconomySettings extends AbstractConfig {
 
@@ -129,6 +133,9 @@ public class EconomySettings extends AbstractConfig {
         private final ConfigProperty<Double> bankUpkeepPercent = this.addProperty(ConfigTypes.DOUBLE,
                         "Banks.Upkeep.Percent", 0D,
                         "Periodic upkeep/tax percent taken from bank balances (0 disables).");
+        private final ConfigProperty<Double> bankUpkeepCap = this.addProperty(ConfigTypes.DOUBLE,
+                        "Banks.Upkeep.Cap_Per_Charge", -1D,
+                        "Maximum upkeep amount per charge per bank/currency (-1 disables).");
         private final ConfigProperty<Integer> bankUpkeepInterval = this.addProperty(ConfigTypes.INT,
                         "Banks.Upkeep.Interval_Seconds", 86400,
                         "Upkeep interval in seconds.");
@@ -146,13 +153,31 @@ public class EconomySettings extends AbstractConfig {
 
         private final ConfigProperty<Boolean> salaryEnabled = this.addProperty(ConfigTypes.BOOLEAN,
                         "Rewards.Salary.Enabled", false,
-                        "Enable periodic salary payouts by permission group mapping.");
+                        "Enable periodic salary payouts.");
         private final ConfigProperty<Integer> salaryInterval = this.addProperty(ConfigTypes.INT,
                         "Rewards.Salary.Interval_Seconds", 3600,
                         "Salary payout interval in seconds.");
         private final ConfigProperty<String> salaryCurrency = this.addProperty(ConfigTypes.STRING,
                         "Rewards.Salary.Currency", "coins",
-                        "Currency id used for salary payouts.");
+                        "Default currency id used for salary payouts.");
+        private final ConfigProperty<Boolean> salaryOnlyOnline = this.addProperty(ConfigTypes.BOOLEAN,
+                        "Rewards.Salary.Only_Online", true,
+                        "Pay salary only to online players.");
+        private final ConfigProperty<Boolean> salarySkipAfk = this.addProperty(ConfigTypes.BOOLEAN,
+                        "Rewards.Salary.Skip_AFK", true,
+                        "Skip AFK players when paying salary.");
+        private final ConfigProperty<String> salaryMode = this.addProperty(ConfigTypes.STRING,
+                        "Rewards.Salary.Mode", SalaryMode.HIGHEST_ONLY.name(),
+                        "How the individual salary override combines with bank payroll: HIGHEST_ONLY or STACK. Each bank with a configured salary always pays its members from its own balance.");
+        private final ConfigProperty<Double> salaryRoleOwner = this.addProperty(ConfigTypes.DOUBLE,
+                        "Rewards.Salary.Roles.OWNER", 0D,
+                        "Salary amount for bank members with OWNER role.");
+        private final ConfigProperty<Double> salaryRoleManager = this.addProperty(ConfigTypes.DOUBLE,
+                        "Rewards.Salary.Roles.MANAGER", 0D,
+                        "Salary amount for bank members with MANAGER role.");
+        private final ConfigProperty<Double> salaryRoleMember = this.addProperty(ConfigTypes.DOUBLE,
+                        "Rewards.Salary.Roles.MEMBER", 0D,
+                        "Salary amount for bank members with MEMBER role.");
 
         private final ConfigProperty<Boolean> dailyRewardEnabled = this.addProperty(ConfigTypes.BOOLEAN,
                         "Rewards.Daily.Enabled", false,
@@ -347,6 +372,10 @@ public class EconomySettings extends AbstractConfig {
                 return this.bankUpkeepPercent.get();
         }
 
+        public double bankUpkeepCap() {
+                return this.bankUpkeepCap.get();
+        }
+
         public int bankUpkeepInterval() {
                 return this.bankUpkeepInterval.get();
         }
@@ -373,6 +402,49 @@ public class EconomySettings extends AbstractConfig {
 
         public String salaryCurrency() {
                 return this.salaryCurrency.get();
+        }
+
+        public boolean isSalaryOnlyOnline() {
+                return this.salaryOnlyOnline.get();
+        }
+
+        public boolean isSalarySkipAfk() {
+                return this.salarySkipAfk.get();
+        }
+
+        public SalaryMode salaryMode() {
+                return SalaryMode.from(this.salaryMode.get());
+        }
+
+        public double salaryRoleAmount(final BankPerm.Role role) {
+                if (role == null) {
+                        return 0D;
+                }
+                return switch (role) {
+                        case OWNER -> this.salaryRoleOwner.get();
+                        case MANAGER -> this.salaryRoleManager.get();
+                        case MEMBER -> this.salaryRoleMember.get();
+                };
+        }
+
+        public void setSalaryRoleAmount(final BankPerm.Role role, final double amount) {
+                if (role == null) {
+                        return;
+                }
+                final double value = Math.max(0D, amount);
+                switch (role) {
+                        case OWNER -> this.salaryRoleOwner.set(value);
+                        case MANAGER -> this.salaryRoleManager.set(value);
+                        case MEMBER -> this.salaryRoleMember.set(value);
+                }
+        }
+
+        public Map<BankPerm.Role, Double> salaryRoleAmounts() {
+                final Map<BankPerm.Role, Double> map = new EnumMap<>(BankPerm.Role.class);
+                for (final BankPerm.Role role : BankPerm.Role.values()) {
+                        map.put(role, Math.max(0D, this.salaryRoleAmount(role)));
+                }
+                return map;
         }
 
         public boolean isDailyRewardEnabled() {
@@ -452,6 +524,25 @@ public class EconomySettings extends AbstractConfig {
                         warn.accept("Fees.Exchange.Spread_Destination must be DESTROY or TREASURY; reset to DESTROY.");
                         exchangeSpreadDestination.set("DESTROY");
                 }
+                this.validateSalary(warn);
+        }
+
+        public void validateSalary(final java.util.function.Consumer<String> warn) {
+                if (this.salaryInterval.get() < 10) {
+                        warn.accept("Rewards.Salary.Interval_Seconds was too low; clamped to 10.");
+                        this.salaryInterval.set(10);
+                }
+                final SalaryMode mode = SalaryMode.from(this.salaryMode.get());
+                if (!mode.name().equalsIgnoreCase(this.salaryMode.get())) {
+                        this.salaryMode.set(mode.name());
+                }
+                for (final BankPerm.Role role : BankPerm.Role.values()) {
+                        final double value = this.salaryRoleAmount(role);
+                        if (!Double.isFinite(value) || value < 0D) {
+                                warn.accept("Rewards.Salary.Roles." + role.name() + " was invalid; clamped to 0.");
+                                this.setSalaryRoleAmount(role, 0D);
+                        }
+                }
         }
 
         private static void clampWarn(final String name, final ConfigProperty<Double> prop, final double min,
@@ -461,6 +552,22 @@ public class EconomySettings extends AbstractConfig {
                         final double nv = !Double.isFinite(v) ? min : Math.max(min, Math.min(max, v));
                         warn.accept(name + " was out of range; clamped to " + nv + ".");
                         prop.set(nv);
+                }
+        }
+
+        public enum SalaryMode {
+                HIGHEST_ONLY,
+                STACK;
+
+                public static SalaryMode from(final String raw) {
+                        if (raw == null) {
+                                return HIGHEST_ONLY;
+                        }
+                        try {
+                                return SalaryMode.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+                        } catch (final IllegalArgumentException ignored) {
+                                return HIGHEST_ONLY;
+                        }
                 }
         }
 }

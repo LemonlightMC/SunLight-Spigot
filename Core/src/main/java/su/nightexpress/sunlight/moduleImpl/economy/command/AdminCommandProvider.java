@@ -4,6 +4,8 @@ import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.command.CommandSender;
+
+import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandArgumentConstants.Target;
 import su.nightexpress.sunlight.command.CommandProvider;
@@ -15,7 +17,9 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultAdminTransfer;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.ItemCurrency;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.SalaryService;
 
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +49,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
 
         private int runIntegrity(final CommandSender sender, final CommandArguments args) {
                 if (!sender.hasPermission(EconomyPerms.COMMAND_ECO_INTEGRITY)) {
-                        su.nightexpress.nightcore.core.config.CoreLang.ERROR_NO_PERMISSION.message().send(sender);
+                        module.sendPrefixed(CoreLang.ERROR_NO_PERMISSION, sender);
                         return 0;
                 }
                 for (final String line : service.integrityCheck()) {
@@ -298,14 +302,16 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                         currencyIds(module))));
                                                         return 1;
                                                 }),
-                                new CommandAPICommand("banks")
+                                new CommandAPICommand("bank")
+                                                .withAliases("banks")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK)
                                                 .withSubcommands(AdminBankCommands.buildCommands(module)
                                                                 .toArray(CommandAPICommand[]::new))
                                                 .executes((s, a) -> {
                                                         module.sendPrefixed(EconomyLang.ADMIN_BANKS_USAGE, s);
                                                         return 0;
-                                                }));
+                                                }),
+                                buildSalaryCommand());
 
         }
 
@@ -595,4 +601,283 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 return 1;
         }
 
+        private CommandAPICommand buildSalaryCommand() {
+                return new CommandAPICommand("salary")
+                                .withPermission(EconomyPerms.COMMAND_ECO_SALARY)
+                                .withSubcommands(
+                                                new CommandAPICommand("info")
+                                                                .executes(this::salaryInfo),
+                                                new CommandAPICommand("run")
+                                                                .withOptionalArguments(CommandArgumentConstants.string(
+                                                                                CommandArgumentConstants.PLAYER,
+                                                                                info -> CommandArgumentConstants
+                                                                                                .onlinePlayerNames()))
+                                                                .executes(this::salaryRunPlayer),
+                                                new CommandAPICommand("preview")
+                                                                .withArguments(CommandArgumentConstants.string(
+                                                                                CommandArgumentConstants.PLAYER,
+                                                                                info -> CommandArgumentConstants
+                                                                                                .onlinePlayerNames()))
+                                                                .executes(this::salaryPreview),
+                                                new CommandAPICommand("role")
+                                                                .withSubcommands(
+                                                                                new CommandAPICommand("set")
+                                                                                                .withArguments(CommandArgumentConstants
+                                                                                                                .string("role",
+                                                                                                                                info -> BankPerm.Role
+                                                                                                                                                .displayNames()),
+                                                                                                                new DoubleArgument(
+                                                                                                                                ARG_AMOUNT,
+                                                                                                                                0D))
+                                                                                                .executes(this::salaryRoleSet),
+                                                                                new CommandAPICommand("remove")
+                                                                                                .withArguments(CommandArgumentConstants
+                                                                                                                .string("role",
+                                                                                                                                info -> BankPerm.Role
+                                                                                                                                                .displayNames()))
+                                                                                                .executes(this::salaryRoleRemove),
+                                                                                new CommandAPICommand("list")
+                                                                                                .executes(this::salaryRoleList)),
+                                                new CommandAPICommand("member")
+                                                                .withSubcommands(
+                                                                                new CommandAPICommand("set")
+                                                                                                .withArguments(CommandArgumentConstants
+                                                                                                                .string(
+                                                                                                                                CommandArgumentConstants.PLAYER,
+                                                                                                                                info -> CommandArgumentConstants
+                                                                                                                                                .onlinePlayerNames()),
+                                                                                                                new DoubleArgument(
+                                                                                                                                ARG_AMOUNT,
+                                                                                                                                0D))
+                                                                                                .withOptionalArguments(
+                                                                                                                CommandArgumentConstants
+                                                                                                                                .string(ARG_CURRENCY,
+                                                                                                                                                info -> currencyIds(
+                                                                                                                                                                module)))
+                                                                                                .executes(this::salaryIndividualSet),
+                                                                                new CommandAPICommand("remove")
+                                                                                                .withArguments(CommandArgumentConstants
+                                                                                                                .string(
+                                                                                                                                CommandArgumentConstants.PLAYER,
+                                                                                                                                info -> CommandArgumentConstants
+                                                                                                                                                .onlinePlayerNames()))
+                                                                                                .executes(this::salaryIndividualRemove),
+                                                                                new CommandAPICommand("info")
+                                                                                                .withArguments(CommandArgumentConstants
+                                                                                                                .string(
+                                                                                                                                CommandArgumentConstants.PLAYER,
+                                                                                                                                info -> CommandArgumentConstants
+                                                                                                                                                .onlinePlayerNames()))
+                                                                                                .executes(this::salaryIndividualInfo)))
+                                .executes(this::salaryInfo);
+        }
+
+        private int salaryInfo(final CommandSender sender, final CommandArguments args) {
+                final var settings = module.settings();
+                module.sendPrefixed(EconomyLang.SALARY_INFO, sender, b -> b
+                                .with("%state%", () -> settings.isSalaryEnabled() ? "enabled" : "disabled")
+                                .with("%interval%", () -> String.valueOf(settings.salaryInterval()))
+                                .with("%currency%", settings::salaryCurrency)
+                                .with("%currency_name%", settings::salaryCurrency)
+                                .with("%mode%", () -> settings.salaryMode().name())
+                                .with("%online_only%", () -> String.valueOf(settings.isSalaryOnlyOnline()))
+                                .with("%skip_afk%", () -> String.valueOf(settings.isSalarySkipAfk())));
+                return 1;
+        }
+
+        private int salaryRunAll(final CommandSender sender, final CommandArguments args) {
+                if (!module.settings().isSalaryEnabled()) {
+                        module.sendPrefixed(EconomyLang.SALARY_DISABLED, sender);
+                        return 0;
+                }
+                module.salaryService().runAll(sender, true);
+                return 1;
+        }
+
+        private int salaryRunPlayer(final CommandSender sender, final CommandArguments args) {
+                final String playerName = args.getOptionalByClass(CommandArgumentConstants.PLAYER, String.class)
+                                .orElse(null);
+                if (playerName == null || playerName.isBlank()) {
+                        return salaryRunAll(sender, args);
+                }
+                final java.util.UUID targetId = service.resolvePlayerId(playerName);
+                if (targetId == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> playerName));
+                        return 0;
+                }
+                final SalaryService.SalaryPaymentResult result = module.salaryService().payPlayer(targetId, true);
+                if (!result.success()) {
+                        module.sendPrefixed(EconomyLang.SALARY_PREVIEW_NONE, sender, b -> b
+                                        .with("%player%", () -> playerName)
+                                        .with("%reason%", () -> String.valueOf(result.message())));
+                        return 0;
+                }
+                module.sendPrefixed(EconomyLang.SALARY_RUN_PLAYER, sender, b -> b
+                                .with("%player%", () -> result.account() == null ? playerName : result.account().name())
+                                .with("%amount%", () -> result.currency().format(result.amount()))
+                                .with("%currency%", () -> result.currency().name())
+                                .with("%currency_name%", () -> result.currency().name())
+                                .with("%source%", result::source));
+                return 1;
+        }
+
+        private int salaryPreview(final CommandSender sender, final CommandArguments args) {
+                final String playerName = args.getOptionalByClass(CommandArgumentConstants.PLAYER, String.class)
+                                .orElse("");
+                final java.util.UUID targetId = service.resolvePlayerId(playerName);
+                if (targetId == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> playerName));
+                        return 0;
+                }
+                final SalaryService.SalaryPayout payout = module.salaryService().preview(targetId);
+                if (!payout.payable()) {
+                        module.sendPrefixed(EconomyLang.SALARY_PREVIEW_NONE, sender, b -> b
+                                        .with("%player%", () -> playerName)
+                                        .with("%reason%", () -> String.valueOf(payout.skipReason())));
+                        return 0;
+                }
+                module.sendPrefixed(EconomyLang.SALARY_PREVIEW, sender, b -> b
+                                .with("%player%", () -> payout.account() == null ? playerName : payout.account().name())
+                                .with("%amount%", () -> payout.currency().format(payout.amount()))
+                                .with("%currency%", () -> payout.currency().name())
+                                .with("%currency_name%", () -> payout.currency().name())
+                                .with("%source%", payout::sourceSummary)
+                                .with("%mode%", () -> module.salaryService().salaryMode().name()));
+                return 1;
+        }
+
+        private int salaryRoleSet(final CommandSender sender, final CommandArguments args) {
+                final String roleName = args.getOptionalByClass("role", String.class).orElse("");
+                final BankPerm.Role role = BankPerm.Role.from(roleName);
+                if (role == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_INVALID_AMOUNT, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> roleName));
+                        return 0;
+                }
+                final double amount = args.getOptionalByClass(ARG_AMOUNT, Double.class).orElse(0D);
+                if (amount < 0D) {
+                        module.sendPrefixed(EconomyLang.ERROR_INVALID_AMOUNT, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> String.valueOf(amount)));
+                        return 0;
+                }
+                module.settings().setSalaryRoleAmount(role, amount);
+                module.getConfig().saveChanges();
+                final String currency = module.settings().salaryCurrency();
+                module.sendPrefixed(EconomyLang.SALARY_ROLE_SET, sender, b -> b
+                                .with("%role%", role::displayName)
+                                .with("%amount%", () -> String.valueOf(amount))
+                                .with("%currency%", () -> currency)
+                                .with("%currency_name%", () -> currency));
+                return 1;
+        }
+
+        private int salaryRoleRemove(final CommandSender sender, final CommandArguments args) {
+                final String roleName = args.getOptionalByClass("role", String.class).orElse("");
+                final BankPerm.Role role = BankPerm.Role.from(roleName);
+                if (role == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_INVALID_AMOUNT, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> roleName));
+                        return 0;
+                }
+                module.settings().setSalaryRoleAmount(role, 0D);
+                module.getConfig().saveChanges();
+                module.sendPrefixed(EconomyLang.SALARY_ROLE_REMOVED, sender, b -> b.with("%role%", role::displayName));
+                return 1;
+        }
+
+        private int salaryRoleList(final CommandSender sender, final CommandArguments args) {
+                final String currency = module.settings().salaryCurrency();
+                module.sendPrefixed(EconomyLang.SALARY_ROLE_LIST_HEADER, sender, b -> b
+                                .with("%currency%", () -> currency)
+                                .with("%currency_name%", () -> currency));
+                for (final BankPerm.Role role : BankPerm.Role.values()) {
+                        final double amount = module.settings().salaryRoleAmount(role);
+                        module.sendPrefixed(EconomyLang.SALARY_ROLE_LIST_ENTRY, sender, b -> b
+                                        .with("%role%", role::displayName)
+                                        .with("%amount%", () -> String.valueOf(amount))
+                                        .with("%currency%", () -> currency)
+                                        .with("%currency_name%", () -> currency));
+                }
+                return 1;
+        }
+
+        private int salaryIndividualSet(final CommandSender sender, final CommandArguments args) {
+                final String playerName = args.getOptionalByClass(CommandArgumentConstants.PLAYER, String.class)
+                                .orElse("");
+                final java.util.UUID targetId = service.resolvePlayerId(playerName);
+                if (targetId == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> playerName));
+                        return 0;
+                }
+                final double amount = args.getOptionalByClass(ARG_AMOUNT, Double.class).orElse(0D);
+                if (amount < 0D) {
+                        module.sendPrefixed(EconomyLang.ERROR_INVALID_AMOUNT, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> String.valueOf(amount)));
+                        return 0;
+                }
+                final String currencyId = args.getOptionalByClass(ARG_CURRENCY, String.class)
+                                .orElse(module.settings().salaryCurrency());
+                final Currency currency = service.resolveCurrency(currencyId);
+                if (currency == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> String.valueOf(currencyId)));
+                        return 0;
+                }
+                final PlayerAccount account = service.getAccount(targetId);
+                account.setSalaryOverride(amount, currency);
+                service.persistAccount(account);
+                module.sendPrefixed(EconomyLang.SALARY_INDIVIDUAL_SET, sender, b -> b
+                                .with("%player%", account::name)
+                                .with("%amount%", () -> currency.format(amount))
+                                .with("%currency%", currency::name)
+                                .with("%currency_name%", currency::name));
+                return 1;
+        }
+
+        private int salaryIndividualRemove(final CommandSender sender, final CommandArguments args) {
+                final String playerName = args.getOptionalByClass(CommandArgumentConstants.PLAYER, String.class)
+                                .orElse("");
+                final java.util.UUID targetId = service.resolvePlayerId(playerName);
+                if (targetId == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> playerName));
+                        return 0;
+                }
+                final PlayerAccount account = service.getAccount(targetId);
+                account.clearSalaryOverride();
+                service.persistAccount(account);
+                module.sendPrefixed(EconomyLang.SALARY_INDIVIDUAL_REMOVED, sender,
+                                b -> b.with("%player%", account::name));
+                return 1;
+        }
+
+        private int salaryIndividualInfo(final CommandSender sender, final CommandArguments args) {
+                final String playerName = args.getOptionalByClass(CommandArgumentConstants.PLAYER, String.class)
+                                .orElse("");
+                final java.util.UUID targetId = service.resolvePlayerId(playerName);
+                if (targetId == null) {
+                        module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender,
+                                        b -> b.with(GENERIC_INPUT, () -> playerName));
+                        return 0;
+                }
+                final PlayerAccount account = service.getAccount(targetId);
+                if (!account.hasSalaryOverride() || account.salaryOverrideAmount() == null) {
+                        module.sendPrefixed(EconomyLang.SALARY_INDIVIDUAL_NONE, sender,
+                                        b -> b.with("%player%", account::name));
+                        return 1;
+                }
+                final Currency currency = account.salaryOverrideCurrency() == null
+                                ? module.service().resolveCurrency(module.settings().salaryCurrency())
+                                : account.salaryOverrideCurrency();
+                module.sendPrefixed(EconomyLang.SALARY_INDIVIDUAL_INFO, sender, b -> b
+                                .with("%player%", account::name)
+                                .with("%amount%",
+                                                () -> currency == null ? String.valueOf(account.salaryOverrideAmount())
+                                                                : currency.format(account.salaryOverrideAmount()))
+                                .with("%currency%", () -> currency == null ? "Unknown" : currency.name()));
+                return 1;
+        }
 }

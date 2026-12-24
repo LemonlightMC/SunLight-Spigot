@@ -65,6 +65,7 @@ public final class EconomyPerms {
     public static final String COMMAND_ECO_BANK = COMMAND_ECO_ADMIN + ".eco.bank";
     public static final String COMMAND_ECO_BALTOP_BANKS = COMMAND_ECO_ADMIN + ".baltop.banks";
     public static final String COMMAND_ECO_ITEM = COMMAND_ECO_ADMIN + ".item";
+    public static final String COMMAND_ECO_SALARY = COMMAND_ECO_ADMIN + ".salary";
 
     public static final String BYPASS_TAX = BYPASS + ".tax";
     public static final String BYPASS_FEE = BYPASS + ".fee";
@@ -73,6 +74,7 @@ public final class EconomyPerms {
     public static final String BYPASS_COOLDOWN = BYPASS + ".cooldown";
     public static final String BYPASS_PAY_TOGGLE = BYPASS + ".paytoggle";
     public static final String BYPASS_BALTOP_HIDE = BYPASS + ".baltop.hide";
+    public static final String BYPASS_SALARY = BYPASS + ".salary";
 
     private EconomyPerms() {
     }

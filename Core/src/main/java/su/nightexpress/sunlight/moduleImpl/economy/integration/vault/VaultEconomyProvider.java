@@ -261,6 +261,7 @@ public class VaultEconomyProvider implements Economy {
         final UUID owner = player == null ? new UUID(0L, 0L) : player.getUniqueId();
         final String ownerName = player == null || player.getName() == null ? "Server" : player.getName();
         final BankAccount bank = new BankAccount(id, name, owner, ownerName, BankAccount.Type.PERSONAL);
+        bank.initDefaults(module);
         this.module.dataManager().getBanks().put(id, bank);
         this.module.dataManager().saveBank(bank);
         return ok(0D, 0D);

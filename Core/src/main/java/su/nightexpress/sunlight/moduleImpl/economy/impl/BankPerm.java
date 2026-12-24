@@ -7,16 +7,39 @@ import java.util.Locale;
 
 public enum BankPerm {
 
-    VIEW_BALANCE,
-    DEPOSIT,
-    WITHDRAW,
-    INVITE,
-    MANAGE_MEMBERS,
-    MANAGE_ROLES,
-    MANAGE_SETTINGS,
-    VIEW_AUDIT,
-    APPROVE_REQUESTS,
-    TRANSFER;
+    VIEW_BALANCE("View Balance"),
+    DEPOSIT("Deposit"),
+    WITHDRAW("Withdraw"),
+    INVITE("Invite"),
+    MANAGE_MEMBERS("Manage Members"),
+    MANAGE_ROLES("Manage Roles"),
+    MANAGE_SETTINGS("Manage Settings"),
+    VIEW_AUDIT("View Audit"),
+    APPROVE_REQUESTS("Approve Requests"),
+    TRANSFER("Transfer");
+
+    private final String displayName;
+
+    private BankPerm(final String displayName) {
+        this.displayName = displayName;
+    }
+
+    public String displayName() {
+        return displayName;
+    }
+
+    public static List<String> displayNames;
+
+    public static List<String> displayNames() {
+        if (displayNames == null) {
+            List<String> list = new ArrayList<>();
+            for (BankPerm role : BankPerm.values()) {
+                list.add(role.displayName);
+            }
+            displayNames = list;
+        }
+        return displayNames;
+    }
 
     public static BankPerm fromInput(final String input) {
         if (input == null) {
