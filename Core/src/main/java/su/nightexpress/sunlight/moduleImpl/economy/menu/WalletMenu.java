@@ -105,8 +105,7 @@ public class WalletMenu extends AbstractMenu {
                         lore.add(YELLOW.wrap("Left-click: /pay hint"));
                         lore.add(YELLOW.wrap("Right-click: /exchange hint"));
                         lore.add(YELLOW.wrap("Shift-click: withdraw to item"));
-                        final NightItem item = NightItem
-                                        .fromType(c.isPrimary() ? Material.GOLD_INGOT : Material.SUNFLOWER)
+                        final NightItem item = NightItem.fromType(c.itemMaterial())
                                         .setDisplayName(GOLD.wrap(c.name()) + DARK_GRAY.wrap(" (" + c.id() + ")"))
                                         .setLore(lore);
                         final int fSlot = slot;

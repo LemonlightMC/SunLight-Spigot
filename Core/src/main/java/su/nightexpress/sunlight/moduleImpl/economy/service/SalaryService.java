@@ -14,6 +14,8 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankMember;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
+import su.nightexpress.sunlight.moduleImpl.economy.event.AbstractEconomyTransactionEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomySalaryEvent;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 import su.nightexpress.sunlight.utils.Utils;
@@ -268,6 +270,11 @@ public class SalaryService {
     }
 
     private boolean payServerSource(final PlayerAccount account, final SalarySource source) {
+        if (!AbstractEconomyTransactionEvent.callPre(new EconomySalaryEvent(
+                EconomyModule.TREASURY_BANK, "SERVER", account.id(), account.name(),
+                source.currency(), source.amount(), "Salary: " + source.label()))) {
+            return false;
+        }
         if (!account.deposit(source.currency(), source.amount()).success) {
             return false;
         }

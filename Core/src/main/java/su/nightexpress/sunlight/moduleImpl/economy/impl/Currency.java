@@ -1,7 +1,16 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.util.List;
 import java.util.Locale;
 
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import su.nightexpress.nightcore.util.bukkit.NightItem;
+import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 
 public class Currency {
@@ -57,6 +66,17 @@ public class Currency {
     private String receivePermission = "";
     private String ownPermission = "";
 
+    // Per-currency physical item (ItemCurrency) appearance. Null/blank fields
+    // fall back to the built-in default (SUNFLOWER with generated name/lore),
+    // so currencies saved before these fields existed keep working unchanged.
+    private Material itemMaterial;
+    private String itemName;
+    private List<String> itemLore;
+    private String itemModel;
+    private Float itemCustomModelData;
+    private boolean itemGlint;
+    private ItemStack item;
+
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
     private Currency() {
@@ -103,8 +123,10 @@ public class Currency {
     }
 
     public static Currency createDefault() {
-        return new Currency("coins", "Coin", "Coins", "$", "%symbol%%amount%", false, true, true, true, true, 0D, 0D,
-                1_000_000_000D);
+        final Currency currency = new Currency("coins", "Coin", "Coins", "$", "%symbol%%amount%", false, true, true,
+                true, true, 0D, 0D, 1_000_000_000D);
+        currency.setItemMaterial(Material.SUNFLOWER);
+        return currency;
     }
 
     public static String prepare(final String currencyId) {
@@ -176,6 +198,32 @@ public class Currency {
         this.transferPermission = normalizePermission(this.transferPermission);
         this.receivePermission = normalizePermission(this.receivePermission);
         this.ownPermission = normalizePermission(this.ownPermission);
+
+        this.itemName = this.itemName == null || this.itemName.isBlank() ? null : this.itemName;
+        if (this.itemLore != null) {
+            this.itemLore = this.itemLore.stream().filter(java.util.Objects::nonNull).toList();
+        }
+        this.itemModel = normalizeItemModel(this.itemModel);
+        if (this.itemCustomModelData != null && (!Float.isFinite(this.itemCustomModelData)
+                || this.itemCustomModelData < 0F)) {
+            this.itemCustomModelData = null;
+        }
+    }
+
+    private static Material normalizeItemMaterial(final String material) {
+        if (material == null || material.isBlank()) {
+            return null;
+        }
+        final Material resolved = Material.matchMaterial(material.trim());
+        return resolved != null && resolved.isItem() ? resolved : null;
+    }
+
+    private static String normalizeItemModel(final String model) {
+        if (model == null || model.isBlank()) {
+            return null;
+        }
+        final NamespacedKey key = NamespacedKey.fromString(model.trim().toLowerCase(Locale.ROOT));
+        return key == null ? null : key.toString();
     }
 
     private static String normalizePermission(final String permission) {
@@ -541,13 +589,115 @@ public class Currency {
         this.ownPermission = ownPermission;
     }
 
+    public static final NamespacedKey KEY_CURRENCY = new NamespacedKey(SunLightPlugin.getInstance(), "eco_currency");
+    public static final NamespacedKey KEY_AMOUNT = new NamespacedKey(SunLightPlugin.getInstance(), "eco_amount");
+
+    public ItemStack toItemStack(final double amount) {
+        if (item != null) {
+            return item.clone();
+        }
+        final NightItem item = NightItem.fromType(itemMaterial);
+        item.setDisplayName(
+                itemName != null ? applyPlaceholders(itemName, amount)
+                        : "§e" + format(amount) + " §7(" + name + ")");
+        if (itemLore != null) {
+            item.setLore(itemLore.stream().map(str -> applyPlaceholders(str, amount)).toList());
+        } else {
+            item.setLore(java.util.List.of("§7Currency: §f" + name,
+                    "§7Value: §a" + format(amount), "§8Right-click to redeem"));
+        }
+        if (itemModel != null) {
+            final NamespacedKey model = NamespacedKey.fromString(itemModel);
+            if (model != null) {
+                item.setModelPath(model);
+            }
+        }
+        if (itemCustomModelData != null) {
+            item.setCustomModelData(itemCustomModelData);
+        }
+        if (itemGlint) {
+            item.setEnchantGlint(true);
+        }
+        item.setAmount(1);
+        final ItemStack stack = item.getItemStack();
+
+        final ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().set(KEY_CURRENCY, PersistentDataType.STRING, id);
+            meta.getPersistentDataContainer().set(KEY_AMOUNT, PersistentDataType.DOUBLE, amount);
+            meta.setMaxStackSize(1);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private String applyPlaceholders(final String template, final double amount) {
+        if (template == null) {
+            return null;
+        }
+        return template.replace("%name_plural%", namePlural)
+                .replace("%amount%", format(amount))
+                .replace("%name%", name)
+                .replace("%symbol%", symbol == null ? "" : symbol)
+                .replace("%id%", id);
+    }
+
+    // Resolved item material; SUNFLOWER when this currency has no custom item.
+    public Material itemMaterial() {
+        return itemMaterial;
+    }
+
+    public void setItemMaterial(final Material itemMaterial) {
+        this.itemMaterial = itemMaterial;
+    }
+
+    public String itemName() {
+        return this.itemName;
+    }
+
+    public void setItemName(final String itemName) {
+        this.itemName = itemName == null || itemName.isBlank() ? null : itemName;
+    }
+
+    public List<String> itemLore() {
+        return this.itemLore;
+    }
+
+    public void setItemLore(final List<String> itemLore) {
+        this.itemLore = itemLore;
+    }
+
+    public String itemModel() {
+        return this.itemModel;
+    }
+
+    public void setItemModel(final String itemModel) {
+        this.itemModel = itemModel;
+    }
+
+    public Float itemCustomModelData() {
+        return this.itemCustomModelData;
+    }
+
+    public void setItemCustomModelData(final Float itemCustomModelData) {
+        this.itemCustomModelData = itemCustomModelData;
+    }
+
+    public boolean isItemGlint() {
+        return this.itemGlint;
+    }
+
+    public void setItemGlint(final boolean itemGlint) {
+        this.itemGlint = itemGlint;
+    }
+
     @Override
     public int hashCode() {
         return 31 + id.hashCode();
     }
 
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(final Object obj) {
         if (this == obj) {
             return true;
         }

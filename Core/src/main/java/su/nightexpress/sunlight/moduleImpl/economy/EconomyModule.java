@@ -87,7 +87,8 @@ public class EconomyModule extends Module {
         this.confirmationService = new ConfirmationService(this);
         this.salaryService = new SalaryService(this);
 
-        this.transactionLogger = new TransactionLogger(this, path.resolve(this.settings.logFileName()));
+        this.transactionLogger = new TransactionLogger(this);
+        this.transactionLogger.reload(path);
         if (this.settings.isTreasuryEnabled()) {
             this.service.getOrCreateTreasury();
         }
@@ -135,6 +136,9 @@ public class EconomyModule extends Module {
         if (this.vaultHook != null) {
             this.vaultHook.unhook();
             this.vaultHook = null;
+        }
+        if (this.transactionLogger != null) {
+            this.transactionLogger.shutdown();
         }
         if (this.service != null) {
             this.service.saveAll();
@@ -191,6 +195,7 @@ public class EconomyModule extends Module {
         this.dataManager.loadCurrencies();
         this.dataManager.setHistoryRetention(this.settings.historyRetention());
         this.historyService = new HistoryService(this, this.settings.historyPageSize());
+        this.transactionLogger.reload(path);
         if (this.salaryService != null) {
             this.salaryService.reload();
         }
