@@ -1,10 +1,10 @@
 package su.nightexpress.sunlight.moduleImpl.economy;
 
+import java.math.BigDecimal;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.ui.dialog.wrap.DialogRegistry;
-import su.nightexpress.nightcore.util.NumberUtil;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.exception.ModuleLoadException;
 import su.nightexpress.sunlight.hook.placeholder.PlaceholderRegistry;
@@ -17,6 +17,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankAmountDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.CurrencyItemTextDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankSettingDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankDepositConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankWithdrawConfirmDialog;
@@ -31,6 +32,8 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 import su.nightexpress.sunlight.moduleImpl.economy.integration.vault.EconomyVaultHook;
 import su.nightexpress.sunlight.moduleImpl.economy.listener.EconomyListener;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.BankListMenu;
+import su.nightexpress.sunlight.moduleImpl.economy.menu.CurrencyItemMenu;
+import su.nightexpress.sunlight.moduleImpl.economy.menu.CurrencyListMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.BankMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.ExchangeMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.HistoryMenu;
@@ -64,6 +67,8 @@ public class EconomyModule extends Module {
     private BankListMenu bankListMenu;
     private HistoryMenu historyMenu;
     private ExchangeMenu exchangeMenu;
+    private CurrencyListMenu currencyListMenu;
+    private CurrencyItemMenu currencyItemMenu;
 
     public static final UUID TREASURY_BANK = new UUID(0, 0);
 
@@ -99,6 +104,8 @@ public class EconomyModule extends Module {
         this.bankListMenu = new BankListMenu(this.plugin, this);
         this.historyMenu = new HistoryMenu(this.plugin, this);
         this.exchangeMenu = new ExchangeMenu(this.plugin, this);
+        this.currencyListMenu = new CurrencyListMenu(this.plugin, this);
+        this.currencyItemMenu = new CurrencyItemMenu(this.plugin, this);
 
         this.dialogRegistry.register(EconomyPayConfirmDialog.KEY, () -> new EconomyPayConfirmDialog(this));
         this.dialogRegistry.register(EconomyBankDepositConfirmDialog.KEY,
@@ -111,6 +118,7 @@ public class EconomyModule extends Module {
         this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog());
         this.dialogRegistry.register(BankSettingDialog.KEY, () -> new BankSettingDialog());
         this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
+        this.dialogRegistry.register(CurrencyItemTextDialog.KEY, () -> new CurrencyItemTextDialog());
 
         this.commandRegistry.addProvider(new EconomyCommandProvider(this));
         this.commandRegistry.addProvider(new AdminCommandProvider(this));
@@ -212,7 +220,7 @@ public class EconomyModule extends Module {
         for (final Currency currency : dataManager.getCurrencies().values()) {
             if (!currency.isUsable())
                 continue;
-            final double bal = acc.getBalance(currency);
+            final BigDecimal bal = acc.getBalance(currency);
             this.sendPrefixed(EconomyLang.WALLET_ENTRY, player, b -> b
                     .with("%currency%", currency::name)
                     .with("%balance%", () -> currency.format(bal)));
@@ -304,18 +312,27 @@ public class EconomyModule extends Module {
         for (final TransactionRecord record : history.records()) {
             final Currency c = dataManager.getCurrency(record.currencyId());
             final String curName = c == null ? record.currencyId() : c.name();
-            final String gross = c == null ? NumberUtil.format(record.gross()) : c.format(record.gross());
-            final String net = c == null ? NumberUtil.format(record.net()) : c.format(record.net());
+            final String gross = c == null ? formatAmount(record.gross()) : c.format(record.gross());
+            final String net = c == null ? formatAmount(record.net()) : c.format(record.net());
+            final String fee = c == null ? formatAmount(record.fee()) : c.format(record.fee());
+            final String tax = c == null ? formatAmount(record.tax()) : c.format(record.tax());
 
             this.sendPrefixed(EconomyLang.HISTORY_ENTRY, sender, b -> b
                     .with("%id%", () -> String.valueOf(record.id()))
                     .with("%type%", () -> String.valueOf(record.type()))
                     .with("%currency%", () -> curName)
                     .with("%gross%", () -> gross)
-                    .with("%fee%", () -> NumberUtil.format(record.fee()))
-                    .with("%tax%", () -> NumberUtil.format(record.tax()))
+                    .with("%fee%", () -> fee)
+                    .with("%tax%", () -> tax)
                     .with("%net%", () -> net));
         }
+    }
+
+    private static String formatAmount(final java.math.BigDecimal amount) {
+        if (amount == null) return "0";
+        java.math.BigDecimal v = amount.stripTrailingZeros();
+        if (v.scale() < 0) v = v.setScale(0);
+        return v.toPlainString();
     }
 
     public void openExchange(final Player player) {
@@ -323,8 +340,29 @@ public class EconomyModule extends Module {
             this.exchangeMenu.open(player);
     }
 
+    public void openCurrencyListMenu(final Player player) {
+        if (this.currencyListMenu != null)
+            this.currencyListMenu.open(player);
+    }
+
+    public void openCurrencyItemMenu(final Player player, final Currency currency) {
+        if (this.currencyItemMenu != null && currency != null)
+            this.currencyItemMenu.open(player, currency);
+    }
+
+    public void openCurrencyItemTextDialog(final Player player, final Currency currency, final String initial,
+            final boolean multiline, final java.util.function.BiConsumer<Player, String> onValue) {
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.BEDROCK_CURRENCY_ITEM_USAGE, player, b -> b
+                    .with("%currency%", currency::id));
+            return;
+        }
+        this.dialogRegistry.show(player, CurrencyItemTextDialog.KEY,
+                new CurrencyItemTextDialog.Data(initial, multiline, onValue), null);
+    }
+
     public void openBankAmountDialog(final Player player, final BankAccount bank, final Currency currency,
-            final String action, final java.util.function.BiConsumer<Player, Double> onAmount) {
+            final String action, final java.util.function.BiConsumer<Player, java.math.BigDecimal> onAmount) {
         if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
             this.sendPrefixed(EconomyLang.BEDROCK_BANK_AMOUNT_USAGE, player, b -> b
                     .with("%operation%", () -> action.toLowerCase(Locale.ROOT))
@@ -337,8 +375,8 @@ public class EconomyModule extends Module {
     }
 
     public void openBankSettingDialog(final Player player, final BankAccount bank, final String field,
-            final String label, final double current,
-            final java.util.function.BiConsumer<Player, Double> onValue) {
+            final String label, final BigDecimal current,
+            final java.util.function.BiConsumer<Player, java.math.BigDecimal> onValue) {
         if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
             this.sendPrefixed(EconomyLang.BEDROCK_BANK_SETTING_USAGE, player, b -> b
                     .with("%bank%", () -> String.valueOf(bank.id()))
@@ -348,7 +386,7 @@ public class EconomyModule extends Module {
         this.sendPrefixed(EconomyLang.BANK_SETTING_PROMPT, player, b -> b
                 .with("%bank%", () -> bank.name())
                 .with("%field%", () -> label)
-                .with("%current%", () -> current < 0D ? "inherit" : String.valueOf(current)));
+                .with("%current%", () -> current .signum() < 0 ? "inherit" : String.valueOf(current)));
         this.dialogRegistry.show(player, BankSettingDialog.KEY,
                 new BankSettingDialog.Data(onValue), null);
     }

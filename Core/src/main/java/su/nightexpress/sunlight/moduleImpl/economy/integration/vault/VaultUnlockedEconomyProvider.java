@@ -64,14 +64,6 @@ public class VaultUnlockedEconomyProvider implements Economy {
         return new EconomyResponse(amount, balance, ResponseType.FAILURE, message == null ? "" : message);
     }
 
-    private static BigDecimal bd(final double value) {
-        return BigDecimal.valueOf(value);
-    }
-
-    private static double dbl(final BigDecimal value) {
-        return value == null ? 0D : value.doubleValue();
-    }
-
     private static boolean isNegative(final BigDecimal amount) {
         return amount == null || amount.signum() < 0;
     }
@@ -134,7 +126,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
     @Override
     public @NotNull String format(@NotNull final String pluginName, @NotNull final BigDecimal amount) {
         final Currency currency = this.primary();
-        return currency == null ? amount.toPlainString() : currency.format(dbl(amount));
+        return currency == null ? amount.toPlainString() : currency.format(amount);
     }
 
     @Override
@@ -146,7 +138,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
     public @NotNull String format(@NotNull final String pluginName, @NotNull final BigDecimal amount,
             @NotNull final String currency) {
         final Currency c = this.currency(currency);
-        return c == null ? amount.toPlainString() : c.format(dbl(amount));
+        return c == null ? amount.toPlainString() : c.format(amount);
     }
 
     @Override
@@ -344,9 +336,9 @@ public class VaultUnlockedEconomyProvider implements Economy {
             return BigDecimal.ZERO;
         final BankAccount bank = this.shared(accountID);
         if (bank != null)
-            return bd(bank.getBalance(c));
+            return bank.getBalance(c);
         final PlayerAccount account = this.account(accountID);
-        return bd(account.getBalance(c));
+        return account.getBalance(c);
     }
 
     @Override
@@ -399,8 +391,7 @@ public class VaultUnlockedEconomyProvider implements Economy {
             return fail(amount, BigDecimal.ZERO, "Unknown currency.");
         if (isNegative(amount))
             return fail(amount, this.balance(pluginName, accountID, worldName, currencyId), "Negative amount.");
-        final double value = dbl(amount);
-        if (value < currency.minBalance() || value > currency.maxBalance()) {
+        if (amount.compareTo(currency.minBalance()) < 0 || amount.compareTo(currency.maxBalance()) > 0) {
             return fail(amount, this.balance(pluginName, accountID, worldName,
                     currencyId),
                     "Amount outside currency limits.");
@@ -408,21 +399,21 @@ public class VaultUnlockedEconomyProvider implements Economy {
 
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            final EconomyResultAdminTransfer result = this.module.bankService().adminSet(bank, currency, value,
+            final EconomyResultAdminTransfer result = this.module.bankService().adminSet(bank, currency, amount,
                     "vault_set:" + pluginName);
             if (!result.success) {
-                return fail(amount, bd(bank.getBalance(currency)), messageOf(result));
+                return fail(amount, bank.getBalance(currency), messageOf(result));
             }
-            return ok(amount, bd(bank.getBalance(currency)));
+            return ok(amount, bank.getBalance(currency));
         }
 
         final PlayerAccount account = this.account(accountID);
         final EconomyResultAdminTransfer result = this.module.service().adminSet(accountID, account.name(),
-                currency, value, "vault_set:" + pluginName);
+                currency, amount, "vault_set:" + pluginName);
         if (!result.success) {
-            return fail(amount, bd(account.getBalance(currency)), messageOf(result));
+            return fail(amount, account.getBalance(currency), messageOf(result));
         }
-        return ok(amount, bd(account.getBalance(currency)));
+        return ok(amount, account.getBalance(currency));
     }
 
     /* -------------------- withdraw / deposit -------------------- */
@@ -455,27 +446,26 @@ public class VaultUnlockedEconomyProvider implements Economy {
             return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Currency is disabled.");
         if (isNegative(amount))
             return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
-        final double value = dbl(amount);
-        if (value == 0D)
+        if (amount.signum() == 0)
             return ok(BigDecimal.ZERO, this.balance(pluginName, accountID, worldName, currency));
 
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            final EconomyResultAdminTransfer result = this.module.bankService().vaultBankWithdraw(bank, c, value,
+            final EconomyResultAdminTransfer result = this.module.bankService().vaultBankWithdraw(bank, c, amount,
                     "vault_withdraw:" + pluginName);
             if (!result.success) {
-                return fail(amount, bd(bank.getBalance(c)), messageOf(result));
+                return fail(amount, bank.getBalance(c), messageOf(result));
             }
-            return ok(amount, bd(bank.getBalance(c)));
+            return ok(amount, bank.getBalance(c));
         }
 
         final PlayerAccount account = this.account(accountID);
         final EconomyResultAdminTransfer result = this.module.service().externalWithdraw(accountID, account.name(),
-                c, value, "vault_withdraw:" + pluginName);
+                c, amount, "vault_withdraw:" + pluginName);
         if (!result.success) {
-            return fail(amount, bd(account.getBalance(c)), messageOf(result));
+            return fail(amount, account.getBalance(c), messageOf(result));
         }
-        return ok(amount, bd(account.getBalance(c)));
+        return ok(amount, account.getBalance(c));
     }
 
     @Override
@@ -506,27 +496,26 @@ public class VaultUnlockedEconomyProvider implements Economy {
             return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Currency is disabled.");
         if (isNegative(amount))
             return fail(amount, this.balance(pluginName, accountID, worldName, currency), "Negative amount.");
-        final double value = dbl(amount);
-        if (value == 0D)
+        if (amount.signum() == 0)
             return ok(BigDecimal.ZERO, this.balance(pluginName, accountID, worldName, currency));
 
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            final EconomyResultAdminTransfer result = this.module.bankService().vaultBankDeposit(bank, c, value,
+            final EconomyResultAdminTransfer result = this.module.bankService().vaultBankDeposit(bank, c, amount,
                     "vault_deposit:" + pluginName);
             if (!result.success) {
-                return fail(amount, bd(bank.getBalance(c)), messageOf(result));
+                return fail(amount, bank.getBalance(c), messageOf(result));
             }
-            return ok(amount, bd(bank.getBalance(c)));
+            return ok(amount, bank.getBalance(c));
         }
 
         final PlayerAccount account = this.account(accountID);
         final EconomyResultAdminTransfer result = this.module.service().externalDeposit(accountID, account.name(),
-                c, value, TransactionType.DEPOSIT, "vault_deposit:" + pluginName);
+                c, amount, TransactionType.DEPOSIT, "vault_deposit:" + pluginName);
         if (!result.success) {
-            return fail(amount, bd(account.getBalance(c)), messageOf(result));
+            return fail(amount, account.getBalance(c), messageOf(result));
         }
-        return ok(amount, bd(account.getBalance(c)));
+        return ok(amount, account.getBalance(c));
     }
 
     /* -------------------- shared accounts -------------------- */

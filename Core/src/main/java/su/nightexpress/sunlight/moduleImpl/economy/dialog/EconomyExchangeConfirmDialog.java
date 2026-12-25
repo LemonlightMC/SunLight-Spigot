@@ -35,8 +35,8 @@ public class EconomyExchangeConfirmDialog extends Dialog<ConfirmationExchangePen
                 "Fee: " + pending.currency.format(pending.fee),
                 "Tax: " + pending.currency.format(pending.tax),
                 "You receive: " + pending.targetCurrency.format(pending.net),
-                "Rate: " + NumberUtil.format(pending.rate),
-                "Spread: " + NumberUtil.format(pending.spread) + "%",
+                "Rate: " + (pending.rate == null ? "0" : pending.rate.stripTrailingZeros().toPlainString()),
+                "Spread: " + (pending.spread == null ? "0" : pending.spread.stripTrailingZeros().toPlainString()) + "%",
                 "",
                 "Do you want to proceed?");
 

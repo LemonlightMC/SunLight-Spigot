@@ -10,6 +10,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -118,10 +119,10 @@ public class EconomyQueries {
                     rs.getObject(TX_TARGET_ID.getName(), UUID.class),
                     rs.getString(TX_TARGET_NAME.getName()),
                     rs.getString(TX_CURRENCY.getName()),
-                    rs.getDouble(TX_GROSS.getName()),
-                    rs.getDouble(TX_FEE.getName()),
-                    rs.getDouble(TX_TAX.getName()),
-                    rs.getDouble(TX_NET.getName()),
+                    BigDecimal.valueOf(rs.getDouble(TX_GROSS.getName())),
+                    BigDecimal.valueOf(rs.getDouble(TX_FEE.getName())),
+                    BigDecimal.valueOf(rs.getDouble(TX_TAX.getName())),
+                    BigDecimal.valueOf(rs.getDouble(TX_NET.getName())),
                     rs.getBoolean(TX_STATUS.getName()),
                     rs.getString(TX_REASON.getName()));
         } catch (final Exception e) {
@@ -139,10 +140,10 @@ public class EconomyQueries {
             .setString(TX_TARGET_ID, r -> r.targetId() == null ? null : r.targetId().toString())
             .setString(TX_TARGET_NAME, TransactionRecord::targetName)
             .setString(TX_CURRENCY, TransactionRecord::currencyId)
-            .setDouble(TX_GROSS, TransactionRecord::gross)
-            .setDouble(TX_FEE, TransactionRecord::fee)
-            .setDouble(TX_TAX, TransactionRecord::tax)
-            .setDouble(TX_NET, TransactionRecord::net)
+            .setDouble(TX_GROSS, r -> r.gross() == null ? 0D : r.gross().doubleValue())
+            .setDouble(TX_FEE, r -> r.fee() == null ? 0D : r.fee().doubleValue())
+            .setDouble(TX_TAX, r -> r.tax() == null ? 0D : r.tax().doubleValue())
+            .setDouble(TX_NET, r -> r.net() == null ? 0D : r.net().doubleValue())
             .setBoolean(TX_STATUS, TransactionRecord::success)
             .setString(TX_REASON, TransactionRecord::reason)
             .updateOnConflict()

@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.command;
 
+import java.math.BigDecimal;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.ArgumentSuggestions;
 import dev.jorel.commandapi.arguments.DoubleArgument;
@@ -418,11 +419,11 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         final Object amtObj = args.get(ARG_AMOUNT);
-        double value;
+        BigDecimal value;
         if (amtObj instanceof final Double d)
-            value = d;
+            value = BigDecimal.valueOf(d);
         else
-            value = bank.approvalThreshold() < 0D ? 0D : -1D;
+            value = bank.approvalThreshold() == null || bank.approvalThreshold().signum() < 0 ? BigDecimal.ZERO : BigDecimal.valueOf(-1);
         bank.setApprovalThreshold(value);
         bank.addAudit(player.getName() + " set approval threshold to " + value);
         module.dataManager().saveBank(bank);
@@ -447,13 +448,14 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             return 0;
         }
         final Object amtObj = args.get(ARG_AMOUNT);
-        if (amtObj == null || !(amtObj instanceof final Double amount)) {
-            final double cur = bank.dailyWithdrawLimit(targetId);
+        if (!(amtObj instanceof final Double amountRaw)) {
+            final BigDecimal cur = bank.dailyWithdrawLimit();
             module.sendPrefixed(EconomyLang.BANK_MEMBER_LIMIT_INFO, player, b -> b.with("%bank%", () -> bank.name())
                     .with("%target%", () -> memberName).with("%value%", () -> formatLimit(cur)));
             return 1;
         }
-        bank.setDailyWithdrawLimit(targetId, amount);
+        final BigDecimal amount = BigDecimal.valueOf(amountRaw);
+        bank.setDailyWithdrawLimit(amount);
         bank.addAudit(player.getName() + " set member limit for " + memberName
                 + " to " + amount);
         module.dataManager().saveBank(bank);
@@ -568,7 +570,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             module.sendPrefixed(EconomyLang.ERROR_NO_PERMISSION, player);
             return 0;
         }
-        if (bank.totalBalance() > 0.0001D && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
+        if (bank.totalBalance().compareTo(new BigDecimal("0.0001")) > 0 && !player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN)) {
             module.sendPrefixed(EconomyLang.BANK_DISBAND_NOT_EMPTY, player);
             return 0;
         }
@@ -692,7 +694,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final EconomyResultBankPlayerTransfer result = module.bankService().bankDeposit(player.getUniqueId(),
                 player.getName(), bank,
-                currency, (double) args.get(ARG_AMOUNT),
+                currency, BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
                 player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                 player.hasPermission(EconomyPerms.BYPASS_FEE) || player.hasPermission(EconomyPerms.BYPASS_TAX));
         if (handleResult(module, player, result)) {
@@ -717,7 +719,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         final EconomyResultBankPlayerTransfer result = module.bankService().bankWithdraw(player.getUniqueId(),
                 player.getName(),
                 bank,
-                currency, (double) args.get(ARG_AMOUNT),
+                currency, BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
                 player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                 player.hasPermission(EconomyPerms.BYPASS_FEE) || player.hasPermission(EconomyPerms.BYPASS_TAX));
         if (handleResult(module, player, result)) {
@@ -739,8 +741,8 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (currency == null) {
             return 0;
         }
-        final double amount = service.getAccount(player.getUniqueId()).getBalance(currency);
-        if (amount <= 0D) {
+        final BigDecimal amount = service.getAccount(player.getUniqueId()).getBalance(currency);
+        if (amount .signum() <= 0) {
             module.sendPrefixed(EconomyLang.ERROR_NO_FUNDS_DEPOSIT, player);
             return 0;
         }
@@ -772,8 +774,8 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (currency == null) {
             return 0;
         }
-        final double amount = bank.getBalance(currency);
-        if (amount <= 0D) {
+        final BigDecimal amount = bank.getBalance(currency);
+        if (amount .signum() <= 0) {
             module.sendPrefixed(EconomyLang.ERROR_BANK_NO_FUNDS, player);
             return 0;
         }
@@ -957,7 +959,8 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         }
         final String type = String.valueOf(args.get(ARG_LIMIT_TYPE)).toLowerCase(Locale.ROOT);
         final Object valueObj = args.get(ARG_VALUE);
-        if (valueObj != null && valueObj instanceof final Double value) {
+        if (valueObj instanceof final Double valueRaw) {
+            final BigDecimal value = BigDecimal.valueOf(valueRaw);
             if (!canManage(player, bank)) {
                 module.sendPrefixed(EconomyLang.ERROR_NO_PERMISSION, player);
                 return 0;
@@ -1116,8 +1119,8 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         return resolveCurrency(module, player, curArg);
     }
 
-    private String formatLimit(final double value) {
-        return value < 0D ? "unlimited" : String.valueOf(value);
+    private String formatLimit(final BigDecimal value) {
+        return value .signum() < 0 ? "unlimited" : String.valueOf(value);
     }
 
     private BankAccount getBankOrOpen(final Player player, final CommandArguments args) {

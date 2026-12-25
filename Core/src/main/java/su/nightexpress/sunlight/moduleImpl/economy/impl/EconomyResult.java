@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -23,10 +24,10 @@ public class EconomyResult<T extends EconomyResult<T>> {
     public final String actorName;
     public final TransactionType type;
     public final Currency currency;
-    public final double gross;
-    public final double fee;
-    public final double tax;
-    public final double net;
+    public final BigDecimal gross;
+    public final BigDecimal fee;
+    public final BigDecimal tax;
+    public final BigDecimal net;
 
     public UUID txId;
     public ConfirmationPending confirmation;
@@ -34,35 +35,26 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
     public EconomyResult(final boolean success, final MessageLocale messageKey, final TransactionType type,
             final UUID actorId, final String actorName,
-            final Currency currency, final double gross, final double fee,
-            final double tax, final double net) {
+            final Currency currency, final BigDecimal gross, final BigDecimal fee,
+            final BigDecimal tax, final BigDecimal net) {
         this.success = success;
         this.messageKey = messageKey;
         this.actorId = actorId;
         this.actorName = actorName;
         this.type = type;
         this.currency = currency;
-        this.gross = gross;
-        this.fee = fee;
-        this.tax = tax;
-        this.net = net;
+        this.gross = gross == null ? BigDecimal.ZERO : gross;
+        this.fee = fee == null ? BigDecimal.ZERO : fee;
+        this.tax = tax == null ? BigDecimal.ZERO : tax;
+        this.net = net == null ? BigDecimal.ZERO : net;
     }
 
     public EconomyResult(final boolean success, final MessageLocale messageKey, final String requestId,
             final TransactionType type,
             final UUID actorId, final String actorName,
-            final Currency currency, final double gross, final double fee,
-            final double tax, final double net) {
-        this.success = success;
-        this.messageKey = messageKey;
-        this.actorId = actorId;
-        this.actorName = actorName;
-        this.type = type;
-        this.currency = currency;
-        this.gross = gross;
-        this.fee = fee;
-        this.tax = tax;
-        this.net = net;
+            final Currency currency, final BigDecimal gross, final BigDecimal fee,
+            final BigDecimal tax, final BigDecimal net) {
+        this(success, messageKey, type, actorId, actorName, currency, gross, fee, tax, net);
         this.requestId = requestId;
     }
 
@@ -73,10 +65,10 @@ public class EconomyResult<T extends EconomyResult<T>> {
         this.actorName = confirmation.actor.name;
         this.type = confirmation.type;
         this.currency = confirmation.currency;
-        this.gross = confirmation.gross;
-        this.fee = confirmation.fee;
-        this.tax = confirmation.tax;
-        this.net = confirmation.net;
+        this.gross = confirmation.gross == null ? BigDecimal.ZERO : confirmation.gross;
+        this.fee = confirmation.fee == null ? BigDecimal.ZERO : confirmation.fee;
+        this.tax = confirmation.tax == null ? BigDecimal.ZERO : confirmation.tax;
+        this.net = confirmation.net == null ? BigDecimal.ZERO : confirmation.net;
         this.confirmation = confirmation;
     }
 
@@ -107,20 +99,20 @@ public class EconomyResult<T extends EconomyResult<T>> {
                 messageKey,
                 sender, b -> {
                     b
-                            .with(EconomyPlaceholders.GROSS, () -> currency.format(gross))
-                            .with(EconomyPlaceholders.AMOUNT, () -> currency.format(gross))
-                            .with(EconomyPlaceholders.CURRENCY_ID, currency::id)
-                            .with(EconomyPlaceholders.CURRENCY_NAME, currency::name)
-                            .with(EconomyPlaceholders.CURRENCY_SYMBOL, currency::symbol)
-                            .with(EconomyPlaceholders.NET, () -> currency.format(net))
+                            .with(EconomyPlaceholders.GROSS, () -> currency == null ? "0" : currency.format(gross))
+                            .with(EconomyPlaceholders.AMOUNT, () -> currency == null ? "0" : currency.format(gross))
+                            .with(EconomyPlaceholders.CURRENCY_ID, () -> currency == null ? "" : currency.id())
+                            .with(EconomyPlaceholders.CURRENCY_NAME, () -> currency == null ? "" : currency.name())
+                            .with(EconomyPlaceholders.CURRENCY_SYMBOL, () -> currency == null ? "" : currency.symbol())
+                            .with(EconomyPlaceholders.NET, () -> currency == null ? "0" : currency.format(net))
                             .with(EconomyPlaceholders.TARGET, sender::getName)
-                            .with(EconomyPlaceholders.FEE, () -> currency.format(fee))
-                            .with(EconomyPlaceholders.TAX, () -> currency.format(tax))
-                            .with(EconomyPlaceholders.TYPE, () -> type.name())
-                            .with(EconomyPlaceholders.OPERATION, () -> type.name())
+                            .with(EconomyPlaceholders.FEE, () -> currency == null ? "0" : currency.format(fee))
+                            .with(EconomyPlaceholders.TAX, () -> currency == null ? "0" : currency.format(tax))
+                            .with(EconomyPlaceholders.TYPE, () -> type == null ? "" : type.name())
+                            .with(EconomyPlaceholders.OPERATION, () -> type == null ? "" : type.name())
                             .with(EconomyPlaceholders.TRANSACTION_ID, () -> txId != null ? txId.toString() : "")
                             .with(EconomyPlaceholders.REQUEST_ID, () -> requestId != null ? requestId : "")
-                            .with("%debit%", () -> currency.format(gross + fee));
+                            .with("%debit%", () -> currency == null ? "0" : currency.format(gross.add(fee)));
                     withPlaceholders(module, sender, b);
                     if (placeholders != null) {
                         placeholders.accept(b);
@@ -151,21 +143,24 @@ public class EconomyResult<T extends EconomyResult<T>> {
     }
 
     public static <T extends EconomyResult<T>> EconomyResult<T> fail(final MessageLocale message) {
-        return new EconomyResult<T>(false, message, null, null, null, null, 0d, 0d, 0d, 0d);
+        return new EconomyResult<T>(false, message, null, null, null, null, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
     public static <T extends EconomyResult<T>> EconomyResult<T> fail(final MessageLocale message,
             final TransactionType type,
             final UUID actorId, final String actorName,
-            final Currency currency, final double gross) {
-        return new EconomyResult<>(false, message, type, actorId, actorName, currency, gross, 0d, 0d, 0d);
+            final Currency currency, final BigDecimal gross) {
+        return new EconomyResult<>(false, message, type, actorId, actorName, currency, gross, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
     public static <T extends EconomyResult<T>> EconomyResult<T> fail(final MessageLocale message,
             final TransactionType type,
             final UUID actorId,
             final String actorName,
-            final Currency currency, final double gross, final double fee, final double tax, final double net) {
+            final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+            final BigDecimal net) {
         return new EconomyResult<>(false, message, type, actorId, actorName, currency, gross, fee, tax, net);
     }
 
@@ -173,20 +168,22 @@ public class EconomyResult<T extends EconomyResult<T>> {
             final TransactionType type,
             final UUID actorId,
             final String actorName,
-            final Currency currency, final double gross, final double net) {
-        return new EconomyResult<>(false, message, type, actorId, actorName, currency, gross, 0d, 0d, net);
+            final Currency currency, final BigDecimal gross, final BigDecimal net) {
+        return new EconomyResult<>(false, message, type, actorId, actorName, currency, gross, BigDecimal.ZERO,
+                BigDecimal.ZERO, net);
     }
 
     public static <T extends EconomyResult<T>> EconomyResult<T> ok(final TransactionType type, final UUID actorId,
             final String actorName, final Currency currency,
-            final double gross, final double fee, final double tax, final double net) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
         return new EconomyResult<>(true, null, type, actorId, actorName, currency, gross, fee, tax, net);
     }
 
     public static <T extends EconomyResult<T>> EconomyResult<T> ok(final TransactionType type, final UUID actorId,
             final String actorName, final Currency currency,
-            final double gross, final double net) {
-        return new EconomyResult<>(true, null, type, actorId, actorName, currency, gross, 0d, 0d, net);
+            final BigDecimal gross, final BigDecimal net) {
+        return new EconomyResult<>(true, null, type, actorId, actorName, currency, gross, BigDecimal.ZERO,
+                BigDecimal.ZERO, net);
     }
 
     public static <T extends EconomyResult<T>> EconomyResult<T> confirmation(final ConfirmationPending confirmation) {
@@ -195,7 +192,8 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
     public static <T extends EconomyResult<T>> EconomyResult<T> pendingApproval(final String requestId, final UUID from,
             final String fromName,
-            final Currency currency, final double gross, final double fee, final double tax, final double net) {
+            final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+            final BigDecimal net) {
         return new EconomyResult<>(true, EconomyLang.BANK_APPROVAL_PENDING,
                 requestId, TransactionType.BANK_WITHDRAW,
                 from,
@@ -210,7 +208,8 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public EconomyResultTransferPlayer(final boolean success, final MessageLocale message,
                 final TransactionType type, final UUID fromId, final String fromName, final UUID to,
                 final String toName,
-                final Currency currency, final double gross, final double fee, final double tax, final double net) {
+                final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+                final BigDecimal net) {
             super(success, message, type, fromId, fromName, currency, gross, fee, tax, net);
             this.to = to;
             this.toName = toName;
@@ -230,7 +229,8 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
         public static EconomyResultTransferPlayer failed(final MessageLocale message,
                 final UUID fromId, final String fromName, final UUID to, final String toName,
-                final Currency currency, final double gross, final double fee, final double tax, final double net) {
+                final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+                final BigDecimal net) {
             return new EconomyResultTransferPlayer(false, message, TransactionType.PAY,
                     fromId, fromName, to, toName,
                     currency, gross, fee, tax, net);
@@ -238,15 +238,16 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
         public static EconomyResultTransferPlayer failed(final MessageLocale message,
                 final UUID fromId, final String fromName, final UUID to, final String toName,
-                final Currency currency, final double gross) {
+                final Currency currency, final BigDecimal gross) {
             return new EconomyResultTransferPlayer(false, message, TransactionType.PAY,
                     fromId, fromName, to, toName,
-                    currency, gross, 0, 0, 0);
+                    currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultTransferPlayer failed(final MessageLocale message,
                 final PlayerAccount from, final PlayerAccount to,
-                final Currency currency, final double gross, final double fee, final double tax, final double net) {
+                final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+                final BigDecimal net) {
             return new EconomyResultTransferPlayer(false, message, TransactionType.PAY,
                     from.id(), from.name(), to.id(), to.name(),
                     currency, gross, fee, tax, net);
@@ -254,15 +255,16 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
         public static EconomyResultTransferPlayer failed(final MessageLocale message,
                 final PlayerAccount from, final PlayerAccount to,
-                final Currency currency, final double gross) {
+                final Currency currency, final BigDecimal gross) {
             return new EconomyResultTransferPlayer(false, message, TransactionType.PAY,
                     from.id(), from.name(), to.id(), to.name(),
-                    currency, gross, 0, 0, 0);
+                    currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultTransferPlayer success(final MessageLocale message,
                 final PlayerAccount from, final PlayerAccount to,
-                final Currency currency, final double gross, final double fee, final double tax, final double net) {
+                final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+                final BigDecimal net) {
             return new EconomyResultTransferPlayer(true, message, TransactionType.PAY,
                     from.id(), from.name(), to.id(), to.name(), currency, gross, fee, tax, net);
         }
@@ -278,25 +280,25 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public EconomyResultAdminTransfer(final boolean success, final MessageLocale message,
                 final TransactionType type,
                 final UUID actor, final String actorName, final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             super(success, message, type, actor, actorName, currency, gross, fee, tax, net);
         }
 
         public static EconomyResultAdminTransfer failed(final MessageLocale message, final TransactionType type,
                 final UUID actor, final String actorName,
                 final Currency currency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultAdminTransfer(false, message,
                     type,
-                    actor, actorName, currency, gross, 0, 0, 0);
+                    actor, actorName, currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultAdminTransfer success(final MessageLocale message, final TransactionType type,
                 final UUID actor, final String actorName, final Currency currency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultAdminTransfer(true, message,
                     type,
-                    actor, actorName, currency, gross, 0, 0, 0);
+                    actor, actorName, currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
     }
@@ -308,7 +310,7 @@ public class EconomyResult<T extends EconomyResult<T>> {
                 final TransactionType type,
                 final UUID from, final String fromName,
                 final BankAccount bank, final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             super(success, message, type, from, fromName, currency, gross, fee, tax, net);
             this.bank = bank;
         }
@@ -337,17 +339,17 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public static EconomyResultBankPlayerTransfer failedWithdraw(final MessageLocale message,
                 final UUID from, final String fromName,
                 final BankAccount bank, final Currency currency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultBankPlayerTransfer(false, message,
                     TransactionType.BANK_WITHDRAW,
                     from, fromName,
-                    bank, currency, gross, 0, 0, 0);
+                    bank, currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultBankPlayerTransfer failedWithdraw(final MessageLocale message,
                 final UUID from, final String fromName,
                 final BankAccount bank, final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             return new EconomyResultBankPlayerTransfer(false, message,
                     TransactionType.BANK_WITHDRAW,
                     from, fromName,
@@ -357,7 +359,7 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public static EconomyResultBankPlayerTransfer successWithdraw(final MessageLocale message,
                 final PlayerAccount from,
                 final BankAccount bank, final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             return new EconomyResultBankPlayerTransfer(true, message,
                     TransactionType.BANK_WITHDRAW,
                     from.id(), from.name(), bank, currency, gross, fee, tax, net);
@@ -366,17 +368,17 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public static EconomyResultBankPlayerTransfer failedDeposit(final MessageLocale message,
                 final UUID fromId, final String fromName,
                 final BankAccount bank, final Currency currency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultBankPlayerTransfer(false, message,
                     TransactionType.BANK_DEPOSIT,
                     fromId, fromName,
-                    bank, currency, gross, 0, 0, 0);
+                    bank, currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultBankPlayerTransfer failedDeposit(final MessageLocale message,
                 final UUID fromId, final String fromName,
                 final BankAccount bank, final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             return new EconomyResultBankPlayerTransfer(false, message,
                     TransactionType.BANK_DEPOSIT,
                     fromId, fromName,
@@ -386,7 +388,7 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public static EconomyResultBankPlayerTransfer successDeposit(final MessageLocale message,
                 final PlayerAccount from,
                 final BankAccount bank, final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             return new EconomyResultBankPlayerTransfer(true, message,
                     TransactionType.BANK_DEPOSIT,
                     from.id(), from.name(), bank, currency, gross, fee, tax, net);
@@ -413,7 +415,8 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
         public static EconomyResultBankPlayerTransfer pendingApproval(final String requestId,
                 final PlayerAccount account, final BankAccount bank,
-                final Currency currency, final double gross, final double fee, final double tax, final double net) {
+                final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax,
+                final BigDecimal net) {
             return new EconomyResultBankPlayerTransfer(true, EconomyLang.BANK_APPROVAL_PENDING,
                     TransactionType.BANK_WITHDRAW,
                     account.id(),
@@ -425,47 +428,50 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
     public static class EconomyResultExchange extends EconomyResult<EconomyResultExchange> {
         public final Currency targetCurrency;
-        public final double spread;
-        public final double rate;
+        public final BigDecimal spread;
+        public final BigDecimal rate;
 
         public EconomyResultExchange(final boolean success, final MessageLocale message, final TransactionType type,
                 final UUID actorId, final String actorName,
                 final Currency currentCurrency, final Currency targetCurrency,
-                final double gross, final double fee, final double tax, final double net, final double spread,
-                final double rate) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net,
+                final BigDecimal spread,
+                final BigDecimal rate) {
             super(success, message, type, actorId, actorName, currentCurrency, gross, fee, tax, net);
             this.targetCurrency = targetCurrency;
-            this.spread = spread;
-            this.rate = rate;
+            this.spread = spread == null ? BigDecimal.ZERO : spread;
+            this.rate = rate == null ? BigDecimal.ZERO : rate;
         }
 
         public EconomyResultExchange(final boolean success, final ConfirmationExchangePending confirmation) {
             super(success, confirmation);
             this.targetCurrency = confirmation.targetCurrency;
-            this.spread = confirmation.spread;
-            this.rate = confirmation.rate;
+            this.spread = confirmation.spread == null ? BigDecimal.ZERO : confirmation.spread;
+            this.rate = confirmation.rate == null ? BigDecimal.ZERO : confirmation.rate;
         }
 
         public void withPlaceholders(final EconomyModule module, final CommandSender sender,
                 final PlaceholderContext.Builder b) {
             b.with(EconomyPlaceholders.TARGET, () -> targetCurrency.name())
-                    .with(EconomyPlaceholders.RATE, () -> String.valueOf(rate))
-                    .with(EconomyPlaceholders.SPREAD, () -> String.valueOf(spread));
+                    .with(EconomyPlaceholders.RATE, () -> rate.toPlainString())
+                    .with(EconomyPlaceholders.SPREAD, () -> spread.toPlainString());
         }
 
         public static EconomyResultExchange failed(final MessageLocale message, final UUID actorId,
                 final String actorName,
                 final Currency currentCurrency, final Currency targetCurrency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultExchange(false, message,
                     TransactionType.EXCHANGE, actorId, actorName,
-                    currentCurrency, targetCurrency, gross, 0, 0, 0, 0, 0);
+                    currentCurrency, targetCurrency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultExchange failed(final MessageLocale message, final PlayerAccount account,
                 final Currency currentCurrency, final Currency targetCurrency,
-                final double gross, final double fee, final double tax, final double net, final double spread,
-                final double rate) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net,
+                final BigDecimal spread,
+                final BigDecimal rate) {
             return new EconomyResultExchange(false, message,
                     TransactionType.EXCHANGE, account.id(), account.name(),
                     currentCurrency, targetCurrency, gross, fee, tax, net, spread, rate);
@@ -473,17 +479,19 @@ public class EconomyResult<T extends EconomyResult<T>> {
 
         public static EconomyResultExchange failed(final MessageLocale message, final PlayerAccount account,
                 final Currency currentCurrency, final Currency targetCurrency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultExchange(false, message,
                     TransactionType.EXCHANGE,
                     account.id(), account.name(),
-                    currentCurrency, targetCurrency, gross, 0, 0, 0, 0, 0);
+                    currentCurrency, targetCurrency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultExchange success(final MessageLocale message, final PlayerAccount account,
                 final Currency currentCurrency, final Currency targetCurrency,
-                final double gross, final double fee, final double tax, final double net, final double spread,
-                final double rate) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net,
+                final BigDecimal spread,
+                final BigDecimal rate) {
             return new EconomyResultExchange(true, message,
                     TransactionType.EXCHANGE, account.id(), account.name(),
                     currentCurrency, targetCurrency, gross, fee, tax, net, spread, rate);
@@ -500,7 +508,7 @@ public class EconomyResult<T extends EconomyResult<T>> {
                 final TransactionType type,
                 final UUID actorId, final String actorName,
                 final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             super(success, message, type, actorId, actorName, currency, gross, fee, tax, net);
         }
 
@@ -512,16 +520,16 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public static EconomyResultItemWithdraw failed(final MessageLocale message, final UUID actorId,
                 final String actorName,
                 final Currency currency,
-                final double gross) {
+                final BigDecimal gross) {
             return new EconomyResultItemWithdraw(false, message,
                     TransactionType.ITEM_WITHDRAW, actorId, actorName,
-                    currency, gross, 0, 0, 0);
+                    currency, gross, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
         public static EconomyResultItemWithdraw failed(final MessageLocale message, final UUID actorId,
                 final String actorName,
                 final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             return new EconomyResultItemWithdraw(false, message,
                     TransactionType.ITEM_WITHDRAW, actorId, actorName,
                     currency, gross, fee, tax, net);
@@ -534,7 +542,7 @@ public class EconomyResult<T extends EconomyResult<T>> {
         public static EconomyResultItemWithdraw success(final MessageLocale message, final UUID actorId,
                 final String actorName,
                 final Currency currency,
-                final double gross, final double fee, final double tax, final double net) {
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net) {
             return new EconomyResultItemWithdraw(true, message,
                     TransactionType.ITEM_WITHDRAW, actorId, actorName,
                     currency, gross, fee, tax, net);

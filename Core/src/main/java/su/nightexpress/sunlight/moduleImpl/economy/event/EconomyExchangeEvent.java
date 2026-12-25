@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.event;
 
+import java.math.BigDecimal;
 import org.bukkit.event.HandlerList;
 
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
@@ -16,14 +17,14 @@ public class EconomyExchangeEvent extends AbstractEconomyTransactionEvent {
     private static final HandlerList HANDLERS = new HandlerList();
 
     private final Currency toCurrency;
-    private final double rate;
-    private final double spread;
+    private final BigDecimal rate;
+    private final BigDecimal spread;
 
     public EconomyExchangeEvent(final UUID actorId, final String actorName,
             final Currency fromCurrency, final Currency toCurrency,
-            final double gross, final double fee, final double spread, final double netTo, final double rate) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal spread, final BigDecimal netTo, final BigDecimal rate) {
         super(TransactionType.EXCHANGE, actorId, actorName, actorId, actorName, fromCurrency,
-                gross, fee, 0D, netTo, "exchange");
+                gross, fee, BigDecimal.ZERO, netTo, "exchange");
         this.toCurrency = toCurrency;
         this.spread = spread;
         this.rate = rate;
@@ -37,11 +38,11 @@ public class EconomyExchangeEvent extends AbstractEconomyTransactionEvent {
         return this.toCurrency == null ? "" : this.toCurrency.id();
     }
 
-    public double rate() {
+    public BigDecimal rate() {
         return this.rate;
     }
 
-    public double spread() {
+    public BigDecimal spread() {
         return this.spread;
     }
 

@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.data;
 
+import java.math.BigDecimal;
 import su.nightexpress.nightcore.db.column.Column;
 
 import java.util.UUID;

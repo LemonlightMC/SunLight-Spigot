@@ -34,6 +34,13 @@ public class HistoryMenu extends AbstractMenu {
 
     private static final int PAGE_SIZE = 45;
 
+    private static String formatAmount(final java.math.BigDecimal amount) {
+        if (amount == null) return "0";
+        final java.math.BigDecimal stripped = amount.stripTrailingZeros();
+        final java.math.BigDecimal v = stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+        return v.toPlainString();
+    }
+
     private final SunLightPlugin plugin;
     private final EconomyModule module;
     private final Map<UUID, UUID> targetByViewer = new ConcurrentHashMap<>();
@@ -151,9 +158,9 @@ public class HistoryMenu extends AbstractMenu {
                 break;
             }
             final Currency c = module.dataManager().getCurrency(r.currencyId());
-            final String gross = c == null ? NumberUtil.format(r.gross()) : c.format(r.gross());
-            final String net = c == null ? NumberUtil.format(r.net()) : c.format(r.net());
-            final String feeTax = NumberUtil.format(r.fee() + r.tax());
+            final String gross = c == null ? formatAmount(r.gross()) : c.format(r.gross());
+            final String net = c == null ? formatAmount(r.net()) : c.format(r.net());
+            final String feeTax = c == null ? formatAmount(r.fee().add(r.tax())) : c.format(r.fee().add(r.tax()));
             final List<String> lore = new ArrayList<>();
             lore.add(GRAY.wrap("Type: ") + WHITE.wrap(r.type().name()));
             lore.add(GRAY.wrap("When: ") + WHITE

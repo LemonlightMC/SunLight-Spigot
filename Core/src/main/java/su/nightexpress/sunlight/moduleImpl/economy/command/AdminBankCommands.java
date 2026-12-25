@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.command;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -259,8 +260,8 @@ public class AdminBankCommands {
                 return uuid;
         }
 
-        private static String formatLimit(final double value) {
-                return value < 0D ? "unlimited" : String.valueOf(value);
+        private static String formatLimit(final BigDecimal value) {
+                return value .signum() < 0 ? "unlimited" : String.valueOf(value);
         }
 
         private static int banksInfo(final EconomyModule module, final CommandSender sender,
@@ -478,7 +479,7 @@ public class AdminBankCommands {
                 if (currency == null) {
                         return 0;
                 }
-                final double amount = (double) args.get(ARG_AMOUNT);
+                final BigDecimal amount = BigDecimal.valueOf((Double) args.get(ARG_AMOUNT));
                 final String reason = (String) args.get(ARG_REASON);
                 final var result = module.bankService().adminGive(bank, currency, amount, reason);
                 if (handleResult(module, sender, result)) {
@@ -502,7 +503,7 @@ public class AdminBankCommands {
                 if (currency == null) {
                         return 0;
                 }
-                final double amount = (double) args.get(ARG_AMOUNT);
+                final BigDecimal amount = BigDecimal.valueOf((Double) args.get(ARG_AMOUNT));
                 final String reason = (String) args.get(ARG_REASON);
                 final var result = module.bankService().adminTake(bank, currency, amount, reason);
                 if (handleResult(module, sender, result)) {
@@ -526,7 +527,7 @@ public class AdminBankCommands {
                 if (currency == null) {
                         return 0;
                 }
-                final double amount = (double) args.get(ARG_AMOUNT);
+                final BigDecimal amount = BigDecimal.valueOf((Double) args.get(ARG_AMOUNT));
                 final String reason = (String) args.get(ARG_REASON);
                 final var result = module.bankService().adminSet(bank, currency, amount, reason);
                 if (handleResult(module, sender, result)) {
@@ -716,7 +717,7 @@ public class AdminBankCommands {
                 module.dataManager().saveBank(bank);
                 module.sendPrefixed(EconomyLang.ADMIN_BANK_MEMBER_LIMIT_SET, sender, b -> b
                                 .with("%bank%", bank::name)
-                                .with("%value%", () -> formatLimit(limit)));
+                                .with("%value%", () -> formatLimit(BigDecimal.valueOf(limit))));
                 return 1;
         }
 
@@ -730,7 +731,7 @@ public class AdminBankCommands {
                 if (bank == null) {
                         return 0;
                 }
-                final double value = (double) args.get(ARG_AMOUNT);
+                final BigDecimal value = BigDecimal.valueOf((Double) args.get(ARG_AMOUNT));
                 bank.setApprovalThreshold(value);
                 bank.addAudit(sender.getName() + " set approval threshold to " + value);
                 module.dataManager().saveBank(bank);
@@ -751,7 +752,7 @@ public class AdminBankCommands {
                         return 0;
                 }
                 final String type = String.valueOf(args.get(ARG_LIMIT_TYPE)).toLowerCase(Locale.ROOT);
-                final double value = (double) args.get(ARG_VALUE);
+                final BigDecimal value = BigDecimal.valueOf((Double) args.get(ARG_VALUE));
                 switch (type) {
                         case "withdraw" -> bank.setDailyWithdrawLimit(value);
                         case "deposit" -> bank.setDailyDepositLimit(value);
@@ -976,7 +977,7 @@ public class AdminBankCommands {
                         return 0;
                 }
                 final List<BankAccount> banks = new ArrayList<>(module.dataManager().getBanks().values());
-                banks.sort(Comparator.comparingDouble((final BankAccount b) -> b.getBalance(currency)).reversed());
+                banks.sort((a, b) -> b.getBalance(currency).compareTo(a.getBalance(currency)));
                 module.sendPrefixed(EconomyLang.ADMIN_BANK_BALTOP_HEADER, sender,
                                 b -> b.with("%currency%", currency::name));
                 int i = 1;
@@ -984,8 +985,8 @@ public class AdminBankCommands {
                         if (i > 10) {
                                 break;
                         }
-                        final double bal = b.getBalance(currency);
-                        if (bal <= 0D) {
+                        final BigDecimal bal = b.getBalance(currency);
+                        if (bal .signum() <= 0) {
                                 continue;
                         }
                         final int rank = i;

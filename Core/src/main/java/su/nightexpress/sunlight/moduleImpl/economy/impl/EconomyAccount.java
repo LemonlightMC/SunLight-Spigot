@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,21 +12,9 @@ public class EconomyAccount {
     protected volatile boolean baltopHidden = false;
     protected volatile boolean frozen = false;
 
-    protected final Map<Currency, Double> balances = new ConcurrentHashMap<>();
+    protected final Map<Currency, BigDecimal> balances = new ConcurrentHashMap<>();
 
     protected transient volatile boolean dirty;
-
-    public boolean isDirty() {
-        return dirty;
-    }
-
-    public void markDirty() {
-        this.dirty = true;
-    }
-
-    public void markClean() {
-        this.dirty = false;
-    }
 
     // No-arg constructor for Gson deserialization.
     public EconomyAccount() {
@@ -55,23 +44,37 @@ public class EconomyAccount {
         this.dirty = true;
     }
 
-    public double getBalance(final Currency currency) {
-        return currency == null ? 0d : this.balances.getOrDefault(currency, 0D);
+    public BigDecimal getBalance(final Currency currency) {
+        if (currency == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal value = this.balances.get(currency);
+        return value == null ? BigDecimal.ZERO : value;
     }
 
-    public synchronized void setBalance(final Currency currency, final double amount) {
-        this.balances.put(currency, amount);
+    public BigDecimal getBalance(final Currency currency, final BigDecimal def) {
+        if (currency == null) {
+            return def;
+        }
+        BigDecimal value = this.balances.get(currency);
+        return value == null ? def : value;
+    }
+
+    public synchronized void setBalance(final Currency currency, final BigDecimal amount) {
+        this.balances.put(currency, amount == null ? BigDecimal.ZERO : amount);
         this.dirty = true;
     }
 
-    public Map<Currency, Double> balances() {
+    public Map<Currency, BigDecimal> balances() {
         return balances;
     }
 
-    public synchronized double totalBalance() {
-        double total = 0;
-        for (double value : balances.values()) {
-            total += value;
+    public synchronized BigDecimal totalBalance() {
+        BigDecimal total = BigDecimal.ZERO;
+        for (BigDecimal value : balances.values()) {
+            if (value != null) {
+                total = total.add(value);
+            }
         }
         return total;
     }
@@ -92,5 +95,17 @@ public class EconomyAccount {
     public void setFrozen(final boolean frozen) {
         this.frozen = frozen;
         this.dirty = true;
+    }
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public void markDirty() {
+        this.dirty = true;
+    }
+
+    public void markClean() {
+        this.dirty = false;
     }
 }

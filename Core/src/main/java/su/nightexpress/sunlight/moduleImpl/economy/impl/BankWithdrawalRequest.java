@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public record BankWithdrawalRequest(
@@ -7,10 +8,10 @@ public record BankWithdrawalRequest(
         BankAccount bank,
         PlayerAccount account,
         Currency currency,
-        double gross,
-        double fee,
-        double tax,
-        double net,
+        BigDecimal gross,
+        BigDecimal fee,
+        BigDecimal tax,
+        BigDecimal net,
         long createdAt,
         long expiresAt,
         BankWithdrawalStatus status, // PENDING, APPROVED, DENIED, EXPIRED, EXECUTED, FAILED
@@ -22,10 +23,10 @@ public record BankWithdrawalRequest(
             BankAccount bank,
             PlayerAccount account,
             Currency currency,
-            double gross,
-            double fee,
-            double tax,
-            double net,
+            BigDecimal gross,
+            BigDecimal fee,
+            BigDecimal tax,
+            BigDecimal net,
             long createdAt,
             long expiresAt) {
         this(id, bank,
@@ -44,7 +45,7 @@ public record BankWithdrawalRequest(
 
     public BankWithdrawalRequest withStatus(final BankWithdrawalStatus status, final UUID resolverId,
             final String note) {
-        return new BankWithdrawalRequest(id, 
+        return new BankWithdrawalRequest(id,
                 bank,
                 account, currency, gross, fee, tax, net, createdAt, expiresAt,
                 status, resolverId, note);

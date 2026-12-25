@@ -1,5 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,33 +34,33 @@ public class Currency {
     private boolean itemWithdrawAllowed = true;
 
     // balance
-    private double startBalance;
-    private double minBalance;
-    private double maxBalance;
+    private BigDecimal startBalance = BigDecimal.ZERO;
+    private BigDecimal minBalance = BigDecimal.ZERO;
+    private BigDecimal maxBalance = new BigDecimal("1000000000");
 
     // Exchange/value
-    private double exchangeRate = 1D; // value relative to base; conversion uses fromRate/toRate
-    private double exchangeSpreadPercent = 0D;
+    private BigDecimal exchangeRate = BigDecimal.ONE; // value relative to base; conversion uses fromRate/toRate
+    private BigDecimal exchangeSpreadPercent = BigDecimal.ZERO;
 
     // Per-currency fees/taxes (override/global defaults when >= 0; -1 means use
     // global)
-    private double payFeePercent = -1D;
-    private double payFeeFixed = -1D;
-    private double payTaxPercent = -1D;
-    private double exchangeFeePercent = -1D;
-    private double depositFeePercent = -1D;
-    private double withdrawBankFeePercent = -1D;
-    private double withdrawItemFeePercent = -1D;
+    private BigDecimal payFeePercent = BigDecimal.valueOf(-1);
+    private BigDecimal payFeeFixed = BigDecimal.valueOf(-1);
+    private BigDecimal payTaxPercent = BigDecimal.valueOf(-1);
+    private BigDecimal exchangeFeePercent = BigDecimal.valueOf(-1);
+    private BigDecimal depositFeePercent = BigDecimal.valueOf(-1);
+    private BigDecimal withdrawBankFeePercent = BigDecimal.valueOf(-1);
+    private BigDecimal withdrawItemFeePercent = BigDecimal.valueOf(-1);
 
     // Per-currency operation limits (-1 disables)
-    private double minPayAmount = Double.MIN_VALUE;
-    private double maxPayAmount = Double.MAX_VALUE;
-    private double minExchangeAmount = Double.MAX_VALUE;
-    private double maxExchangeAmount = Double.MAX_VALUE;
-    private double minWithdrawAmount = Double.MIN_VALUE;
-    private double maxWithdrawAmount = Double.MAX_VALUE;
-    private double minDepositAmount = Double.MIN_VALUE;
-    private double maxDepositAmount = Double.MAX_VALUE;
+    private BigDecimal minPayAmount = BigDecimal.valueOf(-1);
+    private BigDecimal maxPayAmount = BigDecimal.valueOf(-1);
+    private BigDecimal minExchangeAmount = BigDecimal.valueOf(-1);
+    private BigDecimal maxExchangeAmount = BigDecimal.valueOf(-1);
+    private BigDecimal minWithdrawAmount = BigDecimal.valueOf(-1);
+    private BigDecimal maxWithdrawAmount = BigDecimal.valueOf(-1);
+    private BigDecimal minDepositAmount = BigDecimal.valueOf(-1);
+    private BigDecimal maxDepositAmount = BigDecimal.valueOf(-1);
 
     // Permission/ownership controls (empty => no extra restriction beyond module
     // perms)
@@ -75,7 +77,6 @@ public class Currency {
     private String itemModel;
     private Float itemCustomModelData;
     private boolean itemGlint;
-    private ItemStack item;
 
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
@@ -85,28 +86,17 @@ public class Currency {
     public Currency(final String id, final String name, final String namePlural, final String symbol,
             final String format,
             final boolean decimals, final boolean primary, final boolean enabled, final boolean exchangeAllowed,
-            final boolean leaderboardEnabled, final double startBalance, final double minBalance,
-            final double maxBalance) {
-        this.id = prepare(id);
-        this.name = name;
-        this.namePlural = namePlural;
-        this.symbol = symbol;
-        this.format = format;
-        this.decimalPlaces = decimals ? 2 : 0;
-        this.primary = primary;
-        this.enabled = enabled;
-        this.exchangeAllowed = exchangeAllowed;
-        this.leaderboardEnabled = leaderboardEnabled;
-        this.startBalance = startBalance;
-        this.minBalance = minBalance;
-        this.maxBalance = maxBalance;
+            final boolean leaderboardEnabled, final BigDecimal startBalance, final BigDecimal minBalance,
+            final BigDecimal maxBalance) {
+        this(id, name, namePlural, symbol, format, decimals ? 2 : 0, primary, enabled, exchangeAllowed,
+                leaderboardEnabled, startBalance, minBalance, maxBalance);
     }
 
     public Currency(final String id, final String name, final String namePlural, final String symbol,
             final String format,
             final int decimalPlaces, final boolean primary, final boolean enabled, final boolean exchangeAllowed,
-            final boolean leaderboardEnabled, final double startBalance, final double minBalance,
-            final double maxBalance) {
+            final boolean leaderboardEnabled, final BigDecimal startBalance, final BigDecimal minBalance,
+            final BigDecimal maxBalance) {
         this.id = prepare(id);
         this.name = name;
         this.namePlural = namePlural;
@@ -124,7 +114,7 @@ public class Currency {
 
     public static Currency createDefault() {
         final Currency currency = new Currency("coins", "Coin", "Coins", "$", "%symbol%%amount%", false, true, true,
-                true, true, 0D, 0D, 1_000_000_000D);
+                true, true, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1000000000"));
         currency.setItemMaterial(Material.SUNFLOWER);
         return currency;
     }
@@ -136,10 +126,14 @@ public class Currency {
         return currencyId.trim().toLowerCase(Locale.ROOT);
     }
 
+    private static BigDecimal nz(final BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
     public void sanitize(final EconomyModule module) {
         this.id = prepare(this.id);
         if (this.name == null || this.name.isBlank()) {
-            this.name = this.id.isBlank() ? "Money" : this.id;
+            this.name = this.id == null || this.id.isBlank() ? "Money" : this.id;
         }
         if (this.namePlural == null || this.namePlural.isBlank()) {
             this.namePlural = this.name;
@@ -152,15 +146,15 @@ public class Currency {
         }
         this.decimalPlaces = Math.max(0, Math.min(8, this.decimalPlaces));
 
-        this.minBalance = Math.max(0D, this.minBalance);
-        this.maxBalance = Math.max(0D, this.maxBalance);
-        if (this.maxBalance < this.minBalance) {
-            final double temp = this.minBalance;
+        this.minBalance = nz(this.minBalance).max(BigDecimal.ZERO);
+        this.maxBalance = nz(this.maxBalance).max(BigDecimal.ZERO);
+        if (this.maxBalance.compareTo(this.minBalance) < 0) {
+            final BigDecimal temp = this.minBalance;
             this.minBalance = this.maxBalance;
             this.maxBalance = temp;
         }
-        this.startBalance = Math.max(Math.min(this.startBalance, this.maxBalance), this.minBalance);
-        this.exchangeSpreadPercent = Math.max(0, Math.min(100D, exchangeSpreadPercent));
+        this.startBalance = nz(this.startBalance).max(this.minBalance).min(this.maxBalance);
+        this.exchangeSpreadPercent = clampPercent(nz(this.exchangeSpreadPercent));
         this.payFeePercent = sanitizePercent(this.payFeePercent, module.settings().paymentFeePercent());
         this.payTaxPercent = sanitizePercent(this.payTaxPercent, module.settings().paymentTaxPercent());
         this.exchangeFeePercent = sanitizePercent(this.exchangeFeePercent, module.settings().exchangeFeePercent());
@@ -177,28 +171,21 @@ public class Currency {
         this.maxExchangeAmount = sanitizeAmount(this.maxExchangeAmount, module.settings().exchangeMaxAmount());
         this.minWithdrawAmount = sanitizeAmount(this.minWithdrawAmount, module.settings().withdrawMinAmount());
         this.maxWithdrawAmount = sanitizeAmount(this.maxWithdrawAmount, module.settings().withdrawMaxAmount());
-        this.minDepositAmount = sanitizeAmount(this.minDepositAmount, 0);
-        this.maxDepositAmount = sanitizeAmount(this.maxDepositAmount, Double.MAX_VALUE);
+        this.minDepositAmount = sanitizeAmount(this.minDepositAmount, BigDecimal.ZERO);
+        this.maxDepositAmount = sanitizeAmount(this.maxDepositAmount, BigDecimal.valueOf(-1));
 
-        if (this.minPayAmount >= 0D && this.maxPayAmount >= 0D && this.maxPayAmount < this.minPayAmount) {
-            this.maxPayAmount = this.minPayAmount;
-        }
-        if (this.minExchangeAmount >= 0D && this.maxExchangeAmount >= 0D
-                && this.maxExchangeAmount < this.minExchangeAmount) {
-            this.maxExchangeAmount = this.minExchangeAmount;
-        }
-        if (this.minWithdrawAmount >= 0D && this.maxWithdrawAmount >= 0D
-                && this.maxWithdrawAmount < this.minWithdrawAmount) {
-            this.maxWithdrawAmount = this.minWithdrawAmount;
-        }
-        if (this.minDepositAmount >= 0D && this.maxDepositAmount >= 0D
-                && this.maxDepositAmount < this.minDepositAmount) {
-            this.maxDepositAmount = this.minDepositAmount;
-        }
+        normalizeMinMax(this.minPayAmount, this.maxPayAmount, v -> this.maxPayAmount = v);
+        normalizeMinMax(this.minExchangeAmount, this.maxExchangeAmount, v -> this.maxExchangeAmount = v);
+        normalizeMinMax(this.minWithdrawAmount, this.maxWithdrawAmount, v -> this.maxWithdrawAmount = v);
+        normalizeMinMax(this.minDepositAmount, this.maxDepositAmount, v -> this.maxDepositAmount = v);
+
         this.transferPermission = normalizePermission(this.transferPermission);
         this.receivePermission = normalizePermission(this.receivePermission);
         this.ownPermission = normalizePermission(this.ownPermission);
 
+        if (this.itemMaterial == null || !this.itemMaterial.isItem()) {
+            this.itemMaterial = Material.SUNFLOWER;
+        }
         this.itemName = this.itemName == null || this.itemName.isBlank() ? null : this.itemName;
         if (this.itemLore != null) {
             this.itemLore = this.itemLore.stream().filter(java.util.Objects::nonNull).toList();
@@ -210,12 +197,14 @@ public class Currency {
         }
     }
 
-    private static Material normalizeItemMaterial(final String material) {
-        if (material == null || material.isBlank()) {
-            return null;
+    private interface BigDecimalConsumer {
+        void accept(BigDecimal value);
+    }
+
+    private static void normalizeMinMax(final BigDecimal min, final BigDecimal max, final BigDecimalConsumer setMax) {
+        if (min != null && max != null && min.signum() >= 0 && max.signum() >= 0 && max.compareTo(min) < 0) {
+            setMax.accept(min);
         }
-        final Material resolved = Material.matchMaterial(material.trim());
-        return resolved != null && resolved.isItem() ? resolved : null;
     }
 
     private static String normalizeItemModel(final String model) {
@@ -230,53 +219,67 @@ public class Currency {
         return permission == null || permission.isBlank() ? null : permission.trim();
     }
 
-    private static double sanitizePercent(final double v, final double def) {
-        return !Double.isFinite(v) || v < 0D ? def : Math.min(100D, v);
+    private static BigDecimal sanitizePercent(final BigDecimal v, final BigDecimal def) {
+        if (v == null || v.signum() < 0)
+            return def;
+        return v.min(new BigDecimal("100"));
     }
 
-    private static double sanitizeAmount(final double v, final double def) {
-        return !Double.isFinite(v) || v < 0D ? def : v;
+    private static BigDecimal clampPercent(final BigDecimal v) {
+        if (v == null || v.signum() < 0) {
+            return BigDecimal.ZERO;
+        }
+        return v.min(new BigDecimal("100"));
     }
 
-    public String format(final double amount) {
-        final double normalized = this.normalizeForDisplay(amount);
+    private static BigDecimal sanitizeAmount(final BigDecimal v, final BigDecimal def) {
+        return v == null || v.signum() < 0 ? def : v;
+    }
+
+    public String format(final BigDecimal amount) {
+        final BigDecimal normalized = this.normalizeForDisplay(amount);
         final String num;
         if (this.decimalPlaces() <= 0) {
-            num = String.valueOf(Math.round(normalized));
+            num = normalized.setScale(0, RoundingMode.DOWN).toPlainString();
         } else {
-            num = String.format(Locale.US, "%." + this.decimalPlaces() + "f", normalized);
+            num = normalized.setScale(this.decimalPlaces(), RoundingMode.HALF_UP).toPlainString();
         }
+        final BigDecimal one = BigDecimal.ONE.setScale(Math.max(0, this.decimalPlaces()), RoundingMode.DOWN);
+        final boolean singular = normalized.compareTo(one) == 0;
         return this.format.replace("%symbol%", this.symbol == null ? "" : this.symbol)
                 .replace("%amount%", num)
-                .replace("%name%", Math.abs(normalized - 1D) < 1e-9 ? this.name : this.namePlural)
+                .replace("%name%", singular ? this.name : this.namePlural)
                 .replace("%id%", this.id);
     }
 
-    public double normalize(final double amount) {
-        if (!Double.isFinite(amount)) {
+    public BigDecimal normalize(final BigDecimal amount) {
+        if (amount == null) {
             return this.minBalance;
         }
         final int places = this.decimalPlaces();
-        final double factor = Math.pow(10D, places);
-        double value = places <= 0 ? Math.floor(amount) : Math.round(amount * factor) / factor;
-        if (value < this.minBalance) {
+        BigDecimal value;
+        if (places <= 0) {
+            value = amount.setScale(0, RoundingMode.DOWN);
+        } else {
+            value = amount.setScale(places, RoundingMode.HALF_UP);
+        }
+        if (value.compareTo(this.minBalance) < 0) {
             value = this.minBalance;
         }
-        if (value > this.maxBalance) {
+        if (value.compareTo(this.maxBalance) > 0) {
             value = this.maxBalance;
         }
         return value;
     }
 
-    private double normalizeForDisplay(final double amount) {
-        if (!Double.isFinite(amount)) {
-            return 0D;
+    private BigDecimal normalizeForDisplay(final BigDecimal amount) {
+        if (amount == null) {
+            return BigDecimal.ZERO;
         }
         if (decimalPlaces == 0) {
-            return Math.floor(amount);
+            return amount.setScale(0, RoundingMode.DOWN);
         }
-        final double factor = Math.pow(10D, decimalPlaces);
-        return Math.round(amount * factor) / factor;
+        return amount.setScale(decimalPlaces, RoundingMode.HALF_UP);
     }
 
     public boolean isUsable() {
@@ -290,11 +293,14 @@ public class Currency {
         return player != null && player.hasPermission(permission);
     }
 
-    public double normalizeMaxExchangeAmount(final double amount) {
-        if (maxExchangeAmount < 0D) {
+    public BigDecimal normalizeMaxExchangeAmount(final BigDecimal amount) {
+        if (amount == null) {
+            return BigDecimal.ZERO;
+        }
+        if (maxExchangeAmount == null || maxExchangeAmount.signum() < 0) {
             return amount;
         }
-        return Math.min(amount, maxExchangeAmount);
+        return amount.min(maxExchangeAmount);
     }
 
     public String id() {
@@ -405,163 +411,163 @@ public class Currency {
         this.itemWithdrawAllowed = itemWithdrawAllowed;
     }
 
-    public double startBalance() {
+    public BigDecimal startBalance() {
         return startBalance;
     }
 
-    public void setStartBalance(final double startBalance) {
-        this.startBalance = startBalance;
+    public void setStartBalance(final BigDecimal startBalance) {
+        this.startBalance = nz(startBalance);
     }
 
-    public double minBalance() {
+    public BigDecimal minBalance() {
         return minBalance;
     }
 
-    public void setMinBalance(final double minBalance) {
-        this.minBalance = minBalance;
+    public void setMinBalance(final BigDecimal minBalance) {
+        this.minBalance = nz(minBalance);
     }
 
-    public double maxBalance() {
+    public BigDecimal maxBalance() {
         return maxBalance;
     }
 
-    public void setMaxBalance(final double maxBalance) {
-        this.maxBalance = maxBalance;
+    public void setMaxBalance(final BigDecimal maxBalance) {
+        this.maxBalance = nz(maxBalance);
     }
 
-    public double exchangeRate() {
-        return exchangeRate <= 0D ? 1D : exchangeRate;
+    public BigDecimal exchangeRate() {
+        return exchangeRate;
     }
 
-    public void setExchangeRate(final double exchangeRate) {
+    public void setExchangeRate(final BigDecimal exchangeRate) {
         this.exchangeRate = exchangeRate;
     }
 
-    public double exchangeSpreadPercent() {
-        return Math.max(0D, exchangeSpreadPercent);
+    public BigDecimal exchangeSpreadPercent() {
+        return exchangeSpreadPercent;
     }
 
-    public void setExchangeSpreadPercent(final double exchangeSpreadPercent) {
+    public void setExchangeSpreadPercent(final BigDecimal exchangeSpreadPercent) {
         this.exchangeSpreadPercent = exchangeSpreadPercent;
     }
 
-    public double payFeePercent() {
+    public BigDecimal payFeePercent() {
         return payFeePercent;
     }
 
-    public void setPayFeePercent(final double payFeePercent) {
+    public void setPayFeePercent(final BigDecimal payFeePercent) {
         this.payFeePercent = payFeePercent;
     }
 
-    public double payFeeFixed() {
+    public BigDecimal payFeeFixed() {
         return payFeeFixed;
     }
 
-    public void setPayFeeFixed(final double payFeeFixed) {
+    public void setPayFeeFixed(final BigDecimal payFeeFixed) {
         this.payFeeFixed = payFeeFixed;
     }
 
-    public double payTaxPercent() {
+    public BigDecimal payTaxPercent() {
         return payTaxPercent;
     }
 
-    public void setPayTaxPercent(final double payTaxPercent) {
+    public void setPayTaxPercent(final BigDecimal payTaxPercent) {
         this.payTaxPercent = payTaxPercent;
     }
 
-    public double exchangeFeePercent() {
+    public BigDecimal exchangeFeePercent() {
         return exchangeFeePercent;
     }
 
-    public void setExchangeFeePercent(final double exchangeFeePercent) {
+    public void setExchangeFeePercent(final BigDecimal exchangeFeePercent) {
         this.exchangeFeePercent = exchangeFeePercent;
     }
 
-    public double depositFeePercent() {
+    public BigDecimal depositFeePercent() {
         return depositFeePercent;
     }
 
-    public void setDepositFeePercent(final double depositFeePercent) {
+    public void setDepositFeePercent(final BigDecimal depositFeePercent) {
         this.depositFeePercent = depositFeePercent;
     }
 
-    public double withdrawBankFeePercent() {
+    public BigDecimal withdrawBankFeePercent() {
         return withdrawBankFeePercent;
     }
 
-    public void setWithdrawBankFeePercent(final double withdrawBankFeePercent) {
+    public void setWithdrawBankFeePercent(final BigDecimal withdrawBankFeePercent) {
         this.withdrawBankFeePercent = withdrawBankFeePercent;
     }
 
-    public double withdrawItemFeePercent() {
+    public BigDecimal withdrawItemFeePercent() {
         return withdrawItemFeePercent;
     }
 
-    public void setWithdrawItemFeePercent(final double withdrawItemFeePercent) {
+    public void setWithdrawItemFeePercent(final BigDecimal withdrawItemFeePercent) {
         this.withdrawItemFeePercent = withdrawItemFeePercent;
     }
 
-    public double minPayAmount() {
+    public BigDecimal minPayAmount() {
         return minPayAmount;
     }
 
-    public void setMinPayAmount(final double minPayAmount) {
+    public void setMinPayAmount(final BigDecimal minPayAmount) {
         this.minPayAmount = minPayAmount;
     }
 
-    public double maxPayAmount() {
+    public BigDecimal maxPayAmount() {
         return maxPayAmount;
     }
 
-    public void setMaxPayAmount(final double maxPayAmount) {
+    public void setMaxPayAmount(final BigDecimal maxPayAmount) {
         this.maxPayAmount = maxPayAmount;
     }
 
-    public double minExchangeAmount() {
+    public BigDecimal minExchangeAmount() {
         return minExchangeAmount;
     }
 
-    public void setMinExchangeAmount(final double minExchangeAmount) {
+    public void setMinExchangeAmount(final BigDecimal minExchangeAmount) {
         this.minExchangeAmount = minExchangeAmount;
     }
 
-    public double maxExchangeAmount() {
+    public BigDecimal maxExchangeAmount() {
         return maxExchangeAmount;
     }
 
-    public void setMaxExchangeAmount(final double maxExchangeAmount) {
+    public void setMaxExchangeAmount(final BigDecimal maxExchangeAmount) {
         this.maxExchangeAmount = maxExchangeAmount;
     }
 
-    public double minWithdrawAmount() {
+    public BigDecimal minWithdrawAmount() {
         return minWithdrawAmount;
     }
 
-    public void setMinWithdrawAmount(final double minWithdrawAmount) {
+    public void setMinWithdrawAmount(final BigDecimal minWithdrawAmount) {
         this.minWithdrawAmount = minWithdrawAmount;
     }
 
-    public double maxWithdrawAmount() {
+    public BigDecimal maxWithdrawAmount() {
         return maxWithdrawAmount;
     }
 
-    public void setMaxWithdrawAmount(final double maxWithdrawAmount) {
+    public void setMaxWithdrawAmount(final BigDecimal maxWithdrawAmount) {
         this.maxWithdrawAmount = maxWithdrawAmount;
     }
 
-    public double minDepositAmount() {
+    public BigDecimal minDepositAmount() {
         return minDepositAmount;
     }
 
-    public void setMinDepositAmount(final double minDepositAmount) {
+    public void setMinDepositAmount(final BigDecimal minDepositAmount) {
         this.minDepositAmount = minDepositAmount;
     }
 
-    public double maxDepositAmount() {
+    public BigDecimal maxDepositAmount() {
         return maxDepositAmount;
     }
 
-    public void setMaxDepositAmount(final double maxDepositAmount) {
+    public void setMaxDepositAmount(final BigDecimal maxDepositAmount) {
         this.maxDepositAmount = maxDepositAmount;
     }
 
@@ -592,11 +598,8 @@ public class Currency {
     public static final NamespacedKey KEY_CURRENCY = new NamespacedKey(SunLightPlugin.getInstance(), "eco_currency");
     public static final NamespacedKey KEY_AMOUNT = new NamespacedKey(SunLightPlugin.getInstance(), "eco_amount");
 
-    public ItemStack toItemStack(final double amount) {
-        if (item != null) {
-            return item.clone();
-        }
-        final NightItem item = NightItem.fromType(itemMaterial);
+    public ItemStack toItemStack(final BigDecimal amount) {
+        final NightItem item = NightItem.fromType(itemMaterial());
         item.setDisplayName(
                 itemName != null ? applyPlaceholders(itemName, amount)
                         : "§e" + format(amount) + " §7(" + name + ")");
@@ -624,14 +627,15 @@ public class Currency {
         final ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.getPersistentDataContainer().set(KEY_CURRENCY, PersistentDataType.STRING, id);
-            meta.getPersistentDataContainer().set(KEY_AMOUNT, PersistentDataType.DOUBLE, amount);
+            meta.getPersistentDataContainer().set(KEY_AMOUNT, PersistentDataType.STRING,
+                    amount == null ? "0" : amount.stripTrailingZeros().toPlainString());
             meta.setMaxStackSize(1);
             stack.setItemMeta(meta);
         }
         return stack;
     }
 
-    private String applyPlaceholders(final String template, final double amount) {
+    private String applyPlaceholders(final String template, final BigDecimal amount) {
         if (template == null) {
             return null;
         }
@@ -644,7 +648,7 @@ public class Currency {
 
     // Resolved item material; SUNFLOWER when this currency has no custom item.
     public Material itemMaterial() {
-        return itemMaterial;
+        return itemMaterial != null && itemMaterial.isItem() ? itemMaterial : Material.SUNFLOWER;
     }
 
     public void setItemMaterial(final Material itemMaterial) {
@@ -693,7 +697,7 @@ public class Currency {
 
     @Override
     public int hashCode() {
-        return 31 + id.hashCode();
+        return 31 + (id == null ? 0 : id.hashCode());
     }
 
     @Override
@@ -704,7 +708,8 @@ public class Currency {
         if (obj == null || getClass() != obj.getClass()) {
             return false;
         }
-        return id.equals(((Currency) obj).id);
+        final Currency other = (Currency) obj;
+        return id != null && id.equals(other.id);
     }
 
     @Override

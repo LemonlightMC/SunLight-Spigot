@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.command;
 
+import java.math.BigDecimal;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
@@ -257,7 +258,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 target.targetId(),
                 target.targetName(),
                 currency,
-                (double) args.get(ARG_AMOUNT),
+                BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
                 player.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                 player.hasPermission(EconomyPerms.BYPASS_FEE) || player.hasPermission(EconomyPerms.BYPASS_TAX));
 
@@ -315,26 +316,26 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         final Currency from = resolveCurrency(module, sender, (String) args.get(ARG_FROM));
         final Currency to = resolveCurrency(module, sender, (String) args.get(ARG_TO));
 
-        final EconomyResultExchange res = service.exchange(
+        final EconomyResultExchange result = service.exchange(
                 target.targetId(),
                 target.targetName(), from, to,
-                (double) args.get(ARG_AMOUNT),
+                BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
                 sender.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                 sender.hasPermission(EconomyPerms.BYPASS_FEE) || sender.hasPermission(EconomyPerms.BYPASS_TAX));
 
-        if (handleResult(module, sender, res)) {
+        if (handleResult(module, sender, result)) {
             return 1;
         }
         module.sendPrefixed(EconomyLang.EXCHANGE_DONE,
                 sender, b -> b
-                        .with(EconomyPlaceholders.GROSS, () -> from.format(res.gross))
+                        .with(EconomyPlaceholders.GROSS, () -> from.format(result.gross))
                         .with(EconomyPlaceholders.CURRENCY_NAME, from::name)
-                        .with(EconomyPlaceholders.NET, () -> to.format(res.net))
+                        .with(EconomyPlaceholders.NET, () -> to.format(result.net))
                         .with(EconomyPlaceholders.TARGET, to::name)
-                        .with(EconomyPlaceholders.FEE, () -> from.format(res.fee))
-                        .with("%rate%", () -> String.format(Locale.US, "%.6f", res.rate))
-                        .with("%spread%", () -> to.format(res.spread))
-                        .with("%debit%", () -> from.format(res.gross + res.fee)));
+                        .with(EconomyPlaceholders.FEE, () -> from.format(result.fee))
+                        .with("%rate%", () -> String.format(Locale.US, "%.6f", result.rate))
+                        .with("%spread%", () -> to.format(result.spread))
+                        .with("%debit%", () -> from.format(result.gross.add(result.fee))));
         return 1;
     }
 
@@ -380,7 +381,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
         final EconomyResultItemWithdraw result = service.withdrawToItem(
                 target.targetId(), target.targetName(),
-                currency, (double) args.get(ARG_AMOUNT),
+                currency, BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
                 sender.hasPermission(EconomyPerms.BYPASS_CONFIRM),
                 sender.hasPermission(EconomyPerms.BYPASS_FEE) || sender.hasPermission(EconomyPerms.BYPASS_TAX));
 
@@ -408,7 +409,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         final PayRequest reqest = service.createPayRequest(
                 target.senderId(), sender.getName(),
                 target.targetId(), target.targetName(),
-                currency, (double) args.get(ARG_AMOUNT));
+                currency, BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)));
 
         reqest.sendMessage(module, EconomyLang.PAYREQUEST_SENT, sender);
         final Player targetPlayer = target.targetPlayer();
@@ -519,7 +520,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         return 1;
     }
 
-    private String formatLimit(final double v) {
-        return v < 0D ? "unlimited" : String.valueOf(v);
+    private String formatLimit(final BigDecimal v) {
+        return v.signum() < 0 ? "unlimited" : String.valueOf(v);
     }
 }

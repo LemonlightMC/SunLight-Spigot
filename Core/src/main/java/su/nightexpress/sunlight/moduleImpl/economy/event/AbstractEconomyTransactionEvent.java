@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.event;
 
+import java.math.BigDecimal;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -28,16 +29,16 @@ public abstract class AbstractEconomyTransactionEvent extends Event implements C
     protected final UUID toId;
     protected final String toName;
     protected final Currency currency;
-    protected final double gross;
-    protected final double fee;
-    protected final double tax;
-    protected final double net;
+    protected final BigDecimal gross;
+    protected final BigDecimal fee;
+    protected final BigDecimal tax;
+    protected final BigDecimal net;
     protected final String reason;
     private boolean cancelled;
 
     protected AbstractEconomyTransactionEvent(final TransactionType type, final UUID fromId, final String fromName,
             final UUID toId, final String toName, final Currency currency,
-            final double gross, final double fee, final double tax, final double net, final String reason) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final String reason) {
         super(!Bukkit.isPrimaryThread());
         this.type = type;
         this.fromId = fromId;
@@ -90,19 +91,19 @@ public abstract class AbstractEconomyTransactionEvent extends Event implements C
         return this.currency == null ? "" : this.currency.id();
     }
 
-    public double gross() {
+    public BigDecimal gross() {
         return this.gross;
     }
 
-    public double fee() {
+    public BigDecimal fee() {
         return this.fee;
     }
 
-    public double tax() {
+    public BigDecimal tax() {
         return this.tax;
     }
 
-    public double net() {
+    public BigDecimal net() {
         return this.net;
     }
 

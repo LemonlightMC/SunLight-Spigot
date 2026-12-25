@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.event;
 
+import java.math.BigDecimal;
 import org.bukkit.event.HandlerList;
 
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
@@ -19,10 +20,10 @@ public class EconomyBankWithdrawEvent extends AbstractEconomyTransactionEvent {
     private final BankAccount bank;
 
     public EconomyBankWithdrawEvent(final BankAccount bank, final UUID toId, final String toName,
-            final Currency currency, final double gross, final double fee, final double net) {
+            final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal net) {
         super(TransactionType.BANK_WITHDRAW,
                 bank == null ? null : bank.id(), bank == null ? null : bank.name(), toId, toName, currency,
-                gross, fee, 0D, net, "bank_withdraw");
+                gross, fee, BigDecimal.ZERO, net, "bank_withdraw");
         this.bank = bank;
     }
 

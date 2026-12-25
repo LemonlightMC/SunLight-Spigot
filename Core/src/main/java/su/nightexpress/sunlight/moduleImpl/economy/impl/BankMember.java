@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.UUID;
@@ -14,12 +15,12 @@ public class BankMember {
     private Role role;
     private EnumSet<BankPerm> perms;
 
-    private double dailyWithdrawLimit = -1D;
-    private double dailyDepositLimit = -1D;
-    private double approvalThreshold = -1D;
+    private BigDecimal dailyWithdrawLimit = BigDecimal.valueOf(-1);
+    private BigDecimal dailyDepositLimit = BigDecimal.valueOf(-1);
+    private BigDecimal approvalThreshold = BigDecimal.valueOf(-1);
 
-    private Map<String, Double> dailyWithdrawTotals = null; // per currency
-    private Map<String, Double> dailyDepositTotals = null; // per currency
+    private Map<String, BigDecimal> dailyWithdrawTotals = null; // per currency
+    private Map<String, BigDecimal> dailyDepositTotals = null; // per currency
 
     // No-arg constructor for Gson deserialization.
     @SuppressWarnings("unused")
@@ -116,43 +117,43 @@ public class BankMember {
         return this.perms;
     }
 
-    public double dailyWithdrawLimit() {
-        return this.dailyWithdrawLimit;
+    public BigDecimal dailyWithdrawLimit() {
+        return this.dailyWithdrawLimit == null ? BigDecimal.valueOf(-1) : this.dailyWithdrawLimit;
     }
 
-    public void setDailyWithdrawLimit(final double dailyWithdrawLimit) {
+    public void setDailyWithdrawLimit(final BigDecimal dailyWithdrawLimit) {
         this.dailyWithdrawLimit = dailyWithdrawLimit;
     }
 
-    public double dailyDepositLimit() {
-        return this.dailyDepositLimit;
+    public BigDecimal dailyDepositLimit() {
+        return this.dailyDepositLimit == null ? BigDecimal.valueOf(-1) : this.dailyDepositLimit;
     }
 
-    public void setDailyDepositLimit(final double dailyDepositLimit) {
+    public void setDailyDepositLimit(final BigDecimal dailyDepositLimit) {
         this.dailyDepositLimit = dailyDepositLimit;
     }
 
-    public double approvalThreshold() {
-        return this.approvalThreshold;
+    public BigDecimal approvalThreshold() {
+        return this.approvalThreshold == null ? BigDecimal.valueOf(-1) : this.approvalThreshold;
     }
 
-    public void setApprovalThreshold(final double approvalThreshold) {
+    public void setApprovalThreshold(final BigDecimal approvalThreshold) {
         this.approvalThreshold = approvalThreshold;
     }
 
     public boolean hasDailyWithdrawLimit() {
-        return this.dailyWithdrawLimit >= 0D;
+        return this.dailyWithdrawLimit != null && this.dailyWithdrawLimit.signum() >= 0;
     }
 
     public boolean hasDailyDepositLimit() {
-        return this.dailyDepositLimit >= 0D;
+        return this.dailyDepositLimit != null && this.dailyDepositLimit.signum() >= 0;
     }
 
-    public Map<String, Double> dailyWithdrawTotals() {
+    public Map<String, BigDecimal> dailyWithdrawTotals() {
         return this.dailyWithdrawTotals;
     }
 
-    public Map<String, Double> dailyDepositTotals() {
+    public Map<String, BigDecimal> dailyDepositTotals() {
         return this.dailyDepositTotals;
     }
 
@@ -165,81 +166,73 @@ public class BankMember {
         }
     }
 
-    public boolean canWithdraw(final String currencyId, final double amount) {
-        if (this.dailyWithdrawLimit < 0D || dailyWithdrawTotals == null) {
+    public boolean canWithdraw(final String currencyId, final BigDecimal amount) {
+        if (this.dailyWithdrawLimit == null || this.dailyWithdrawLimit.signum() < 0 || dailyWithdrawTotals == null) {
             return true;
         }
-        final Double total = this.dailyWithdrawTotals.get(currencyId);
+        final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         if (total == null) {
-            return amount <= this.dailyWithdrawLimit;
+            return amount.compareTo(this.dailyWithdrawLimit) <= 0;
         } else {
-            return total + amount <= this.dailyWithdrawLimit;
+            return total.add(amount).compareTo(this.dailyWithdrawLimit) <= 0;
         }
     }
 
-    public boolean canDeposit(final String currencyId, final double amount) {
-        if (this.dailyDepositLimit < 0D || dailyDepositTotals == null) {
+    public boolean canDeposit(final String currencyId, final BigDecimal amount) {
+        if (this.dailyDepositLimit == null || this.dailyDepositLimit.signum() < 0 || dailyDepositTotals == null) {
             return true;
         }
-        final Double total = this.dailyDepositTotals.get(currencyId);
+        final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         if (total == null) {
-            return amount <= this.dailyDepositLimit;
+            return amount.compareTo(this.dailyDepositLimit) <= 0;
         } else {
-            return total + amount <= this.dailyDepositLimit;
+            return total.add(amount).compareTo(this.dailyDepositLimit) <= 0;
         }
     }
 
-    public void recordWithdraw(final String currencyId, final double amount) {
+    public void recordWithdraw(final String currencyId, final BigDecimal amount) {
         if (dailyWithdrawTotals == null) {
             dailyWithdrawTotals = new ConcurrentHashMap<>();
         }
-        final Double total = this.dailyWithdrawTotals.get(currencyId);
+        final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         if (total == null) {
             this.dailyWithdrawTotals.put(currencyId, amount);
         } else {
-            this.dailyWithdrawTotals.put(currencyId, total + amount);
+            this.dailyWithdrawTotals.put(currencyId, total.add(amount));
         }
     }
 
-    public void recordDeposit(final String currencyId, final double amount) {
+    public void recordDeposit(final String currencyId, final BigDecimal amount) {
         if (dailyDepositTotals == null) {
             dailyDepositTotals = new ConcurrentHashMap<>();
         }
-        final Double total = this.dailyDepositTotals.get(currencyId);
+        final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         if (total == null) {
             this.dailyDepositTotals.put(currencyId, amount);
         } else {
-            this.dailyDepositTotals.put(currencyId, total + amount);
+            this.dailyDepositTotals.put(currencyId, total.add(amount));
         }
     }
 
-    public double dailyWithdrawTotal(final String currencyId) {
+    public BigDecimal dailyWithdrawTotal(final String currencyId) {
         if (dailyWithdrawTotals == null) {
-            return 0;
+            return BigDecimal.ZERO;
         }
-        final Double total = this.dailyWithdrawTotals.get(currencyId);
-        if (total == null) {
-            return 0D;
-        } else {
-            return total;
-        }
+        final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
+        return total == null ? BigDecimal.ZERO : total;
     }
 
-    public double dailyDepositTotal(final String currencyId) {
+    public BigDecimal dailyDepositTotal(final String currencyId) {
         if (dailyDepositTotals == null) {
-            return 0;
+            return BigDecimal.ZERO;
         }
-        final Double total = this.dailyDepositTotals.get(currencyId);
-        if (total == null) {
-            return 0D;
-        } else {
-            return total;
-        }
+        final BigDecimal total = this.dailyDepositTotals.get(currencyId);
+        return total == null ? BigDecimal.ZERO : total;
     }
 
     @Override
     public int hashCode() {
-        return 31 + uuid.hashCode();
+        return 31 + (uuid == null ? 0 : uuid.hashCode());
     }
 
     @Override
@@ -252,13 +245,8 @@ public class BankMember {
         }
         final BankMember other = (BankMember) obj;
         if (uuid == null) {
-            if (other.uuid != null) {
-                return false;
-            }
-        } else if (!uuid.equals(other.uuid)) {
-            return false;
+            return other.uuid == null;
         }
-        return true;
+        return uuid.equals(other.uuid);
     }
-
 }

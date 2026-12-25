@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.config;
 
+import java.math.BigDecimal;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
@@ -233,20 +234,20 @@ public class EconomySettings extends AbstractConfig {
                 return this.trustedModeEnabled.get();
         }
 
-        public double paymentTaxPercent() {
-                return this.paymentTaxPercent.get();
+        public BigDecimal paymentTaxPercent() {
+                return BigDecimal.valueOf(this.paymentTaxPercent.get());
         }
 
-        public double paymentFeeFixed() {
-                return this.paymentFeeFixed.get();
+        public BigDecimal paymentFeeFixed() {
+                return BigDecimal.valueOf(this.paymentFeeFixed.get());
         }
 
-        public double paymentFeePercent() {
-                return this.paymentFeePercent.get();
+        public BigDecimal paymentFeePercent() {
+                return BigDecimal.valueOf(this.paymentFeePercent.get());
         }
 
-        public double exchangeFeePercent() {
-                return this.exchangeFeePercent.get();
+        public BigDecimal exchangeFeePercent() {
+                return BigDecimal.valueOf(this.exchangeFeePercent.get());
         }
 
         public String exchangeSpreadDestination() {
@@ -257,56 +258,56 @@ public class EconomySettings extends AbstractConfig {
                 return "TREASURY".equalsIgnoreCase(exchangeSpreadDestination());
         }
 
-        public double depositFeePercent() {
-                return this.depositFeePercent.get();
+        public BigDecimal depositFeePercent() {
+                return BigDecimal.valueOf(this.depositFeePercent.get());
         }
 
-        public double withdrawBankFeePercent() {
-                return this.withdrawBankFeePercent.get();
+        public BigDecimal withdrawBankFeePercent() {
+                return BigDecimal.valueOf(this.withdrawBankFeePercent.get());
         }
 
-        public double withdrawItemFeePercent() {
-                return this.withdrawItemFeePercent.get();
+        public BigDecimal withdrawItemFeePercent() {
+                return BigDecimal.valueOf(this.withdrawItemFeePercent.get());
         }
 
-        public double payMinAmount() {
-                return this.payMinAmount.get();
+        public BigDecimal payMinAmount() {
+                return BigDecimal.valueOf(this.payMinAmount.get());
         }
 
-        public double payMaxAmount() {
-                return this.payMaxAmount.get();
+        public BigDecimal payMaxAmount() {
+                return BigDecimal.valueOf(this.payMaxAmount.get());
         }
 
-        public double payDailyLimit() {
-                return this.payDailyLimit.get();
+        public BigDecimal payDailyLimit() {
+                return BigDecimal.valueOf(this.payDailyLimit.get());
         }
 
         public int payDailyCount() {
                 return this.payDailyCount.get();
         }
 
-        public double exchangeMinAmount() {
-                return this.exchangeMinAmount.get();
+        public BigDecimal exchangeMinAmount() {
+                return BigDecimal.valueOf(this.exchangeMinAmount.get());
         }
 
-        public double exchangeMaxAmount() {
-                return this.exchangeMaxAmount.get();
+        public BigDecimal exchangeMaxAmount() {
+                return BigDecimal.valueOf(this.exchangeMaxAmount.get());
         }
 
-        public double exchangeDailyLimit() {
-                return this.exchangeDailyLimit.get();
+        public BigDecimal exchangeDailyLimit() {
+                return BigDecimal.valueOf(this.exchangeDailyLimit.get());
         }
 
-        public double withdrawMinAmount() {
-                return this.withdrawMinAmount.get();
+        public BigDecimal withdrawMinAmount() {
+                return BigDecimal.valueOf(this.withdrawMinAmount.get());
         }
 
-        public double withdrawMaxAmount() {
-                return this.withdrawMaxAmount.get();
+        public BigDecimal withdrawMaxAmount() {
+                return BigDecimal.valueOf(this.withdrawMaxAmount.get());
         }
 
-        public double confirmThresholdAmount() {
-                return this.confirmThresholdAmount.get();
+        public BigDecimal confirmThresholdAmount() {
+                return BigDecimal.valueOf(this.confirmThresholdAmount.get());
         }
 
         public int confirmTimeoutSeconds() {
@@ -349,24 +350,24 @@ public class EconomySettings extends AbstractConfig {
                 return Math.max(20, this.bankAuditCap.get());
         }
 
-        public double bankInterestPercent() {
-                return this.bankInterestPercent.get();
+        public BigDecimal bankInterestPercent() {
+                return BigDecimal.valueOf(this.bankInterestPercent.get());
         }
 
         public int bankInterestInterval() {
                 return this.bankInterestInterval.get();
         }
 
-        public double bankInterestCap() {
-                return this.bankInterestCap.get();
+        public BigDecimal bankInterestCap() {
+                return BigDecimal.valueOf(this.bankInterestCap.get());
         }
 
-        public double bankUpkeepPercent() {
-                return this.bankUpkeepPercent.get();
+        public BigDecimal bankUpkeepPercent() {
+                return BigDecimal.valueOf(this.bankUpkeepPercent.get());
         }
 
-        public double bankUpkeepCap() {
-                return this.bankUpkeepCap.get();
+        public BigDecimal bankUpkeepCap() {
+                return BigDecimal.valueOf(this.bankUpkeepCap.get());
         }
 
         public int bankUpkeepInterval() {
@@ -409,22 +410,23 @@ public class EconomySettings extends AbstractConfig {
                 return SalaryMode.from(this.salaryMode.get());
         }
 
-        public double salaryRoleAmount(final BankPerm.Role role) {
+        public BigDecimal salaryRoleAmount(final BankPerm.Role role) {
                 if (role == null) {
-                        return 0D;
+                        return BigDecimal.ZERO;
                 }
-                return switch (role) {
+                final double value = switch (role) {
                         case OWNER -> this.salaryRoleOwner.get();
                         case MANAGER -> this.salaryRoleManager.get();
                         case MEMBER -> this.salaryRoleMember.get();
                 };
+                return BigDecimal.valueOf(value);
         }
 
-        public void setSalaryRoleAmount(final BankPerm.Role role, final double amount) {
+        public void setSalaryRoleAmount(final BankPerm.Role role, final BigDecimal amount) {
                 if (role == null) {
                         return;
                 }
-                final double value = Math.max(0D, amount);
+                final double value = amount == null ? 0D : Math.max(0D, amount.doubleValue());
                 switch (role) {
                         case OWNER -> this.salaryRoleOwner.set(value);
                         case MANAGER -> this.salaryRoleManager.set(value);
@@ -432,10 +434,11 @@ public class EconomySettings extends AbstractConfig {
                 }
         }
 
-        public Map<BankPerm.Role, Double> salaryRoleAmounts() {
-                final Map<BankPerm.Role, Double> map = new EnumMap<>(BankPerm.Role.class);
+        public Map<BankPerm.Role, BigDecimal> salaryRoleAmounts() {
+                final Map<BankPerm.Role, BigDecimal> map = new EnumMap<>(BankPerm.Role.class);
                 for (final BankPerm.Role role : BankPerm.Role.values()) {
-                        map.put(role, Math.max(0D, this.salaryRoleAmount(role)));
+                        final BigDecimal amount = this.salaryRoleAmount(role);
+                        map.put(role, amount.signum() < 0 ? BigDecimal.ZERO : amount);
                 }
                 return map;
         }
@@ -448,12 +451,12 @@ public class EconomySettings extends AbstractConfig {
                 return this.dailyRewardCurrency.get();
         }
 
-        public double dailyRewardAmount() {
-                return this.dailyRewardAmount.get();
+        public BigDecimal dailyRewardAmount() {
+                return BigDecimal.valueOf(this.dailyRewardAmount.get());
         }
 
-        public double alertLargeAmount() {
-                return this.alertLargeAmount.get();
+        public BigDecimal alertLargeAmount() {
+                return BigDecimal.valueOf(this.alertLargeAmount.get());
         }
 
         public int alertRapidCount() {
@@ -530,19 +533,19 @@ public class EconomySettings extends AbstractConfig {
                         this.salaryMode.set(mode.name());
                 }
                 for (final BankPerm.Role role : BankPerm.Role.values()) {
-                        final double value = this.salaryRoleAmount(role);
-                        if (!Double.isFinite(value) || value < 0D) {
+                        final BigDecimal value = this.salaryRoleAmount(role);
+                        if (value == null || value.signum() < 0) {
                                 warn.accept("Rewards.Salary.Roles." + role.name() + " was invalid; clamped to 0.");
-                                this.setSalaryRoleAmount(role, 0D);
+                                this.setSalaryRoleAmount(role, BigDecimal.ZERO);
                         }
                 }
         }
 
         private static void clampWarn(final String name, final ConfigProperty<Double> prop, final double min,
                         final double max, final java.util.function.Consumer<String> warn) {
-                final double v = prop.get();
-                if (!Double.isFinite(v) || v < min || v > max) {
-                        final double nv = !Double.isFinite(v) ? min : Math.max(min, Math.min(max, v));
+                final Double v = prop.get();
+                if (v == null || v < min || v > max) {
+                        final double nv = v == null ? min : Math.max(min, Math.min(max, v));
                         warn.accept(name + " was out of range; clamped to " + nv + ".");
                         prop.set(nv);
                 }

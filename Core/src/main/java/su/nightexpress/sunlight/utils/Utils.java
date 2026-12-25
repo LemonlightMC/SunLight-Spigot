@@ -83,6 +83,13 @@ public class Utils {
     return Math.round(v * 100D) / 100D;
   }
 
+  public static java.math.BigDecimal round2(final java.math.BigDecimal value) {
+    if (value == null) {
+      return java.math.BigDecimal.ZERO;
+    }
+    return value.setScale(2, java.math.RoundingMode.HALF_UP);
+  }
+
   public static <T extends Enum<T>> T enumValueOf(String str, Class<T> type) {
     try {
       return str == null ? null : Enum.valueOf(type, str.toUpperCase(Locale.ROOT));

@@ -617,6 +617,15 @@ public class EconomyLang extends Lang {
                         .chatMessage(SOFT_RED.wrap("Invalid value: %error%"));
         public static final MessageLocale ADMIN_CURRENCY_UPDATED = LangEntry.builder("Economy.Admin.CurrencyUpdated")
                         .chatMessage(GREEN.wrap("Updated currency %currency% field %field%."));
+        public static final MessageLocale ADMIN_PLAYER_ONLY = LangEntry.builder("Economy.Admin.PlayerOnly")
+                        .chatMessage(SOFT_RED.wrap("This command can only be used by players."));
+        public static final MessageLocale ADMIN_CURRENCY_ITEM_SET = LangEntry
+                        .builder("Economy.Admin.CurrencyItemSet")
+                        .chatMessage(GREEN.wrap("Updated item %field% of currency %currency% to %value%."));
+        public static final MessageLocale BEDROCK_CURRENCY_ITEM_USAGE = LangEntry
+                        .builder("Economy.Bedrock.CurrencyItemUsage")
+                        .chatMessage(YELLOW.wrap("Use: ") + WHITE.wrap(
+                                        "/eco currency edit %currency% <field> <value>"));
         public static final MessageLocale ADMIN_CURRENCIES = LangEntry.builder("Economy.Admin.Currencies")
                         .chatMessage(GOLD.wrap("Currencies: ") + WHITE.wrap("%list%"));
         public static final MessageLocale ADMIN_BANKS_USAGE = LangEntry.builder("Economy.Admin.BanksUsage")

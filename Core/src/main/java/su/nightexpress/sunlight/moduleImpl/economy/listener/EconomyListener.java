@@ -1,5 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.listener;
 
+import java.math.BigDecimal;
+
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -9,6 +11,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import su.nightexpress.nightcore.manager.AbstractListener;
@@ -45,16 +48,14 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
         if (meta == null) {
             return;
         }
+        final PersistentDataContainer pdc = meta.getPersistentDataContainer();
         final Currency currency = module.service()
-                .resolveCurrency(
-                        meta.getPersistentDataContainer().get(Currency.KEY_CURRENCY, PersistentDataType.STRING));
+                .resolveCurrency(pdc.get(Currency.KEY_CURRENCY, PersistentDataType.STRING));
         if (currency == null) {
             return;
         }
-        final Double amount = meta.getPersistentDataContainer().get(
-                Currency.KEY_AMOUNT,
-                PersistentDataType.DOUBLE);
-        if (amount == null || amount <= 0D || !Double.isFinite(amount)) {
+        final BigDecimal amount = readAmount(pdc);
+        if (amount == null || amount.signum() <= 0) {
             return;
         }
 
@@ -72,6 +73,23 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
             result.sendMessage(module, player);
         }
         event.setCancelled(true);
+    }
+
+    private static BigDecimal readAmount(final PersistentDataContainer pdc) {
+        final String raw = pdc.get(Currency.KEY_AMOUNT, PersistentDataType.STRING);
+        if (raw != null && !raw.isBlank()) {
+            try {
+                return new BigDecimal(raw.trim());
+            }
+            catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        final Double legacy = pdc.get(Currency.KEY_AMOUNT, PersistentDataType.DOUBLE);
+        if (legacy == null || !Double.isFinite(legacy)) {
+            return null;
+        }
+        return BigDecimal.valueOf(legacy);
     }
 
     @EventHandler

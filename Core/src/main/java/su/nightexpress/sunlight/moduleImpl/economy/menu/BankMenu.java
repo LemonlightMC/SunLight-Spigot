@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.menu;
 
+import java.math.BigDecimal;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -156,9 +157,9 @@ public class BankMenu extends AbstractMenu {
                                         return;
                                 final ClickType click = e.getEvent().getClick();
                                 if (click.isShiftClick() && click.isLeftClick()) {
-                                        final double amount = module.service().getAccount(player.getUniqueId())
+                                        final BigDecimal amount = module.service().getAccount(player.getUniqueId())
                                                         .getBalance(c);
-                                        if (amount <= 0D) {
+                                        if (amount .signum() <= 0) {
                                                 module.sendPrefixed(EconomyLang.ERROR_NO_FUNDS_DEPOSIT, player);
                                                 return;
                                         }
@@ -174,8 +175,8 @@ public class BankMenu extends AbstractMenu {
                                         return;
                                 }
                                 if (click.isShiftClick() && click.isRightClick()) {
-                                        final double amount = b.getBalance(c);
-                                        if (amount <= 0D) {
+                                        final BigDecimal amount = b.getBalance(c);
+                                        if (amount .signum() <= 0) {
                                                 module.sendPrefixed(EconomyLang.ERROR_NO_FUNDS_WITHDRAW, player);
                                                 return;
                                         }
@@ -231,8 +232,8 @@ public class BankMenu extends AbstractMenu {
                                 bank.upkeepCap(), bank.upkeepCap(),
                                 module.settings().bankUpkeepCap(), Material.HOPPER_MINECART);
                 this.addSettingItem(list, player, bank, 40, "audit_cap", "Audit Cap",
-                                bank.auditCap(), bank.auditCap(),
-                                module.settings().bankAuditCap(), Material.WRITABLE_BOOK);
+                                BigDecimal.valueOf(bank.auditCap()), BigDecimal.valueOf(bank.auditCap()),
+                                BigDecimal.valueOf(module.settings().bankAuditCap()), Material.WRITABLE_BOOK);
                 this.addAuditToggleItem(list, player, bank, 41);
                 this.addSettingItem(list, player, bank, 42, "salary_owner", "Salary Owner",
                                 bank.salaryAmount(Role.OWNER),
@@ -356,11 +357,11 @@ public class BankMenu extends AbstractMenu {
 
         private void addSettingItem(final List<MenuItem> list, final Player player, final BankAccount bank,
                         final int slot,
-                        final String field, final String label, final double override, final double effective,
-                        final double global, final Material material) {
+                        final String field, final String label, final BigDecimal override, final BigDecimal effective,
+                        final BigDecimal global, final Material material) {
                 final boolean admin = player.hasPermission(EconomyPerms.COMMAND_BANK_ADMIN);
                 final List<String> lore = new ArrayList<>();
-                lore.add(GRAY.wrap("Override: ") + WHITE.wrap(override < 0D ? "inherit" : String.valueOf(override)));
+                lore.add(GRAY.wrap("Override: ") + WHITE.wrap(override .signum() < 0 ? "inherit" : String.valueOf(override)));
                 lore.add(GRAY.wrap("Effective: ") + WHITE.wrap(formatSettingValue(field, effective)));
                 lore.add(GRAY.wrap("Global: ") + WHITE.wrap(formatSettingValue(field, global)));
                 lore.add("");
@@ -425,8 +426,8 @@ public class BankMenu extends AbstractMenu {
                                 .slots(slot).build());
         }
 
-        private String formatSettingValue(final String field, final double value) {
-                if (value < 0D) {
+        private String formatSettingValue(final String field, final BigDecimal value) {
+                if (value .signum() < 0) {
                         return field.endsWith("_cap") ? "unlimited" : "inherit";
                 }
                 return String.valueOf(value);
@@ -460,8 +461,8 @@ public class BankMenu extends AbstractMenu {
                                 .with("%fee%", () -> currency.format(res.fee)));
         }
 
-        private String formatLimit(final double value) {
-                return value < 0D ? "unlimited" : String.valueOf(value);
+        private String formatLimit(final BigDecimal value) {
+                return value .signum() < 0 ? "unlimited" : String.valueOf(value);
         }
 
         @Override

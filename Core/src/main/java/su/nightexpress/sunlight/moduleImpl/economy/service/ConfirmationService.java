@@ -1,6 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
-import su.nightexpress.nightcore.util.NumberUtil;
+import java.math.BigDecimal;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankDepositConfirmDialog;
@@ -32,13 +32,13 @@ public class ConfirmationService {
         public final Runnable action;
         public final long expiresAt;
         public final Currency currency;
-        public final double gross;
-        public final double fee;
-        public final double tax;
-        public final double net;
+        public final BigDecimal gross;
+        public final BigDecimal fee;
+        public final BigDecimal tax;
+        public final BigDecimal net;
 
         public ConfirmationPending(final TransactionType type, final EconomyAccount actor,
-                final Currency currency, final double gross, final double fee, final double tax, final double net,
+                final Currency currency, final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net,
                 final Runnable action,
                 final long expiresAt) {
             this.token = UUID.randomUUID().toString();
@@ -63,7 +63,7 @@ public class ConfirmationService {
 
         public ConfirmationTransferPlayerPending(final TransactionType type, final EconomyAccount actor,
                 final EconomyAccount target, final Currency currency,
-                final double gross, final double fee, final double tax, final double net, final Runnable action,
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action,
                 final long expiresAt) {
             super(type, actor, currency, gross, fee, tax, net, action, expiresAt);
             this.target = target;
@@ -75,7 +75,7 @@ public class ConfirmationService {
 
         public ConfirmationBankPlayerTransferPending(final TransactionType type, final EconomyAccount actor,
                 final BankAccount bank, final Currency currency,
-                final double gross, final double fee, final double tax, final double net, final Runnable action,
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action,
                 final long expiresAt) {
             super(type, actor, currency, gross, fee, tax, net, action, expiresAt);
             this.bank = bank;
@@ -84,13 +84,13 @@ public class ConfirmationService {
 
     public static class ConfirmationExchangePending extends ConfirmationPending {
         public final Currency targetCurrency;
-        public final double spread;
-        public final double rate;
+        public final BigDecimal spread;
+        public final BigDecimal rate;
 
         public ConfirmationExchangePending(final TransactionType type, final EconomyAccount actor,
                 final Currency currentCurrency, final Currency targetCurrency,
-                final double gross, final double fee, final double tax, final double net, final double spread,
-                final double rate, final Runnable action,
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final BigDecimal spread,
+                final BigDecimal rate, final Runnable action,
                 final long expiresAt) {
             super(type, actor, currentCurrency, gross, fee, tax, net, action, expiresAt);
             this.targetCurrency = targetCurrency;
@@ -103,7 +103,7 @@ public class ConfirmationService {
 
         public ConfirmationItemWithdrawPending(final TransactionType type, final EconomyAccount actor,
                 final Currency currency,
-                final double gross, final double fee, final double tax, final double net, final Runnable action,
+                final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action,
                 final long expiresAt) {
             super(type, actor, currency, gross, fee, tax, net, action, expiresAt);
         }
@@ -133,7 +133,7 @@ public class ConfirmationService {
     public ConfirmationBankPlayerTransferPending createBankWithdraw(final EconomyAccount actor,
             final BankAccount bank,
             final Currency currency,
-            final double gross, final double fee, final double tax, final double net, final Runnable action) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action) {
         final ConfirmationBankPlayerTransferPending p = new ConfirmationBankPlayerTransferPending(
                 TransactionType.BANK_WITHDRAW, actor,
                 bank, currency,
@@ -146,7 +146,7 @@ public class ConfirmationService {
     public ConfirmationBankPlayerTransferPending createBankDeposit(final EconomyAccount actor,
             final BankAccount bank,
             final Currency currency,
-            final double gross, final double fee, final double tax, final double net, final Runnable action) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action) {
         final ConfirmationBankPlayerTransferPending p = new ConfirmationBankPlayerTransferPending(
                 TransactionType.BANK_DEPOSIT, actor,
                 bank, currency,
@@ -158,7 +158,7 @@ public class ConfirmationService {
 
     public ConfirmationTransferPlayerPending createTransferPlayer(final EconomyAccount from, final EconomyAccount to,
             final Currency currency,
-            final double gross, final double fee, final double tax, final double net, final Runnable action) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action) {
         final ConfirmationTransferPlayerPending p = new ConfirmationTransferPlayerPending(TransactionType.PAY,
                 from, to, currency,
                 gross, fee, tax, net, action,
@@ -169,8 +169,8 @@ public class ConfirmationService {
 
     public ConfirmationExchangePending createExchange(final EconomyAccount actor, final Currency currentCurrency,
             final Currency targetCurrency,
-            final double gross, final double fee, final double tax, final double net, final double spread,
-            final double rate, final Runnable action) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final BigDecimal spread,
+            final BigDecimal rate, final Runnable action) {
         final ConfirmationExchangePending p = new ConfirmationExchangePending(TransactionType.EXCHANGE, actor,
                 currentCurrency, targetCurrency,
                 gross, fee, tax, net, spread, rate, action,
@@ -180,7 +180,7 @@ public class ConfirmationService {
     }
 
     public ConfirmationItemWithdrawPending createItemWithdraw(final EconomyAccount actor, final Currency currency,
-            final double gross, final double fee, final double tax, final double net, final Runnable action) {
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final Runnable action) {
         final ConfirmationItemWithdrawPending p = new ConfirmationItemWithdrawPending(
                 TransactionType.ITEM_WITHDRAW, actor,
                 currency,
@@ -283,8 +283,8 @@ public class ConfirmationService {
         this.module.sendPrefixed(EconomyLang.CONFIRM_SUMMARY, player, b -> b
                 .with("%operation%", () -> String.valueOf(pending.type))
                 .with("%gross%", () -> this.formatConfirmAmount(pending, pending.gross))
-                .with("%fee%", () -> NumberUtil.format(pending.fee))
-                .with("%tax%", () -> NumberUtil.format(pending.tax))
+                .with("%fee%", () -> this.formatConfirmAmount(pending, pending.fee))
+                .with("%tax%", () -> this.formatConfirmAmount(pending, pending.tax))
                 .with("%net%", () -> this.formatConfirmAmount(pending, pending.net)));
     }
 
@@ -308,12 +308,19 @@ public class ConfirmationService {
         this.module.sendPrefixed(EconomyLang.CONFIRM_SUMMARY, player, b -> b
                 .with("%operation%", () -> String.valueOf(pending.type))
                 .with("%gross%", () -> this.formatConfirmAmount(pending, pending.gross))
-                .with("%fee%", () -> NumberUtil.format(pending.fee))
-                .with("%tax%", () -> NumberUtil.format(pending.tax))
+                .with("%fee%", () -> this.formatConfirmAmount(pending, pending.fee))
+                .with("%tax%", () -> this.formatConfirmAmount(pending, pending.tax))
                 .with("%net%", () -> this.formatConfirmAmount(pending, pending.net)));
     }
 
-    private String formatConfirmAmount(final ConfirmationPending pending, final double amount) {
-        return pending.currency == null ? NumberUtil.format(amount) : pending.currency.format(amount);
+    private String formatConfirmAmount(final ConfirmationPending pending, final BigDecimal amount) {
+        if (pending.currency != null) {
+            return pending.currency.format(amount);
+        }
+        if (amount == null) {
+            return "0";
+        }
+        final BigDecimal v = amount.stripTrailingZeros();
+        return (v.scale() < 0 ? v.setScale(0) : v).toPlainString();
     }
 }

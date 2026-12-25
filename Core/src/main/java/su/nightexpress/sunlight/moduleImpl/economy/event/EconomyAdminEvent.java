@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.event;
 
+import java.math.BigDecimal;
 import org.bukkit.event.HandlerList;
 
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
@@ -18,9 +19,9 @@ public class EconomyAdminEvent extends AbstractEconomyTransactionEvent {
 
     public EconomyAdminEvent(final TransactionType type, final UUID fromId, final String fromName,
             final UUID toId, final String toName, final Currency currency,
-            final double gross, final double net, final String reason) {
+            final BigDecimal gross, final BigDecimal net, final String reason) {
         super(type == null ? TransactionType.ADMIN_GIVE : type, fromId, fromName, toId, toName, currency,
-                gross, 0D, 0D, net, reason);
+                gross, BigDecimal.ZERO, BigDecimal.ZERO, net, reason);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.menu;
 
+import java.math.BigDecimal;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -96,7 +97,7 @@ public class WalletMenu extends AbstractMenu {
                 for (final Currency c : currencies) {
                         if (slot >= 36)
                                 break;
-                        final double bal = acc.getBalance(c);
+                        final BigDecimal bal = acc.getBalance(c);
                         final List<String> lore = new ArrayList<>();
                         lore.add(GRAY.wrap("Balance: ") + GREEN.wrap(c.format(bal)));
                         lore.add(GRAY.wrap("Rate: ") + WHITE.wrap(String.valueOf(c.exchangeRate())));

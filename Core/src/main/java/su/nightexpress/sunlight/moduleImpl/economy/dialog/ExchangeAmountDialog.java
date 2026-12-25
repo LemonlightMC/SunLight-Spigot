@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.dialog;
 
+import java.math.BigDecimal;
 import static su.nightexpress.sunlight.moduleImpl.economy.command.EconomyCommandUtil.handleResult;
 
 import org.bukkit.entity.Player;
@@ -51,8 +52,8 @@ public class ExchangeAmountDialog extends Dialog<ExchangeAmountDialog.Data> {
                 .handleResponse(DialogActions.OK, (viewer, identifier, nbtHolder) -> {
                     final String raw = nbtHolder.getText(JSON_AMOUNT).orElse("");
                     try {
-                        final double amount = Double.parseDouble(raw.replace(",", "."));
-                        if (amount <= 0D) {
+                        final BigDecimal amount = new BigDecimal(raw.replace(",", "."));
+                        if (amount .signum() <= 0) {
                             throw new NumberFormatException();
                         }
                         viewer.callback();

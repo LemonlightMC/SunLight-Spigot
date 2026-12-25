@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashSet;
@@ -18,15 +19,16 @@ public class PlayerAccount extends EconomyAccount {
 
     // Compact daily counters: key = "TYPE|currency".
     private long dailyDay;
-    private final ConcurrentHashMap<String, Double> dailyAmounts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, BigDecimal> dailyAmounts = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Integer> dailyCounts = new ConcurrentHashMap<>();
 
     private volatile UUID selectedBankId = null;
 
-    // Persisted (serialized with the account) so the daily reward survives restarts.
+    // Persisted (serialized with the account) so the daily reward survives
+    // restarts.
     private volatile long lastDailyRewardAt = 0L;
 
-    private volatile double salaryOverrideAmount = 0;
+    private volatile BigDecimal salaryOverrideAmount = null;
     private volatile Currency salaryOverrideCurrency = null;
 
     // No-arg constructor for Gson deserialization.
@@ -40,55 +42,57 @@ public class PlayerAccount extends EconomyAccount {
         this.dailyDay = currentDay();
     }
 
-    public EconomyResult<?> deposit(final Currency currency, final double amount) {
-        if (amount <= 0D || !Double.isFinite(amount)) {
+    public EconomyResult<?> deposit(final Currency currency, final BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
             return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
         }
         if (currency == null) {
             return EconomyResult.fail(EconomyLang.ERROR_UNKNOWN_CURRENCY);
         }
         synchronized (this) {
-            final double current = this.balances.getOrDefault(currency.id(), 0D);
-            final double next = current + amount;
-            if (!Double.isFinite(next) || next > currency.maxBalance()) {
+            final BigDecimal current = this.balances.getOrDefault(currency, BigDecimal.ZERO);
+            final BigDecimal next = current.add(amount);
+            if (next.compareTo(currency.maxBalance()) > 0) {
                 return EconomyResult.fail(EconomyLang.ERROR_MAX_BALANCE, TransactionType.DEPOSIT, this.id,
                         name, currency, amount,
-                        0D, 0D, next);
+                        BigDecimal.ZERO, BigDecimal.ZERO, next);
             }
-            final double normalizedNext = currency.normalize(next);
+            final BigDecimal normalizedNext = currency.normalize(next);
             this.balances.put(currency, normalizedNext);
             this.dirty = true;
-            return EconomyResult.ok(TransactionType.DEPOSIT, this.id, name, currency, amount, 0D, 0D,
+            return EconomyResult.ok(TransactionType.DEPOSIT, this.id, name, currency, amount, BigDecimal.ZERO,
+                    BigDecimal.ZERO,
                     normalizedNext);
         }
     }
 
-    public EconomyResult<?> withdraw(final Currency currency, final double amount, final boolean withTaxes) {
-        if (amount <= 0D || !Double.isFinite(amount)) {
+    public EconomyResult<?> withdraw(final Currency currency, final BigDecimal amount, final boolean withTaxes) {
+        if (amount == null || amount.signum() <= 0) {
             return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
         }
         if (currency == null) {
             return EconomyResult.fail(EconomyLang.ERROR_UNKNOWN_CURRENCY);
         }
         synchronized (this) {
-            final double current = this.balances.getOrDefault(currency.id(), 0D);
-            final double next = current - amount;
-            if (!Double.isFinite(next) || next < currency.minBalance()) {
+            final BigDecimal current = this.balances.getOrDefault(currency, BigDecimal.ZERO);
+            final BigDecimal next = current.subtract(amount);
+            if (next.compareTo(currency.minBalance()) < 0) {
                 return EconomyResult.fail(EconomyLang.ERROR_INSUFFICIENT_FUNDS, TransactionType.WITHDRAW, this.id,
                         name, currency, amount,
-                        0D, 0D, next);
+                        BigDecimal.ZERO, BigDecimal.ZERO, next);
             }
-            final double normalizedNext = currency.normalize(next);
+            final BigDecimal normalizedNext = currency.normalize(next);
             this.balances.put(currency, normalizedNext);
             this.dirty = true;
-            return EconomyResult.ok(TransactionType.WITHDRAW, this.id, name, currency, amount, 0D, 0D,
+            return EconomyResult.ok(TransactionType.WITHDRAW, this.id, name, currency, amount, BigDecimal.ZERO,
+                    BigDecimal.ZERO,
                     normalizedNext);
         }
     }
 
-    public EconomyResult<?> transfer(final Currency currency, final double amount, final PlayerAccount target,
+    public EconomyResult<?> transfer(final Currency currency, final BigDecimal amount, final PlayerAccount target,
             final boolean withTaxes) {
-        if (amount <= 0D || !Double.isFinite(amount)) {
+        if (amount == null || amount.signum() <= 0) {
             return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
         }
         if (currency == null) {
@@ -98,15 +102,15 @@ public class PlayerAccount extends EconomyAccount {
             return EconomyResult.fail(EconomyLang.ERROR_TARGET_NOT_FOUND);
         }
         synchronized (target) {
-            final double targetCurrent = target.balances.getOrDefault(currency.id(), 0D);
-            final double targetNext = currency.normalize(targetCurrent + amount);
+            final BigDecimal targetCurrent = target.balances.getOrDefault(currency, BigDecimal.ZERO);
+            final BigDecimal targetNext = currency.normalize(targetCurrent.add(amount));
 
-            double currentNext = this.balances.getOrDefault(currency.id(), 0D);
-            currentNext = currentNext - (targetNext - targetCurrent);
-            if (currentNext < currency.minBalance()) {
+            BigDecimal currentNext = this.balances.getOrDefault(currency, BigDecimal.ZERO);
+            currentNext = currentNext.subtract(targetNext.subtract(targetCurrent));
+            if (currentNext.compareTo(currency.minBalance()) < 0) {
                 return EconomyResult.fail(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
                         TransactionType.PAY, this.id, name, currency,
-                        amount, 0D, 0D, currentNext);
+                        amount, BigDecimal.ZERO, BigDecimal.ZERO, currentNext);
             }
             currentNext = currency.normalize(currentNext);
             this.balances.put(currency, currentNext);
@@ -114,7 +118,8 @@ public class PlayerAccount extends EconomyAccount {
 
             target.balances.put(currency, targetNext);
             target.dirty = true;
-            return EconomyResult.ok(TransactionType.PAY, this.id, name, currency, amount, 0d, 0d,
+            return EconomyResult.ok(TransactionType.PAY, this.id, name, currency, amount, BigDecimal.ZERO,
+                    BigDecimal.ZERO,
                     currentNext);
         }
     }
@@ -130,6 +135,10 @@ public class PlayerAccount extends EconomyAccount {
 
     public Set<UUID> trusted() {
         return new HashSet<>(trusted);
+    }
+
+    public int trustedCount() {
+        return trusted.size();
     }
 
     public boolean isTrusted(final UUID uuid) {
@@ -178,7 +187,7 @@ public class PlayerAccount extends EconomyAccount {
         this.dirty = true;
     }
 
-    public Double salaryOverrideAmount() {
+    public BigDecimal salaryOverrideAmount() {
         return this.salaryOverrideAmount;
     }
 
@@ -187,23 +196,26 @@ public class PlayerAccount extends EconomyAccount {
     }
 
     public boolean hasSalaryOverride() {
-        return this.salaryOverrideAmount != 0;
+        return this.salaryOverrideAmount != null;
     }
 
-    public void setSalaryOverride(double amount, final Currency currency) {
-        amount = Math.max(0D, amount);
+    public void setSalaryOverride(final BigDecimal amount, final Currency currency) {
         if (Objects.equals(this.salaryOverrideAmount, amount)
                 && Objects.equals(this.salaryOverrideCurrency, currency)) {
             return;
         }
-        this.salaryOverrideAmount = amount;
+        this.salaryOverrideAmount = amount.compareTo(BigDecimal.ZERO) <= 0 ? null : amount;
         this.salaryOverrideCurrency = currency;
         this.dirty = true;
     }
 
     public void clearSalaryOverride() {
-        if (this.salaryOverrideAmount != 0) {
-            this.salaryOverrideAmount = 0;
+        if (this.salaryOverrideAmount != null) {
+            this.salaryOverrideAmount = null;
+            this.dirty = true;
+        }
+        if (this.salaryOverrideCurrency != null) {
+            this.salaryOverrideCurrency = null;
             this.dirty = true;
         }
     }
@@ -234,20 +246,20 @@ public class PlayerAccount extends EconomyAccount {
         this.dirty = true;
     }
 
-    public synchronized void recordDaily(final TransactionType type, final String currencyId, final double gross) {
-        if (!Double.isFinite(gross) || gross < 0D) {
+    public synchronized void recordDaily(final TransactionType type, final String currencyId, final BigDecimal gross) {
+        if (gross == null || gross.signum() < 0) {
             return;
         }
         ensureDailyDay();
         final String key = dayKey(type, currencyId);
-        this.dailyAmounts.merge(key, gross, Double::sum);
+        this.dailyAmounts.merge(key, gross, BigDecimal::add);
         this.dailyCounts.merge(key, 1, Integer::sum);
         this.dirty = true;
     }
 
-    public synchronized double dailyTotal(final TransactionType type, final String currencyId) {
+    public synchronized BigDecimal dailyTotal(final TransactionType type, final String currencyId) {
         ensureDailyDay();
-        return this.dailyAmounts.getOrDefault(dayKey(type, currencyId), 0D);
+        return this.dailyAmounts.getOrDefault(dayKey(type, currencyId), BigDecimal.ZERO);
     }
 
     public synchronized int dailyCount(final TransactionType type, final String currencyId) {

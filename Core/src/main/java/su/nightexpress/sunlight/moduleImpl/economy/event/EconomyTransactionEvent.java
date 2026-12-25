@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.event;
 
+import java.math.BigDecimal;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
@@ -55,19 +56,19 @@ public class EconomyTransactionEvent extends Event implements Cancellable {
         return record.currencyId();
     }
 
-    public double gross() {
+    public BigDecimal gross() {
         return record.gross();
     }
 
-    public double fee() {
+    public BigDecimal fee() {
         return record.fee();
     }
 
-    public double tax() {
+    public BigDecimal tax() {
         return record.tax();
     }
 
-    public double net() {
+    public BigDecimal net() {
         return record.net();
     }
 

@@ -1,5 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -43,7 +45,7 @@ public class EconomyService {
     private final EconomyDataManager dataManager;
 
     private BankAccount treasuryBank;
-    private final Map<String, List<Map.Entry<UUID, Double>>> baltopCache = new ConcurrentHashMap<>();
+    private final Map<String, List<Map.Entry<UUID, BigDecimal>>> baltopCache = new ConcurrentHashMap<>();
     private final Map<UUID, List<PayRequest>> payRequests = new ConcurrentHashMap<>();
 
     public EconomyService(final EconomyModule module) {
@@ -93,7 +95,7 @@ public class EconomyService {
     }
 
     public PayRequest createPayRequest(final UUID from, final String fromName, final UUID to, final String toName,
-            final Currency currency, final double amount) {
+            final Currency currency, final BigDecimal amount) {
         final PayRequest req = new PayRequest(from, fromName, to, toName, currency, amount, 15 * 60 * 1000L);
         payRequests.compute(to, (u, requests) -> {
             if (requests == null) {
@@ -136,30 +138,31 @@ public class EconomyService {
         return payRequests.getOrDefault(to, null);
     }
 
-    public double fee(final double amount, final double percent, final double fixed) {
-        final double safePercent = Double.isFinite(percent) ? percent : 0D;
-        final double safeFixed = Double.isFinite(fixed) ? fixed : 0D;
-        final double value = amount * safePercent / 100D + safeFixed;
-        if (!Double.isFinite(value)) {
-            return 0D;
+    public BigDecimal fee(final BigDecimal amount, final BigDecimal percent, final BigDecimal fixed) {
+        final BigDecimal safePercent = percent == null ? BigDecimal.ZERO : percent;
+        final BigDecimal safeFixed = fixed == null ? BigDecimal.ZERO : fixed;
+        final BigDecimal base = amount == null ? BigDecimal.ZERO : amount;
+        final BigDecimal value = base.multiply(safePercent).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP).add(safeFixed);
+        if (value.signum() <= 0) {
+            return BigDecimal.ZERO;
         }
-        return Utils.round2(Math.max(0D, value));
+        return Utils.round2(value);
     }
 
-    public boolean needsConfirm(final UUID actor, final double gross, final boolean bypass) {
+    public boolean needsConfirm(final UUID actor, final BigDecimal gross, final boolean bypass) {
         if (bypass) {
             return false;
         }
-        final double th = settings.confirmThresholdAmount();
-        return th > 0D && gross >= th;
+        final BigDecimal th = settings.confirmThresholdAmount();
+        return th != null && th.signum() > 0 && gross != null && gross.compareTo(th) >= 0;
     }
 
-    public void routeToTreasury(final Currency currency, final double amount, final String reason) {
-        if (!settings.isTreasuryEnabled() || amount <= 0D) {
+    public void routeToTreasury(final Currency currency, final BigDecimal amount, final String reason) {
+        if (!settings.isTreasuryEnabled() || amount == null || amount.signum() <= 0) {
             return;
         }
         final BankAccount treasury = getOrCreateTreasury();
-        treasury.setBalance(currency, Utils.round2(treasury.getBalance(currency) + amount));
+        treasury.setBalance(currency, treasury.getBalance(currency).add(amount).setScale(2, RoundingMode.HALF_UP));
         treasury.addAudit("treasury +" + currency.format(amount) + " reason=" + reason, settings.bankAuditCap());
         treasury.markDirty();
         module.bankService().persistBank(treasury);
@@ -180,7 +183,7 @@ public class EconomyService {
     public synchronized EconomyResultTransferPlayer pay(final UUID actor,
             final String actorName, final UUID target, final String targetName,
             final Currency currency,
-            final double gross,
+            final BigDecimal gross,
             final boolean bypassConfirm, final boolean bypassFees) {
         if (currency == null || !currency.isUsable()) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, actor,
@@ -199,7 +202,7 @@ public class EconomyService {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_SELF_PAY, actor, actorName, target,
                     targetName, currency, gross);
         }
-        if (gross <= 0D || gross < currency.minPayAmount() || gross > currency.maxPayAmount()) {
+        if (gross .signum() <= 0 || gross.compareTo(currency.minPayAmount()) < 0 || (currency.maxPayAmount().signum() >= 0 && gross.compareTo(currency.maxPayAmount()) > 0)) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_INVALID_AMOUNT, actor, actorName, target,
                     targetName,
                     currency,
@@ -245,8 +248,8 @@ public class EconomyService {
                     currency,
                     gross);
         }
-        if (settings.payDailyLimit() >= 0D
-                && from.dailyTotal(TransactionType.PAY, currency.id()) + gross > settings.payDailyLimit()) {
+        if (settings.payDailyLimit() .signum() >= 0
+                && from.dailyTotal(TransactionType.PAY, currency.id()).add(gross).compareTo(settings.payDailyLimit()) > 0) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_DAILY_LIMIT, actor, actorName, target,
                     targetName,
                     currency,
@@ -260,21 +263,21 @@ public class EconomyService {
                     gross);
         }
 
-        final double tax = bypassFees ? 0D : Utils.round2(gross * currency.payTaxPercent() / 100D);
-        final double fees = bypassFees ? 0D : fee(gross, currency.payFeePercent(), currency.payFeeFixed());
-        final double totalDebit = Utils.round2(gross + fees + tax);
-        final double net = Utils.round2(gross);
-        if (totalDebit <= 0D || net < 0D) {
+        final BigDecimal tax = bypassFees ? BigDecimal.ZERO : Utils.round2(gross.multiply(currency.payTaxPercent()).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP));
+        final BigDecimal fees = bypassFees ? BigDecimal.ZERO : fee(gross, currency.payFeePercent(), currency.payFeeFixed());
+        final BigDecimal totalDebit = gross.add(fees).add(tax).setScale(2, RoundingMode.HALF_UP);
+        final BigDecimal net = Utils.round2(gross);
+        if (totalDebit .signum() <= 0 || net .signum() < 0) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_INVALID_AMOUNT, actor, actorName, target,
                     targetName, currency,
                     gross, fees, tax, net);
         }
-        if (from.getBalance(currency) + 1e-9 < totalDebit) {
+        if (from.getBalance(currency).compareTo(totalDebit) < 0) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName, target,
                     targetName, currency,
                     gross, fees, tax, net);
         }
-        if (to.getBalance(currency) + net > currency.maxBalance()) {
+        if (to.getBalance(currency).add(net).compareTo(currency.maxBalance()) > 0) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_MAX_BALANCE, actor, actorName, target,
                     targetName, currency,
                     gross, fees, tax, net);
@@ -295,9 +298,9 @@ public class EconomyService {
 
     private synchronized EconomyResultTransferPlayer executePay(final PlayerAccount from,
             final PlayerAccount to,
-            final double totalDebit, final Currency currency,
-            final double gross,
-            final double fees, final double tax, final double net) {
+            final BigDecimal totalDebit, final Currency currency,
+            final BigDecimal gross,
+            final BigDecimal fees, final BigDecimal tax, final BigDecimal net) {
         if (!callEvent(
                 new EconomyPayEvent(from.id(), from.name(), to.id(), to.name(), currency, gross, fees, tax, net))) {
             return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, from, to, currency,
@@ -322,7 +325,7 @@ public class EconomyService {
         persistAccount(from);
         persistAccount(to);
 
-        routeToTreasury(currency, Utils.round2(fees + tax), "pay:" + from.name() + "->" + to.name());
+        routeToTreasury(currency, fees.add(tax).setScale(2, RoundingMode.HALF_UP), "pay:" + from.name() + "->" + to.name());
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.PAY, from, to, currency, gross,
                 fees, tax, net, "pay");
         return EconomyResultTransferPlayer.success(EconomyLang.PAY_SENT, from, to,
@@ -332,9 +335,9 @@ public class EconomyService {
 
     public synchronized EconomyResultAdminTransfer adminGive(final UUID target, final String targetName,
             final Currency currency,
-            final double amount,
+            final BigDecimal amount,
             final String reason) {
-        if (amount <= 0D) {
+        if (amount .signum() <= 0) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.ADMIN_GIVE,
                     target, targetName,
                     currency,
@@ -363,7 +366,7 @@ public class EconomyService {
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_GIVE,
                 EconomyModule.TREASURY_BANK, "SERVER",
                 to.id(), to.name(),
-                currency, amount, 0d, 0d, amount, reason);
+                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
         return EconomyResultAdminTransfer.success(EconomyLang.ADMIN_GIVE,
                 TransactionType.ADMIN_GIVE,
                 to.id(), to.name(), currency, amount).withTransactionId(txId);
@@ -371,9 +374,9 @@ public class EconomyService {
 
     public synchronized EconomyResultAdminTransfer adminTake(final UUID target, final String targetName,
             final Currency currency,
-            final double amount,
+            final BigDecimal amount,
             final String reason) {
-        if (amount <= 0D) {
+        if (amount .signum() <= 0) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.ADMIN_TAKE,
                     target, targetName,
                     currency,
@@ -402,7 +405,7 @@ public class EconomyService {
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_TAKE,
                 EconomyModule.TREASURY_BANK, "SERVER",
                 to.id(), to.name(),
-                currency, amount, 0d, 0d, amount, reason);
+                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
         return EconomyResultAdminTransfer.success(EconomyLang.ADMIN_TAKE,
                 TransactionType.ADMIN_TAKE,
                 to.id(), to.name(), currency, amount).withTransactionId(txId);
@@ -410,7 +413,7 @@ public class EconomyService {
 
     public synchronized EconomyResultAdminTransfer adminSet(final UUID target, final String targetName,
             final Currency currency,
-            final double amount,
+            final BigDecimal amount,
             final String reason) {
         if (currency == null || !currency.isUsable()) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, TransactionType.ADMIN_SET,
@@ -418,13 +421,13 @@ public class EconomyService {
                     currency,
                     amount);
         }
-        if (amount < currency.minBalance()) {
+        if (amount.compareTo(currency.minBalance()) < 0) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_MIN_BALANCE, TransactionType.ADMIN_SET,
                     target, targetName,
                     currency,
                     amount);
         }
-        if (amount > currency.maxBalance()) {
+        if (amount.compareTo(currency.maxBalance()) > 0) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_MAX_BALANCE, TransactionType.ADMIN_SET,
                     target, targetName,
                     currency,
@@ -432,7 +435,7 @@ public class EconomyService {
         }
 
         final PlayerAccount to = getAccount(target);
-        final double net = Math.abs(amount - to.getBalance(currency));
+        final BigDecimal net = amount.subtract(to.getBalance(currency)).abs();
         if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_SET,
                 EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency, amount, net, reason))) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
@@ -444,7 +447,7 @@ public class EconomyService {
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_SET,
                 EconomyModule.TREASURY_BANK, "SERVER",
                 to.id(), to.name(),
-                currency, amount, 0d, 0d, net, reason);
+                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, net, reason);
         return EconomyResultAdminTransfer.success(EconomyLang.ADMIN_SET,
                 TransactionType.ADMIN_SET,
                 to.id(), to.name(), currency, net).withTransactionId(txId);
@@ -461,7 +464,7 @@ public class EconomyService {
         }
 
         final PlayerAccount to = getAccount(target);
-        final double net = Math.abs(currency.startBalance() - to.getBalance(currency));
+        final BigDecimal net = currency.startBalance().subtract(to.getBalance(currency)).abs();
         if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_RESET,
                 EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency,
                 currency.startBalance(), net, reason))) {
@@ -474,7 +477,7 @@ public class EconomyService {
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_RESET,
                 EconomyModule.TREASURY_BANK, "SERVER",
                 to.id(), to.name(),
-                currency, currency.startBalance(), 0d, 0d, net, reason);
+                currency, currency.startBalance(), BigDecimal.ZERO, BigDecimal.ZERO, net, reason);
         return EconomyResultAdminTransfer.success(EconomyLang.ECO_RESET,
                 TransactionType.ADMIN_RESET,
                 to.id(), to.name(), currency, net).withTransactionId(txId);
@@ -484,21 +487,21 @@ public class EconomyService {
             final String reason) {
         final PlayerAccount to = getAccount(target);
         UUID txId = null;
-        double totalNet = 0;
+        BigDecimal totalNet = BigDecimal.ZERO;
         for (final Currency currency : module.dataManager().getCurrencies().values()) {
-            final double net = Math.abs(currency.startBalance() - to.getBalance(currency));
+            final BigDecimal net = currency.startBalance().subtract(to.getBalance(currency)).abs();
             if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_RESET,
                     EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency,
                     currency.startBalance(), net, reason))) {
                 continue;
             }
-            totalNet += net;
+            totalNet = totalNet.add(net);
             to.setBalance(currency, currency.startBalance());
 
             txId = module.transactionLogger().recordSuccess(TransactionType.ADMIN_RESET,
                     EconomyModule.TREASURY_BANK, "SERVER",
                     to.id(), to.name(),
-                    currency, currency.startBalance(), 0d, 0d, net, reason);
+                    currency, currency.startBalance(), BigDecimal.ZERO, BigDecimal.ZERO, net, reason);
         }
         persistAccount(to);
 
@@ -510,9 +513,9 @@ public class EconomyService {
     public synchronized EconomyResultExchange exchange(final UUID actor, final String actorName,
             final Currency fromCurrency,
             final Currency toCurrency,
-            double gross,
+            BigDecimal gross,
             final boolean bypassConfirm, final boolean bypassFees) {
-        if (gross <= 0D) {
+        if (gross .signum() <= 0) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_INVALID_AMOUNT, actor,
                     actorName,
                     fromCurrency, toCurrency, gross);
@@ -534,7 +537,7 @@ public class EconomyService {
                     fromCurrency, toCurrency, gross);
         }
 
-        if (gross < fromCurrency.minExchangeAmount()) {
+        if (gross.compareTo(fromCurrency.minExchangeAmount()) < 0) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_INVALID_AMOUNT, actor,
                     actorName,
                     fromCurrency, toCurrency, gross);
@@ -548,38 +551,37 @@ public class EconomyService {
                     fromCurrency, toCurrency, gross);
         }
 
-        final double feeAmt = bypassFees ? 0D : fee(gross, fromCurrency.exchangeFeePercent(), 0D);
-        final double debit = Utils.round2(gross + feeAmt);
-        final double rate = fromCurrency.exchangeRate() / Math.max(0.0000001D, toCurrency.exchangeRate());
-        final double raw = gross * rate;
-        final double spreadAmount = bypassFees ? 0D
-                : Utils.round2(raw * Math.max(0D, toCurrency.exchangeSpreadPercent()) / 100D);
-        final double netTo = toCurrency.normalize(Math.max(0D, raw - spreadAmount));
-        if (netTo <= 0D) {
+        final BigDecimal feeAmt = bypassFees ? BigDecimal.ZERO : fee(gross, fromCurrency.exchangeFeePercent(), BigDecimal.ZERO);
+        final BigDecimal debit = gross.add(feeAmt).setScale(2, RoundingMode.HALF_UP);
+        final BigDecimal rate = fromCurrency.exchangeRate().divide(toCurrency.exchangeRate().max(new BigDecimal("0.0000001")), 8, RoundingMode.HALF_UP);
+        final BigDecimal raw = gross.multiply(rate);
+        final BigDecimal spreadAmount = bypassFees ? BigDecimal.ZERO
+                : Utils.round2(raw.multiply(toCurrency.exchangeSpreadPercent().max(BigDecimal.ZERO)).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP));
+        final BigDecimal netTo = toCurrency.normalize(raw.subtract(spreadAmount).max(BigDecimal.ZERO));
+        if (netTo.signum() <= 0) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_INVALID_AMOUNT, account,
-                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
 
-        if (settings.exchangeDailyLimit() >= 0D
-                && account.dailyTotal(TransactionType.EXCHANGE, fromCurrency.id()) + gross > settings
-                        .exchangeDailyLimit()) {
+        if (settings.exchangeDailyLimit() .signum() >= 0
+                && account.dailyTotal(TransactionType.EXCHANGE, fromCurrency.id()).add(gross).compareTo(settings.exchangeDailyLimit()) > 0) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_DAILY_LIMIT, account,
-                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
-        if (account.getBalance(fromCurrency) + 1e-9 < debit) {
+        if (account.getBalance(fromCurrency).compareTo(debit) < 0) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, account,
-                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
-        if (account.getBalance(toCurrency) + netTo > toCurrency.maxBalance()) {
+        if (account.getBalance(toCurrency).add(netTo).compareTo(toCurrency.maxBalance()) > 0) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_MAX_BALANCE, account,
-                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
         if (needsConfirm(actor, gross, bypassConfirm)) {
-            final double fgross = gross;
+            final BigDecimal fgross = gross;
             final ConfirmationExchangePending p = module.confirmationService().createExchange(account,
                     fromCurrency, toCurrency,
                     gross,
-                    feeAmt, 0, netTo, spreadAmount, rate, () -> {
+                    feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate, () -> {
                         executeExchange(account, fromCurrency, toCurrency,
                                 fgross, feeAmt, spreadAmount, netTo,
                                 rate);
@@ -592,21 +594,21 @@ public class EconomyService {
     private synchronized EconomyResultExchange executeExchange(final PlayerAccount account,
             final Currency fromCurrency,
             final Currency toCurrency,
-            final double gross,
-            final double feeAmt, final double spreadAmount, final double netTo, final double rate) {
-        final double debit = Utils.round2(gross + feeAmt);
+            final BigDecimal gross,
+            final BigDecimal feeAmt, final BigDecimal spreadAmount, final BigDecimal netTo, final BigDecimal rate) {
+        final BigDecimal debit = gross.add(feeAmt).setScale(2, RoundingMode.HALF_UP);
 
         if (!callEvent(new EconomyExchangeEvent(account.id(), account.name(),
                 fromCurrency, toCurrency, gross, feeAmt, spreadAmount, netTo, rate))) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
                     account,
-                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
         EconomyResult<?> result = account.withdraw(fromCurrency, debit, true);
         if (!result.success) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
                     account,
-                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
         result = account.deposit(toCurrency, netTo);
         if (!result.success) {
@@ -620,27 +622,27 @@ public class EconomyService {
                     account,
                     fromCurrency,
                     toCurrency,
-                    gross, feeAmt, 0D, netTo, spreadAmount, rate);
+                    gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
         }
         persistAccount(account);
 
         account.recordDaily(TransactionType.EXCHANGE, fromCurrency.id(), gross);
         routeToTreasury(fromCurrency, feeAmt, "exchange_fee:" + account.name());
-        if (spreadAmount > 0D) {
+        if (spreadAmount.signum() > 0) {
             routeToTreasury(toCurrency, spreadAmount, "exchange_spread:" + account.name());
         }
         final String details = "to=" + toCurrency.id() + ";rate=" + String.format(java.util.Locale.US, "%.6f", rate)
                 + ";spread=" + spreadAmount + ";net=" + netTo + ";debit=" + debit;
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.EXCHANGE, account,
-                account, fromCurrency, gross, feeAmt, 0d, netTo, details);
+                account, fromCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, details);
         return EconomyResultExchange.success(EconomyLang.EXCHANGE_DONE,
                 account,
-                fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate).withTransactionId(txId);
+                fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate).withTransactionId(txId);
     }
 
     public synchronized EconomyResultItemWithdraw withdrawToItem(final UUID actor, final String actorName,
             final Currency currency,
-            final double amount,
+            final BigDecimal amount,
             final boolean bypassConfirm, final boolean bypassFees) {
         if (currency == null || !currency.isUsable()) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, actor, actorName,
@@ -650,21 +652,26 @@ public class EconomyService {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_EXCHANGE_DISABLED, actor, actorName,
                     currency, amount);
         }
-        if (amount <= 0D) {
+        if (amount .signum() <= 0) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INVALID_AMOUNT, actor, actorName,
                     currency, amount);
         }
-        final double min = Math.max(settings.withdrawMinAmount(),
-                currency.minWithdrawAmount() < 0 ? Double.NEGATIVE_INFINITY : currency.minWithdrawAmount());
-        if (amount < min) {
+        final BigDecimal settingsMin = settings.withdrawMinAmount();
+        final BigDecimal currencyMin = currency.minWithdrawAmount();
+        BigDecimal min = settingsMin == null ? BigDecimal.ZERO : settingsMin;
+        if (currencyMin != null && currencyMin.signum() >= 0 && currencyMin.compareTo(min) > 0) {
+            min = currencyMin;
+        }
+        if (amount.compareTo(min) < 0) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INVALID_AMOUNT, actor, actorName,
                     currency, amount);
         }
-        double max = settings.withdrawMaxAmount();
-        if (currency.maxWithdrawAmount() >= 0D) {
-            max = max < 0D ? currency.maxWithdrawAmount() : Math.min(max, currency.maxWithdrawAmount());
+        BigDecimal max = settings.withdrawMaxAmount();
+        final BigDecimal currencyMax = currency.maxWithdrawAmount();
+        if (currencyMax != null && currencyMax.signum() >= 0) {
+            max = (max == null || max.signum() < 0) ? currencyMax : max.min(currencyMax);
         }
-        if (max >= 0D && amount > max) {
+        if (max != null && max.signum() >= 0 && amount.compareTo(max) > 0) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_LIMIT_EXCEEDED, actor, actorName,
                     currency, amount);
         }
@@ -673,15 +680,15 @@ public class EconomyService {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_FROZEN, actor, actorName,
                     currency, amount);
         }
-        final double feeAmt = bypassFees ? 0D : fee(amount, currency.withdrawItemFeePercent(), 0D);
-        final double total = Utils.round2(amount + feeAmt);
-        if (account.getBalance(currency) + 1e-9 < total) {
+        final BigDecimal feeAmt = bypassFees ? BigDecimal.ZERO : fee(amount, currency.withdrawItemFeePercent(), BigDecimal.ZERO);
+        final BigDecimal total = amount.add(feeAmt).setScale(2, RoundingMode.HALF_UP);
+        if (account.getBalance(currency).compareTo(total) < 0) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
-                    currency, amount, feeAmt, 0D, amount);
+                    currency, amount, feeAmt, BigDecimal.ZERO, amount);
         }
         if (needsConfirm(actor, amount, bypassConfirm)) {
             final ConfirmationItemWithdrawPending p = module.confirmationService().createItemWithdraw(account, currency,
-                    amount, feeAmt, 0d, amount, () -> executeWithdrawToItem(actor,
+                    amount, feeAmt, BigDecimal.ZERO, amount, () -> executeWithdrawToItem(actor,
                             actorName, currency, amount, feeAmt));
             return EconomyResultItemWithdraw.confirmation(p);
         }
@@ -690,25 +697,25 @@ public class EconomyService {
 
     private synchronized EconomyResultItemWithdraw executeWithdrawToItem(final UUID actor, final String actorName,
             final Currency currency,
-            final double amount,
-            final double feeAmt) {
+            final BigDecimal amount,
+            final BigDecimal feeAmt) {
         final Player player = Bukkit.getPlayer(actor);
         if (player == null) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_TARGET_NOT_FOUND, actor, actorName,
-                    currency, amount, feeAmt, 0D, amount);
+                    currency, amount, feeAmt, BigDecimal.ZERO, amount);
         }
-        final double total = Utils.round2(amount + feeAmt);
+        final BigDecimal total = amount.add(feeAmt).setScale(2, RoundingMode.HALF_UP);
         final PlayerAccount account = getAccount(actor);
 
         if (!callEvent(
                 new EconomyItemWithdrawEvent(actor, actorName, currency, amount, feeAmt))) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, actor, actorName,
-                    currency, amount, feeAmt, 0D, amount);
+                    currency, amount, feeAmt, BigDecimal.ZERO, amount);
         }
         final EconomyResult<?> result = account.withdraw(currency, total, true);
         if (!result.success) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
-                    currency, amount, feeAmt, 0D, amount);
+                    currency, amount, feeAmt, BigDecimal.ZERO, amount);
         }
         player.getInventory().addItem(currency.toItemStack(amount));
         persistAccount(account);
@@ -716,12 +723,12 @@ public class EconomyService {
         routeToTreasury(currency, feeAmt, "item_withdraw:" + account.name());
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ITEM_WITHDRAW, account,
                 (PlayerAccount) null,
-                currency, amount, feeAmt, 0d,
+                currency, amount, feeAmt, BigDecimal.ZERO,
                 amount, "item withdraw");
         return EconomyResultItemWithdraw.success(EconomyLang.ITEM_WITHDRAW, actor,
                 actorName,
                 currency, amount,
-                feeAmt, 0D, amount).withTransactionId(txId);
+                feeAmt, BigDecimal.ZERO, amount).withTransactionId(txId);
     }
 
     /**
@@ -731,13 +738,13 @@ public class EconomyService {
      * given type.
      */
     public synchronized EconomyResultAdminTransfer externalDeposit(final UUID target, final String targetName,
-            final Currency currency, final double amount, final TransactionType type, final String reason) {
+            final Currency currency, final BigDecimal amount, final TransactionType type, final String reason) {
         final TransactionType txType = type == null ? TransactionType.DEPOSIT : type;
         if (currency == null || !currency.isUsable()) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, txType,
                     target, targetName, currency, amount);
         }
-        if (amount <= 0D || !Double.isFinite(amount)) {
+        if (amount == null || amount.signum() <= 0) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, txType,
                     target, targetName, currency, amount);
         }
@@ -760,7 +767,7 @@ public class EconomyService {
         final UUID txId = module.transactionLogger().recordSuccess(txType,
                 EconomyModule.TREASURY_BANK, "SERVER",
                 to.id(), to.name(),
-                currency, amount, 0D, 0D, amount, reason);
+                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
         return EconomyResultAdminTransfer.success(EconomyLang.DEPOSIT_SENT, txType,
                 to.id(), to.name(), currency, amount).withTransactionId(txId);
     }
@@ -772,12 +779,12 @@ public class EconomyService {
      * transaction.
      */
     public synchronized EconomyResultAdminTransfer externalWithdraw(final UUID target, final String targetName,
-            final Currency currency, final double amount, final String reason) {
+            final Currency currency, final BigDecimal amount, final String reason) {
         if (currency == null || !currency.isUsable()) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, TransactionType.WITHDRAW,
                     target, targetName, currency, amount);
         }
-        if (amount <= 0D || !Double.isFinite(amount)) {
+        if (amount == null || amount.signum() <= 0) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.WITHDRAW,
                     target, targetName, currency, amount);
         }
@@ -800,13 +807,13 @@ public class EconomyService {
         final UUID txId = module.transactionLogger().recordSuccess(TransactionType.WITHDRAW,
                 from.id(), from.name(),
                 EconomyModule.TREASURY_BANK, "SERVER",
-                currency, amount, 0D, 0D, amount, reason);
+                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
         return EconomyResultAdminTransfer.success(EconomyLang.WITHDRAW_SENT, TransactionType.WITHDRAW,
                 from.id(), from.name(), currency, amount).withTransactionId(txId);
     }
 
     public synchronized void tryDailyReward(final Player player) {
-        if (!settings.isDailyRewardEnabled() || settings.dailyRewardAmount() <= 0D) {
+        if (!settings.isDailyRewardEnabled() || settings.dailyRewardAmount() .signum() <= 0) {
             return;
         }
         final Currency c = resolveCurrency(settings.dailyRewardCurrency());
@@ -831,12 +838,12 @@ public class EconomyService {
     }
 
     public void rebuildBaltop() {
-        final Map<String, List<Map.Entry<UUID, Double>>> next = new HashMap<>();
+        final Map<String, List<Map.Entry<UUID, BigDecimal>>> next = new HashMap<>();
         for (final Currency currency : dataManager.getCurrencies().values()) {
             if (!currency.isLeaderboardEnabled() || !currency.isUsable()) {
                 continue;
             }
-            List<Map.Entry<UUID, Double>> list = new ArrayList<>();
+            List<Map.Entry<UUID, BigDecimal>> list = new ArrayList<>();
             for (final PlayerAccount account : dataManager.getAccounts().values()) {
                 if (account.isBaltopHidden()) {
                     continue;
@@ -844,13 +851,13 @@ public class EconomyService {
                 if (settings.baltopExcluded().contains(account.name().toLowerCase(Locale.ROOT))) {
                     continue;
                 }
-                final double bal = account.getBalance(currency);
-                if (bal <= 0D) {
+                final BigDecimal bal = account.getBalance(currency);
+                if (bal .signum() <= 0) {
                     continue;
                 }
                 list.add(Map.entry(account.id(), bal));
             }
-            list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+            list.sort((a, b) -> b.getValue().compareTo(a.getValue()));
             if (list.size() > Math.max(1, settings.baltopSize())) {
                 list = new ArrayList<>(list.subList(0, Math.max(1, settings.baltopSize())));
             }
@@ -860,23 +867,29 @@ public class EconomyService {
         baltopCache.putAll(next);
     }
 
-    public List<Map.Entry<UUID, Double>> getBaltop(final String currencyId) {
+    public List<Map.Entry<UUID, BigDecimal>> getBaltop(final String currencyId) {
         return baltopCache.getOrDefault(currencyId.toLowerCase(Locale.ROOT), Collections.emptyList());
     }
 
     public Map<String, Object> moneySupplyReport() {
-        final Map<Currency, Double> totals = new LinkedHashMap<>();
+        final Map<Currency, BigDecimal> totals = new LinkedHashMap<>();
         for (final Currency c : dataManager.getCurrencies().values()) {
-            totals.put(c, 0D);
+            totals.put(c, BigDecimal.ZERO);
         }
         for (final PlayerAccount a : dataManager.getAccounts().values()) {
-            for (final Map.Entry<Currency, Double> e : a.balances().entrySet()) {
-                totals.merge(e.getKey(), e.getValue() == null ? 0D : e.getValue(), Double::sum);
+            for (final Map.Entry<Currency, BigDecimal> e : a.balances().entrySet()) {
+                if (e.getKey() == null) {
+                    continue;
+                }
+                totals.merge(e.getKey(), e.getValue() == null ? BigDecimal.ZERO : e.getValue(), BigDecimal::add);
             }
         }
         for (final BankAccount b : dataManager.getBanks().values()) {
-            for (final Map.Entry<Currency, Double> e : b.balances().entrySet()) {
-                totals.merge(e.getKey(), e.getValue() == null ? 0D : e.getValue(), Double::sum);
+            for (final Map.Entry<Currency, BigDecimal> e : b.balances().entrySet()) {
+                if (e.getKey() == null) {
+                    continue;
+                }
+                totals.merge(e.getKey(), e.getValue() == null ? BigDecimal.ZERO : e.getValue(), BigDecimal::add);
             }
         }
         final Map<String, Object> report = new LinkedHashMap<>();
@@ -889,18 +902,15 @@ public class EconomyService {
     public List<String> integrityCheck() {
         final List<String> issues = new ArrayList<>();
         for (final PlayerAccount a : dataManager.getAccounts().values()) {
-            for (final Map.Entry<Currency, Double> e : a.balances().entrySet()) {
+            for (final Map.Entry<Currency, BigDecimal> e : a.balances().entrySet()) {
                 final Currency c = e.getKey();
                 if (c == null) {
-                    issues.add("Account " + a.name() + " has unknown currency " + e.getKey());
+                    issues.add("Account " + a.name() + " has unknown currency entry");
                     continue;
                 }
-                final double v = e.getValue() == null ? 0D : e.getValue();
-                if (v < c.minBalance() || v > c.maxBalance()) {
+                final BigDecimal v = e.getValue() == null ? BigDecimal.ZERO : e.getValue();
+                if (v.compareTo(c.minBalance()) < 0 || v.compareTo(c.maxBalance()) > 0) {
                     issues.add("Account " + a.name() + " balance out of bounds for " + c.id() + ": " + v);
-                }
-                if (Double.isNaN(v) || Double.isInfinite(v)) {
-                    issues.add("Account " + a.name() + " has invalid balance for " + c.id());
                 }
             }
         }
@@ -908,14 +918,15 @@ public class EconomyService {
             if (!b.members().containsKey(b.id())) {
                 issues.add("Bank " + b.id() + " missing owner member entry");
             }
-            for (final Map.Entry<Currency, Double> e : b.balances().entrySet()) {
-                if (e.getKey() == null) {
-                    issues.add("Bank " + b.id() + " has unknown currency " + e.getKey());
+            for (final Map.Entry<Currency, BigDecimal> e : b.balances().entrySet()) {
+                final Currency c = e.getKey();
+                if (c == null) {
+                    issues.add("Bank " + b.id() + " has unknown currency entry");
                     continue;
                 }
-                final double v = e.getValue() == null ? 0D : e.getValue();
-                if (v < 0D || Double.isNaN(v) || Double.isInfinite(v)) {
-                    issues.add("Bank " + b.id() + " invalid balance for " + e.getKey().id());
+                final BigDecimal v = e.getValue() == null ? BigDecimal.ZERO : e.getValue();
+                if (v.signum() < 0) {
+                    issues.add("Bank " + b.id() + " invalid balance for " + c.id());
                 }
             }
         }

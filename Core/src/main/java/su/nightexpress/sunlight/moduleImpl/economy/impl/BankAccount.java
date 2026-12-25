@@ -1,5 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -64,30 +66,30 @@ public class BankAccount extends EconomyAccount {
     private final Map<UUID, BankMember> members = new ConcurrentHashMap<>();
 
     // limits/controls: -1 disables
-    private volatile double dailyWithdrawLimit = -1D;
-    private volatile double dailyDepositLimit = -1D;
-    private volatile double approvalThreshold = -1D;
+    private volatile BigDecimal dailyWithdrawLimit = BigDecimal.valueOf(-1);
+    private volatile BigDecimal dailyDepositLimit = BigDecimal.valueOf(-1);
+    private volatile BigDecimal approvalThreshold = BigDecimal.valueOf(-1);
     private int memberLimit = -1;
 
     // per-bank economy overrides: -1 inherits the global value
-    private volatile double upkeepPercent = -1D;
-    private volatile double upkeepCap = -1D;
-    private volatile double interestPercent = -1D;
-    private volatile double interestCap = -1D;
+    private volatile BigDecimal upkeepPercent = BigDecimal.valueOf(-1);
+    private volatile BigDecimal upkeepCap = BigDecimal.valueOf(-1);
+    private volatile BigDecimal interestPercent = BigDecimal.valueOf(-1);
+    private volatile BigDecimal interestCap = BigDecimal.valueOf(-1);
     private volatile int auditCap = -1;
 
     // per-bank salary overrides by role: -1 inherits the global role salary
-    private volatile double salaryOwner = -1D;
-    private volatile double salaryManager = -1D;
-    private volatile double salaryMember = -1D;
+    private volatile BigDecimal salaryOwner = BigDecimal.valueOf(-1);
+    private volatile BigDecimal salaryManager = BigDecimal.valueOf(-1);
+    private volatile BigDecimal salaryMember = BigDecimal.valueOf(-1);
 
     // audit/tracking
     private final List<String> auditLog = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean auditEnabled = true;
     private final AtomicInteger auditSequence = new AtomicInteger(0);
 
-    private final Map<String, Double> dailyWithdrawTotals = new ConcurrentHashMap<>(); // per currency
-    private final Map<String, Double> dailyDepositTotals = new ConcurrentHashMap<>(); // per currency
+    private final Map<String, BigDecimal> dailyWithdrawTotals = new ConcurrentHashMap<>(); // per currency
+    private final Map<String, BigDecimal> dailyDepositTotals = new ConcurrentHashMap<>(); // per currency
 
     private final List<BankInvite> invites = Collections.synchronizedList(new ArrayList<>());
     private final List<BankWithdrawalRequest> withdrawalRequests = Collections.synchronizedList(new ArrayList<>());
@@ -282,88 +284,84 @@ public class BankAccount extends EconomyAccount {
         }
     }
 
-    public boolean canWithdrawAmount(final UUID uuid, final String currencyId, final double amount) {
-        if (amount <= 0D) {
+    public boolean canWithdrawAmount(final UUID uuid, final String currencyId, final BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
             return false;
         }
         final BankMember member = members.get(uuid);
         if (member != null && member.hasDailyWithdrawLimit()) {
             return member.canWithdraw(currencyId, amount);
         }
-        if (dailyWithdrawLimit < 0D) {
+        if (dailyWithdrawLimit == null || dailyWithdrawLimit.signum() < 0) {
             return true;
         }
-        if (amount > dailyWithdrawLimit) {
+        if (amount.compareTo(dailyWithdrawLimit) > 0) {
             return false;
         }
-        final Double total = this.dailyWithdrawTotals.get(currencyId);
+        final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         if (total == null) {
-            return amount < dailyWithdrawLimit;
-        } else {
-            return total + amount < dailyWithdrawLimit;
+            return amount.compareTo(dailyWithdrawLimit) < 0;
         }
+        return total.add(amount).compareTo(dailyWithdrawLimit) < 0;
     }
 
-    public boolean canWithdrawAmount(final String currencyId, final double amount) {
-        if (amount <= 0D) {
+    public boolean canWithdrawAmount(final String currencyId, final BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
             return false;
         }
-        if (dailyWithdrawLimit < 0D) {
+        if (dailyWithdrawLimit == null || dailyWithdrawLimit.signum() < 0) {
             return true;
         }
-        if (amount > dailyWithdrawLimit) {
+        if (amount.compareTo(dailyWithdrawLimit) > 0) {
             return false;
         }
-        final Double total = this.dailyWithdrawTotals.get(currencyId);
+        final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         if (total == null) {
-            return amount < dailyWithdrawLimit;
-        } else {
-            return total + amount < dailyWithdrawLimit;
+            return amount.compareTo(dailyWithdrawLimit) < 0;
         }
+        return total.add(amount).compareTo(dailyWithdrawLimit) < 0;
     }
 
-    public boolean canDepositAmount(final UUID uuid, final String currencyId, final double amount) {
-        if (amount <= 0D) {
+    public boolean canDepositAmount(final UUID uuid, final String currencyId, final BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
             return false;
         }
         final BankMember member = members.get(uuid);
         if (member != null && member.hasDailyDepositLimit()) {
             return member.canDeposit(currencyId, amount);
         }
-        if (dailyDepositLimit < 0D) {
+        if (dailyDepositLimit == null || dailyDepositLimit.signum() < 0) {
             return true;
         }
-        if (amount > dailyDepositLimit) {
+        if (amount.compareTo(dailyDepositLimit) > 0) {
             return false;
         }
-        final Double total = this.dailyDepositTotals.get(currencyId);
+        final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         if (total == null) {
-            return amount < dailyDepositLimit;
-        } else {
-            return total + amount < dailyDepositLimit;
+            return amount.compareTo(dailyDepositLimit) < 0;
         }
+        return total.add(amount).compareTo(dailyDepositLimit) < 0;
     }
 
-    public boolean canDepositAmount(final String currencyId, final double amount) {
-        if (amount <= 0D) {
+    public boolean canDepositAmount(final String currencyId, final BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
             return false;
         }
-        if (dailyDepositLimit < 0D) {
+        if (dailyDepositLimit == null || dailyDepositLimit.signum() < 0) {
             return true;
         }
-        if (amount > dailyDepositLimit) {
+        if (amount.compareTo(dailyDepositLimit) > 0) {
             return false;
         }
-        final Double total = this.dailyDepositTotals.get(currencyId);
+        final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         if (total == null) {
-            return amount < dailyDepositLimit;
-        } else {
-            return total + amount < dailyDepositLimit;
+            return amount.compareTo(dailyDepositLimit) < 0;
         }
+        return total.add(amount).compareTo(dailyDepositLimit) < 0;
     }
 
     public synchronized void processInterest(final EconomyModule module) {
-        if (interestPercent <= 0D) {
+        if (interestPercent == null || interestPercent.signum() <= 0) {
             return;
         }
         // Interest is paid out of the treasury bank, never minted: the payout is
@@ -372,66 +370,67 @@ public class BankAccount extends EconomyAccount {
             return;
         }
         final BankAccount treasury = module.service().getOrCreateTreasury();
-        for (final Map.Entry<Currency, Double> entry : balances.entrySet()) {
+        for (final Map.Entry<Currency, BigDecimal> entry : balances.entrySet()) {
             final Currency currency = entry.getKey();
             if (!currency.isUsable()) {
                 continue;
             }
-            final double bal = entry.getValue();
-            if (bal <= 0D) {
+            final BigDecimal bal = entry.getValue() == null ? BigDecimal.ZERO : entry.getValue();
+            if (bal.signum() <= 0) {
                 continue;
             }
-            double interest = Utils.round2(bal * interestPercent / 100D);
-            if (interestCap >= 0D) {
-                interest = Math.min(interest, interestCap);
+            BigDecimal interest = Utils.round2(bal.multiply(interestPercent).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP));
+            if (interestCap != null && interestCap.signum() >= 0) {
+                interest = interest.min(interestCap);
             }
-            if (interest <= 0D) {
+            if (interest.signum() <= 0) {
                 continue;
             }
-            if (bal + interest > currency.maxBalance()) {
-                interest = Math.max(0D, currency.maxBalance() - bal);
+            final BigDecimal maxInterest = currency.maxBalance().subtract(bal);
+            if (interest.compareTo(maxInterest) > 0) {
+                interest = maxInterest.max(BigDecimal.ZERO);
             }
-            final double treasuryBalance = treasury.getBalance(currency);
-            interest = Math.min(interest, treasuryBalance);
-            if (interest <= 0D) {
+            final BigDecimal treasuryBalance = treasury.getBalance(currency);
+            interest = interest.min(treasuryBalance);
+            if (interest.signum() <= 0) {
                 continue;
             }
-            treasury.setBalance(currency, Utils.round2(treasuryBalance - interest));
+            treasury.setBalance(currency, Utils.round2(treasuryBalance.subtract(interest)));
             treasury.addAudit("interest -" + currency.format(interest) + " to " + name);
             treasury.markDirty();
             module.bankService().persistBank(treasury);
-            this.balances.put(currency, Utils.round2(bal + interest));
+            this.balances.put(currency, Utils.round2(bal.add(interest)));
             addAudit("interest +" + currency.format(interest));
             module.transactionLogger().recordSuccess(TransactionType.INTEREST,
                     treasury, this, currency,
-                    interest, 0, 0, interest, "bank interest");
+                    interest, BigDecimal.ZERO, BigDecimal.ZERO, interest, "bank interest");
         }
         markDirty();
     }
 
     public synchronized void processUpkeep(final EconomyModule module) {
-        if (upkeepPercent <= 0D) {
+        if (upkeepPercent == null || upkeepPercent.signum() <= 0) {
             return;
         }
-        for (final Map.Entry<Currency, Double> entry : balances.entrySet()) {
+        for (final Map.Entry<Currency, BigDecimal> entry : balances.entrySet()) {
             final Currency currency = entry.getKey();
             if (!currency.isUsable()) {
                 continue;
             }
-            final double bal = entry.getValue();
-            if (bal <= 0D) {
+            final BigDecimal bal = entry.getValue() == null ? BigDecimal.ZERO : entry.getValue();
+            if (bal.signum() <= 0) {
                 continue;
             }
-            double tax = Utils.round2(bal * upkeepPercent / 100D);
-            if (upkeepCap >= 0D) {
-                tax = Math.min(tax, upkeepCap);
+            BigDecimal tax = Utils.round2(bal.multiply(upkeepPercent).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP));
+            if (upkeepCap != null && upkeepCap.signum() >= 0) {
+                tax = tax.min(upkeepCap);
             }
-            if (tax <= 0D) {
+            if (tax.signum() <= 0) {
                 continue;
             }
-            final double next = Math.max(currency.minBalance(), bal - tax);
-            tax = Utils.round2(bal - next);
-            if (tax <= 0D) {
+            final BigDecimal next = bal.subtract(tax).max(currency.minBalance());
+            tax = Utils.round2(bal.subtract(next));
+            if (tax.signum() <= 0) {
                 continue;
             }
             this.balances.put(currency, next);
@@ -439,36 +438,34 @@ public class BankAccount extends EconomyAccount {
             module.service().routeToTreasury(currency, tax, "bank_upkeep:" + id);
             module.transactionLogger().recordSuccess(TransactionType.TAX, module.service().getOrCreateTreasury(),
                     this, currency,
-                    tax, 0d, 0d, tax, "bank upkeep");
+                    tax, BigDecimal.ZERO, BigDecimal.ZERO, tax, "bank upkeep");
         }
         markDirty();
     }
 
-    public synchronized void recordWithdraw(final UUID uuid, final String currencyId, final double amount) {
+    public synchronized void recordWithdraw(final UUID uuid, final String currencyId, final BigDecimal amount) {
+        if (amount == null) {
+            return;
+        }
         final BankMember member = members.get(uuid);
         if (member != null) {
             member.recordWithdraw(currencyId, amount);
         }
-        final Double total = this.dailyWithdrawTotals.get(currencyId);
-        if (total == null) {
-            dailyWithdrawTotals.put(currencyId, amount);
-        } else {
-            dailyWithdrawTotals.put(currencyId, amount + total);
-        }
+        final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
+        this.dailyWithdrawTotals.put(currencyId, total == null ? amount : total.add(amount));
         dirty = true;
     }
 
-    public synchronized void recordDeposit(final UUID uuid, final String currencyId, final double amount) {
+    public synchronized void recordDeposit(final UUID uuid, final String currencyId, final BigDecimal amount) {
+        if (amount == null) {
+            return;
+        }
         final BankMember member = members.get(uuid);
         if (member != null) {
             member.recordDeposit(currencyId, amount);
         }
-        final Double total = this.dailyDepositTotals.get(currencyId);
-        if (total == null) {
-            dailyDepositTotals.put(currencyId, amount);
-        } else {
-            dailyDepositTotals.put(currencyId, amount + total);
-        }
+        final BigDecimal total = this.dailyDepositTotals.get(currencyId);
+        this.dailyDepositTotals.put(currencyId, total == null ? amount : total.add(amount));
         dirty = true;
     }
 
@@ -698,38 +695,38 @@ public class BankAccount extends EconomyAccount {
         this.dirty = true;
     }
 
-    public double upkeepPercent() {
+    public BigDecimal upkeepPercent() {
         return this.upkeepPercent;
     }
 
-    public void setUpkeepPercent(final double upkeepPercent) {
+    public void setUpkeepPercent(final BigDecimal upkeepPercent) {
         this.upkeepPercent = upkeepPercent;
         this.dirty = true;
     }
 
-    public double upkeepCap() {
+    public BigDecimal upkeepCap() {
         return this.upkeepCap;
     }
 
-    public void setUpkeepCap(final double upkeepCap) {
+    public void setUpkeepCap(final BigDecimal upkeepCap) {
         this.upkeepCap = upkeepCap;
         this.dirty = true;
     }
 
-    public double interestPercent() {
+    public BigDecimal interestPercent() {
         return this.interestPercent;
     }
 
-    public void setInterestPercent(final double interestPercent) {
+    public void setInterestPercent(final BigDecimal interestPercent) {
         this.interestPercent = interestPercent;
         this.dirty = true;
     }
 
-    public double interestCap() {
+    public BigDecimal interestCap() {
         return this.interestCap;
     }
 
-    public void setInterestCap(final double interestCap) {
+    public void setInterestCap(final BigDecimal interestCap) {
         this.interestCap = interestCap;
         this.dirty = true;
     }
@@ -743,22 +740,22 @@ public class BankAccount extends EconomyAccount {
         this.dirty = true;
     }
 
-    public double salaryAmount(final Role role) {
+    public BigDecimal salaryAmount(final Role role) {
         if (role == null) {
-            return -1D;
+            return BigDecimal.valueOf(-1);
         }
         return switch (role) {
-            case OWNER -> this.salaryOwner;
-            case MANAGER -> this.salaryManager;
-            case MEMBER -> this.salaryMember;
+            case OWNER -> this.salaryOwner == null ? BigDecimal.valueOf(-1) : this.salaryOwner;
+            case MANAGER -> this.salaryManager == null ? BigDecimal.valueOf(-1) : this.salaryManager;
+            case MEMBER -> this.salaryMember == null ? BigDecimal.valueOf(-1) : this.salaryMember;
         };
     }
 
-    public void setSalaryAmount(final Role role, final double amount) {
+    public void setSalaryAmount(final Role role, final BigDecimal amount) {
         if (role == null) {
             return;
         }
-        final double value = amount < 0D ? -1D : amount;
+        final BigDecimal value = amount == null || amount.signum() < 0 ? BigDecimal.valueOf(-1) : amount;
         switch (role) {
             case OWNER -> this.salaryOwner = value;
             case MANAGER -> this.salaryManager = value;
@@ -847,30 +844,30 @@ public class BankAccount extends EconomyAccount {
         this.dirty = true;
     }
 
-    public double approvalThreshold() {
+    public BigDecimal approvalThreshold() {
         return approvalThreshold;
     }
 
-    public void setApprovalThreshold(final double approvalThreshold) {
+    public void setApprovalThreshold(final BigDecimal approvalThreshold) {
         this.approvalThreshold = approvalThreshold;
         dirty = true;
     }
 
-    public double dailyWithdrawLimit() {
+    public BigDecimal dailyWithdrawLimit() {
         return dailyWithdrawLimit;
     }
 
-    public double dailyWithdrawLimit(final UUID uuid) {
+    public BigDecimal dailyWithdrawLimit(final UUID uuid) {
         final BankMember member = members.get(uuid);
         return member != null ? member.dailyWithdrawLimit() : dailyWithdrawLimit;
     }
 
-    public void setDailyWithdrawLimit(final double dailyWithdrawLimit) {
+    public void setDailyWithdrawLimit(final BigDecimal dailyWithdrawLimit) {
         this.dailyWithdrawLimit = dailyWithdrawLimit;
         dirty = true;
     }
 
-    public void setDailyWithdrawLimit(final UUID uuid, final double dailyWithdrawLimit) {
+    public void setDailyWithdrawLimit(final UUID uuid, final BigDecimal dailyWithdrawLimit) {
         final BankMember member = members.get(uuid);
         if (member != null) {
             member.setDailyWithdrawLimit(dailyWithdrawLimit);
@@ -878,21 +875,21 @@ public class BankAccount extends EconomyAccount {
         dirty = true;
     }
 
-    public double dailyDepositLimit() {
+    public BigDecimal dailyDepositLimit() {
         return dailyDepositLimit;
     }
 
-    public double dailyDepositLimit(final UUID uuid) {
+    public BigDecimal dailyDepositLimit(final UUID uuid) {
         final BankMember member = members.get(uuid);
         return member != null ? member.dailyDepositLimit() : dailyDepositLimit;
     }
 
-    public void setDailyDepositLimit(final double dailyDepositLimit) {
+    public void setDailyDepositLimit(final BigDecimal dailyDepositLimit) {
         this.dailyDepositLimit = dailyDepositLimit;
         dirty = true;
     }
 
-    public void setDailyDepositLimit(final UUID uuid, final double dailyDepositLimit) {
+    public void setDailyDepositLimit(final UUID uuid, final BigDecimal dailyDepositLimit) {
         final BankMember member = members.get(uuid);
         if (member != null) {
             member.setDailyDepositLimit(dailyDepositLimit);
@@ -900,28 +897,28 @@ public class BankAccount extends EconomyAccount {
         dirty = true;
     }
 
-    public Map<String, Double> dailyWithdrawTotals() {
+    public Map<String, BigDecimal> dailyWithdrawTotals() {
         return dailyWithdrawTotals;
     }
 
-    public double dailyWithdrawTotal(final UUID uuid, final String currencyId) {
+    public BigDecimal dailyWithdrawTotal(final UUID uuid, final String currencyId) {
         final BankMember member = members.get(uuid);
         if (member != null) {
             return member.dailyWithdrawTotal(currencyId);
         }
-        return 0D;
+        return BigDecimal.ZERO;
     }
 
-    public Map<String, Double> dailyDepositTotals() {
+    public Map<String, BigDecimal> dailyDepositTotals() {
         return dailyDepositTotals;
     }
 
-    public double dailyDepositTotal(final UUID uuid, final String currencyId) {
+    public BigDecimal dailyDepositTotal(final UUID uuid, final String currencyId) {
         final BankMember member = members.get(uuid);
         if (member != null) {
             return member.dailyDepositTotal(currencyId);
         }
-        return 0D;
+        return BigDecimal.ZERO;
     }
 
     public void resetDailyTotals() {

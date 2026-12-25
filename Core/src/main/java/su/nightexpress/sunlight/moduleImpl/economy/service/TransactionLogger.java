@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
+import java.math.BigDecimal;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyTransactionEvent;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
@@ -34,7 +35,7 @@ public class TransactionLogger {
     private Path file;
     private String serverId;
     private boolean loggingEnabled;
-    private double alertLargeAmount;
+    private BigDecimal alertLargeAmount;
     private int alertRapidCount;
     private int alertRapidWindowSeconds;
 
@@ -142,7 +143,7 @@ public class TransactionLogger {
     public UUID recordSuccess(final TransactionType type, final UUID from, final String fromName,
             final UUID to, final String toName,
             final Currency currency,
-            final double gross, final double feeAmt, final double tax, final double net,
+            final BigDecimal gross, final BigDecimal feeAmt, final BigDecimal tax, final BigDecimal net,
             final String reason) {
         final TransactionRecord record = TransactionRecord.of(
                 serverId, type,
@@ -154,7 +155,7 @@ public class TransactionLogger {
     public UUID recordSuccess(final TransactionType type, final EconomyAccount from,
             final EconomyAccount to,
             final Currency currency,
-            final double gross, final double feeAmt, final double tax, final double net,
+            final BigDecimal gross, final BigDecimal feeAmt, final BigDecimal tax, final BigDecimal net,
             final String reason) {
         final TransactionRecord record = TransactionRecord.of(
                 serverId, type,
@@ -167,7 +168,8 @@ public class TransactionLogger {
     }
 
     private void checkAlerts(final TransactionRecord record) {
-        if (alertLargeAmount > 0D && record.gross() >= alertLargeAmount) {
+        if (alertLargeAmount != null && alertLargeAmount.signum() > 0
+                && record.gross() != null && record.gross().compareTo(alertLargeAmount) >= 0) {
             module.plugin()
                     .warn("[Economy][Alert] Large transaction " + record.id() + " type=" + record.type() + " actor="
                             + record.sourceId() + " gross=" + record.gross() + " " + record.currencyId());

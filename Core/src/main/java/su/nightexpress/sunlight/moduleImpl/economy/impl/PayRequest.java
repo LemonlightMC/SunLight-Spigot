@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -12,12 +13,12 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPlaceholders;
 import su.nightexpress.sunlight.utils.TimeUtil;
 
 public record PayRequest(String id, UUID from, String fromName, UUID to,
-        String toName, Currency currency, double amount,
+        String toName, Currency currency, BigDecimal amount,
         long createdAt,
         long expiresAt) {
 
     public PayRequest(UUID from, String fromName, UUID to,
-            String toName, Currency currency, double amount,
+            String toName, Currency currency, BigDecimal amount,
             long createdAt,
             long expiresAt) {
         this(UUID.randomUUID().toString(), from, fromName, to, toName, currency, amount, createdAt,
@@ -25,7 +26,7 @@ public record PayRequest(String id, UUID from, String fromName, UUID to,
     }
 
     public PayRequest(UUID from, String fromName, UUID to,
-            String toName, Currency currency, double amount,
+            String toName, Currency currency, BigDecimal amount,
             long expiresAtOffset) {
         final long createdAt = System.currentTimeMillis();
         this(UUID.randomUUID().toString(), from, fromName, to, toName, currency, amount,

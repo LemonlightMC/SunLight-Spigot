@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.menu;
 
+import java.math.BigDecimal;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -88,7 +89,9 @@ public class ExchangeMenu extends AbstractMenu {
         infoLore.add(GRAY.wrap("From: ") + WHITE.wrap(from == null ? "select" : from.name()));
         infoLore.add(GRAY.wrap("To: ") + WHITE.wrap(to == null ? "select" : to.name()));
         if (from != null && to != null) {
-            final double rate = from.exchangeRate() / Math.max(0.0000001D, to.exchangeRate());
+            final BigDecimal divisor = to.exchangeRate() == null || to.exchangeRate().compareTo(new BigDecimal("0.0000001")) < 0
+                    ? new BigDecimal("0.0000001") : to.exchangeRate();
+            final BigDecimal rate = from.exchangeRate().divide(divisor, 8, java.math.RoundingMode.HALF_UP);
             infoLore.add(GRAY.wrap("Rate: ") + WHITE
                     .wrap("1 " + from.id() + " = " + String.format(Locale.US, "%.6f", rate) + " " + to.id()));
         }

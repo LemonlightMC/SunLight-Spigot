@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.economy.impl;
 import com.google.gson.annotations.JsonAdapter;
 import su.nightexpress.sunlight.data.serialize.InstantSerializer;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.UUID;
@@ -17,17 +18,17 @@ public record TransactionRecord(
                 UUID targetId,
                 String targetName,
                 String currencyId,
-                double gross,
-                double fee,
-                double tax,
-                double net,
+                BigDecimal gross,
+                BigDecimal fee,
+                BigDecimal tax,
+                BigDecimal net,
                 boolean success,
                 String reason) {
 
         public static TransactionRecord of(final String serverId, final TransactionType type,
                         final UUID sourceId, final String sourceName, final UUID targetId,
                         final String targetName, final String currencyId,
-                        final double gross, final double fee, final double tax, final double net, final boolean success,
+                        final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net, final boolean success,
                         final String reason) {
                 return new TransactionRecord(UUID.randomUUID(), Instant.now(), serverId, type, sourceId,
                                 sourceName, targetId, targetName,

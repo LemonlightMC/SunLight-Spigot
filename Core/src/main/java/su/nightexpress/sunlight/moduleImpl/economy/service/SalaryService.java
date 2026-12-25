@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
+import java.math.BigDecimal;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -76,7 +77,7 @@ public class SalaryService {
         int paid = 0;
         int skipped = 0;
         int failed = 0;
-        double total = 0D;
+        BigDecimal total = BigDecimal.ZERO;
 
         for (final PlayerAccount account : targets) {
             final SalaryPayout payout = this.resolvePayout(account, forced);
@@ -88,7 +89,7 @@ public class SalaryService {
             final SalaryPaymentResult result = this.payResolved(account, payout, forced);
             if (result.success()) {
                 paid++;
-                total += result.amount();
+                total = total.add(result.amount() == null ? BigDecimal.ZERO : result.amount());
                 this.notifyPlayer(account.id(), result);
             } else {
                 failed++;
@@ -143,10 +144,10 @@ public class SalaryService {
         // STACK pays both, HIGHEST_ONLY pays the larger of payroll vs override
         // (when they share a currency; incomparable currencies pay both).
         final SalarySource individualSource = this.resolveIndividualSource(account);
-        if (individualSource != null && individualSource.amount() > 0D) {
-            final double payrollTotal = this.payrollTotal(individualSource, bankSources);
-            if (mode == EconomySettings.SalaryMode.HIGHEST_ONLY && payrollTotal >= 0d) {
-                if (individualSource.amount() > payrollTotal) {
+        if (individualSource != null && individualSource.amount() != null && individualSource.amount().signum() > 0) {
+            final BigDecimal payrollTotal = this.payrollTotal(individualSource, bankSources);
+            if (mode == EconomySettings.SalaryMode.HIGHEST_ONLY && payrollTotal != null && payrollTotal.signum() >= 0) {
+                if (individualSource.amount().compareTo(payrollTotal) > 0) {
                     applied.clear();
                     applied.add(individualSource);
                 }
@@ -164,31 +165,31 @@ public class SalaryService {
         }
 
         final Currency currency = applied.get(0).currency();
-        double amount = 0D;
+        BigDecimal amount = BigDecimal.ZERO;
         for (final SalarySource source : applied) {
             if (source.currency() != null && currency != null
                     && source.currency().id().equalsIgnoreCase(currency.id())) {
-                amount += source.amount();
+                amount = amount.add(source.amount() == null ? BigDecimal.ZERO : source.amount());
             }
         }
-        if (currency == null || amount <= 0D) {
+        if (currency == null || amount .signum() <= 0) {
             return SalaryPayout.skipped("Salary amount is zero.");
         }
 
         return SalaryPayout.payable(account, currency, currency.normalize(amount), applied, skippedSources);
     }
 
-    private double payrollTotal(final SalarySource individualSource, final List<SalarySource> bankSources) {
+    private BigDecimal payrollTotal(final SalarySource individualSource, final List<SalarySource> bankSources) {
         if (bankSources.isEmpty() || individualSource.currency() == null) {
-            return -1D;
+            return BigDecimal.valueOf(-1);
         }
-        double total = 0D;
+        BigDecimal total = BigDecimal.ZERO;
         for (final SalarySource source : bankSources) {
             if (source.currency() == null
                     || !source.currency().id().equalsIgnoreCase(individualSource.currency().id())) {
-                return -1D;
+                return BigDecimal.valueOf(-1);
             }
-            total += source.amount();
+            total = total.add(source.amount() == null ? BigDecimal.ZERO : source.amount());
         }
         return total;
     }
@@ -201,16 +202,16 @@ public class SalaryService {
                 continue;
             }
             final BankPerm.Role role = member.role() == null ? BankPerm.Role.MEMBER : member.role();
-            final double configured = this.module.bankService().effectiveSalaryAmount(bank, role);
-            if (configured <= 0D) {
+            final BigDecimal configured = this.module.bankService().effectiveSalaryAmount(bank, role);
+            if (configured .signum() <= 0) {
                 continue;
             }
             if (defaultCurrency == null || !defaultCurrency.isUsable()) {
                 skippedSources.add(bank.name() + ": invalid salary currency");
                 continue;
             }
-            final double amount = defaultCurrency.normalize(configured);
-            if (amount <= 0D) {
+            final BigDecimal amount = defaultCurrency.normalize(configured);
+            if (amount.signum() <= 0) {
                 continue;
             }
             final String label = bank.name() + " (" + role.displayName() + ")";
@@ -218,7 +219,7 @@ public class SalaryService {
                 skippedSources.add(label + ": bank frozen");
                 continue;
             }
-            if (bank.getBalance(defaultCurrency) + 1e-9 < amount) {
+            if (bank.getBalance(defaultCurrency).compareTo(amount) < 0) {
                 skippedSources.add(label + ": insufficient funds");
                 continue;
             }
@@ -231,8 +232,8 @@ public class SalaryService {
         if (!account.hasSalaryOverride()) {
             return null;
         }
-        final Double amount = account.salaryOverrideAmount();
-        if (amount == null || amount <= 0D) {
+        final BigDecimal amount = account.salaryOverrideAmount();
+        if (amount == null || amount.signum() <= 0) {
             return null;
         }
         final Currency currency = account.salaryOverrideCurrency();
@@ -243,7 +244,7 @@ public class SalaryService {
             final boolean forced) {
         final List<SalarySource> paidSources = new ArrayList<>();
         final List<String> failedSources = new ArrayList<>();
-        double paidInPrimary = 0D;
+        BigDecimal paidInPrimary = BigDecimal.ZERO;
         for (final SalarySource source : payout.sources()) {
             final boolean paid = source.bank() != null
                     ? this.module.bankService().paySalaryFromBank(source.bank(), account,
@@ -252,7 +253,7 @@ public class SalaryService {
             if (paid) {
                 paidSources.add(source);
                 if (source.currency().id().equalsIgnoreCase(payout.currency().id())) {
-                    paidInPrimary += source.amount();
+                    paidInPrimary = paidInPrimary.add(source.amount() == null ? BigDecimal.ZERO : source.amount());
                 }
             } else {
                 failedSources.add(source.label());
@@ -283,7 +284,7 @@ public class SalaryService {
                 TransactionType.SALARY,
                 EconomyModule.TREASURY_BANK, "SERVER",
                 account.id(), account.name(),
-                source.currency(), source.amount(), 0D, 0D, source.amount(),
+                source.currency(), source.amount(), BigDecimal.ZERO, BigDecimal.ZERO, source.amount(),
                 "Salary: " + source.label());
         return true;
     }
@@ -364,7 +365,7 @@ public class SalaryService {
         return String.join(", ", parts);
     }
 
-    public record SalarySource(String label, double amount, Currency currency, BankAccount bank) {
+    public record SalarySource(String label, BigDecimal amount, Currency currency, BankAccount bank) {
 
         public boolean isBankPaid() {
             return this.bank != null;
@@ -372,9 +373,9 @@ public class SalaryService {
     }
 
     public record SalaryPayout(boolean payable, String skipReason, PlayerAccount account, Currency currency,
-            double amount, List<SalarySource> sources, List<String> skippedSources) {
+            BigDecimal amount, List<SalarySource> sources, List<String> skippedSources) {
 
-        public static SalaryPayout payable(final PlayerAccount account, final Currency currency, final double amount,
+        public static SalaryPayout payable(final PlayerAccount account, final Currency currency, final BigDecimal amount,
                 final List<SalarySource> sources,
                 final List<String> skippedSources) {
             return new SalaryPayout(true, null, account, currency, amount,
@@ -383,11 +384,11 @@ public class SalaryService {
         }
 
         public static SalaryPayout skipped(final String reason) {
-            return new SalaryPayout(false, reason, null, null, 0D, List.of(), List.of());
+            return new SalaryPayout(false, reason, null, null, BigDecimal.ZERO, List.of(), List.of());
         }
 
         public static SalaryPayout unavailable(final String reason) {
-            return new SalaryPayout(false, reason, null, null, 0D, List.of(), List.of());
+            return new SalaryPayout(false, reason, null, null, BigDecimal.ZERO, List.of(), List.of());
         }
 
         public String sourceSummary() {
@@ -396,20 +397,20 @@ public class SalaryService {
     }
 
     public record SalaryPaymentResult(boolean success, String message, PlayerAccount account, Currency currency,
-            double amount,
+            BigDecimal amount,
             String source) {
 
         public static SalaryPaymentResult success(final PlayerAccount account, final Currency currency,
-                final double amount,
+                final BigDecimal amount,
                 final String source) {
             return new SalaryPaymentResult(true, null, account, currency, amount, source);
         }
 
         public static SalaryPaymentResult failed(final String message) {
-            return new SalaryPaymentResult(false, message, null, null, 0D, "");
+            return new SalaryPaymentResult(false, message, null, null, BigDecimal.ZERO, "");
         }
     }
 
-    public record SalaryRunResult(int paid, int skipped, int failed, double totalAmount, Currency currency) {
+    public record SalaryRunResult(int paid, int skipped, int failed, BigDecimal totalAmount, Currency currency) {
     }
 }

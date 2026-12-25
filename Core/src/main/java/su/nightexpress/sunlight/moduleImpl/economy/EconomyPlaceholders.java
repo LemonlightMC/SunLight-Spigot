@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy;
 
+import java.math.BigDecimal;
 import org.bukkit.entity.Player;
 import su.nightexpress.sunlight.hook.placeholder.PlaceholderRegistry;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
@@ -68,7 +69,7 @@ public class EconomyPlaceholders {
         registry.register("trusted_only", (player, payload) -> String
                 .valueOf(account(module, player).map(PlayerAccount::isTrustedOnly).orElse(false)));
         registry.register("trusted_count",
-                (player, payload) -> String.valueOf(account(module, player).map(a -> a.trusted().size()).orElse(0)));
+                (player, payload) -> String.valueOf(account(module, player).map(a -> a.trustedCount()).orElse(0)));
         registry.register("account_frozen", (player, payload) -> String
                 .valueOf(account(module, player).map(PlayerAccount::isFrozen).orElse(false)));
 
@@ -128,21 +129,21 @@ public class EconomyPlaceholders {
         return currency != null ? currency : module.dataManager().getPrimaryCurrency();
     }
 
-    private static double balanceOf(final EconomyModule module, final Player player, final String currencyId) {
+    private static BigDecimal balanceOf(final EconomyModule module, final Player player, final String currencyId) {
         if (player == null) {
-            return 0D;
+            return BigDecimal.ZERO;
         }
         return module.service().getAccount(player.getUniqueId()).getBalance(
                 module.service().resolveCurrency(currencyId));
     }
 
-    private static double bankBalanceOf(final EconomyModule module, final Player player, final String currencyId) {
+    private static BigDecimal bankBalanceOf(final EconomyModule module, final Player player, final String currencyId) {
         if (player == null) {
-            return 0;
+            return BigDecimal.ZERO;
         }
         final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
 
-        return bank == null ? 0D : bank.getBalance(module.service().resolveCurrency(currencyId));
+        return bank == null ? BigDecimal.ZERO : bank.getBalance(module.service().resolveCurrency(currencyId));
     }
 
     private static BankAccount primaryBank(final EconomyModule module, final Player player) {
@@ -160,7 +161,7 @@ public class EconomyPlaceholders {
     }
 
     private static int baltopPosition(final EconomyModule module, final String currencyId, final UUID playerId) {
-        final List<Map.Entry<UUID, Double>> baltop = module.service().getBaltop(currencyId);
+        final List<Map.Entry<UUID, BigDecimal>> baltop = module.service().getBaltop(currencyId);
         for (int i = 0; i < baltop.size(); i++) {
             if (baltop.get(i).getKey().equals(playerId))
                 return i + 1;

@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.economy.dialog;
 
+import java.math.BigDecimal;
 import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.bridge.dialog.wrap.WrappedDialog;
 import su.nightexpress.nightcore.locale.LangEntry;
@@ -13,11 +14,12 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 
+import java.math.BigDecimal;
 import java.util.function.BiConsumer;
 
 public class BankAmountDialog extends Dialog<BankAmountDialog.Data> {
 
-    public record Data(BankAccount bank, Currency currency, String action, BiConsumer<Player, Double> onAmount) {
+    public record Data(BankAccount bank, Currency currency, String action, BiConsumer<Player, BigDecimal> onAmount) {
     }
 
     public static final DialogKey<Data> KEY = new DialogKey<>("economy_bank_amount");
@@ -44,8 +46,8 @@ public class BankAmountDialog extends Dialog<BankAmountDialog.Data> {
                 .handleResponse(DialogActions.OK, (viewer, identifier, nbtHolder) -> {
                     final String raw = nbtHolder.getText(JSON_AMOUNT).orElse("");
                     try {
-                        final double amount = Double.parseDouble(raw.replace(",", "."));
-                        if (amount <= 0D) {
+                        final BigDecimal amount = new BigDecimal(raw.replace(",", "."));
+                        if (amount .signum() <= 0) {
                             throw new NumberFormatException();
                         }
                         viewer.callback();

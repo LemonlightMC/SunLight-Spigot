@@ -29,8 +29,8 @@ public class EconomyExchangeConfirmMenu extends AbstractEconomyConfirmMenu<Confi
                 GRAY.wrap("Fee: " + WHITE.wrap(pending.currency.format(pending.fee))),
                 GRAY.wrap("Tax: " + WHITE.wrap(pending.currency.format(pending.tax))),
                 GRAY.wrap("You receive: " + WHITE.wrap(pending.targetCurrency.format(pending.net))),
-                GRAY.wrap("Rate: " + WHITE.wrap(NumberUtil.format(pending.rate))),
-                GRAY.wrap("Spread: " + WHITE.wrap(NumberUtil.format(pending.spread) + "%"))
+                GRAY.wrap("Rate: " + WHITE.wrap(pending.rate == null ? "0" : pending.rate.stripTrailingZeros().toPlainString())),
+                GRAY.wrap("Spread: " + WHITE.wrap((pending.spread == null ? "0" : pending.spread.stripTrailingZeros().toPlainString()) + "%"))
         );
     }
 }
