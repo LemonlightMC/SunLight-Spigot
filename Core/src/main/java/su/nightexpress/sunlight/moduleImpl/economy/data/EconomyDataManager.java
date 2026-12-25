@@ -83,7 +83,7 @@ public class EconomyDataManager {
                 currencies.put(c.id(), c);
             }
         } catch (final SQLException e) {
-            e.printStackTrace();
+            module.plugin().warn("[Economy] Failed to sync currency row: " + e.getMessage());
         }
     }
 
@@ -94,7 +94,7 @@ public class EconomyDataManager {
                 accounts.put(a.id(), a);
             }
         } catch (final SQLException e) {
-            e.printStackTrace();
+            module.plugin().warn("[Economy] Failed to sync economy row: " + e.getMessage());
         }
     }
 
@@ -105,7 +105,7 @@ public class EconomyDataManager {
                 banks.put(b.id(), b);
             }
         } catch (final SQLException e) {
-            e.printStackTrace();
+            module.plugin().warn("[Economy] Failed to sync economy row: " + e.getMessage());
         }
     }
 
@@ -124,7 +124,7 @@ public class EconomyDataManager {
                 }
             }
         } catch (final SQLException e) {
-            e.printStackTrace();
+            module.plugin().warn("[Economy] Failed to sync economy row: " + e.getMessage());
         }
     }
 
@@ -286,7 +286,6 @@ public class EconomyDataManager {
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        account.markClean();
         return this.dataHandler.runDb(() -> {
             if (this.isInactive()) {
                 account.markDirty();
@@ -294,6 +293,7 @@ public class EconomyDataManager {
             }
             try {
                 this.dataHandler.insert(this.tableAccounts, INSERT_ACCOUNT, account);
+                account.markClean();
             } catch (final Exception e) {
                 account.markDirty();
                 throw e;
@@ -319,7 +319,6 @@ public class EconomyDataManager {
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        bank.markClean();
         return this.dataHandler.runDb(() -> {
             if (this.isInactive()) {
                 bank.markDirty();
@@ -327,6 +326,7 @@ public class EconomyDataManager {
             }
             try {
                 this.dataHandler.insert(this.tableBanks, INSERT_BANK, bank);
+                bank.markClean();
             } catch (final Exception e) {
                 bank.markDirty();
                 throw e;
@@ -385,8 +385,8 @@ public class EconomyDataManager {
                 return;
             try {
                 this.dataHandler.insert(this.tableTransactions, INSERT_TX, record);
-            } catch (final Exception ignored) {
-                // duplicate on sync/replay is fine
+            } catch (final Exception e) {
+                module.plugin().warn("[Economy] Failed to insert transaction " + record.id() + ": " + e.getMessage());
             }
         });
     }

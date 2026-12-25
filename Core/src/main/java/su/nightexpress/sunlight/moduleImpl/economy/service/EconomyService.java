@@ -8,6 +8,13 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
+import su.nightexpress.sunlight.moduleImpl.economy.event.AbstractEconomyTransactionEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyAdminEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyDepositEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyExchangeEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyItemWithdrawEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyPayEvent;
+import su.nightexpress.sunlight.moduleImpl.economy.event.EconomyWithdrawEvent;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.*;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultAdminTransfer;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultExchange;
@@ -37,7 +44,6 @@ public class EconomyService {
 
     private BankAccount treasuryBank;
     private final Map<String, List<Map.Entry<UUID, Double>>> baltopCache = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> lastDailyReward = new ConcurrentHashMap<>();
     private final Map<UUID, List<PayRequest>> payRequests = new ConcurrentHashMap<>();
 
     public EconomyService(final EconomyModule module) {
@@ -292,6 +298,11 @@ public class EconomyService {
             final double totalDebit, final Currency currency,
             final double gross,
             final double fees, final double tax, final double net) {
+        if (!callEvent(
+                new EconomyPayEvent(from.id(), from.name(), to.id(), to.name(), currency, gross, fees, tax, net))) {
+            return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, from, to, currency,
+                    gross, fees, tax, net);
+        }
         EconomyResult<?> result = from.withdraw(currency, totalDebit, true);
         if (!result.success) {
             return EconomyResultTransferPlayer.failed(result.messageKey, from, to, currency,
@@ -299,6 +310,11 @@ public class EconomyService {
         }
         result = to.deposit(currency, net);
         if (!result.success) {
+            final EconomyResult<?> rollback = from.deposit(currency, totalDebit);
+            if (!rollback.success) {
+                module.plugin().warn("[Economy] Pay rollback failed for " + from.name() + " amount " + totalDebit
+                        + " currency " + currency.id() + ": " + rollback.messageKey);
+            }
             return EconomyResultTransferPlayer.failed(result.messageKey, from, to, currency,
                     gross, fees, tax, net);
         }
@@ -332,6 +348,11 @@ public class EconomyService {
         }
 
         final PlayerAccount to = getAccount(target);
+        if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_GIVE,
+                EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency, amount, amount, reason))) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                    TransactionType.ADMIN_GIVE, target, targetName, currency, amount);
+        }
         final EconomyResult<?> result = to.deposit(currency, amount);
         if (!result.success) {
             return EconomyResultAdminTransfer.failed(result.messageKey,
@@ -366,6 +387,11 @@ public class EconomyService {
         }
 
         final PlayerAccount to = getAccount(target);
+        if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_TAKE,
+                EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency, amount, amount, reason))) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                    TransactionType.ADMIN_TAKE, target, targetName, currency, amount);
+        }
         final EconomyResult<?> result = to.withdraw(currency, amount, false);
         if (!result.success) {
             return EconomyResultAdminTransfer.failed(result.messageKey,
@@ -407,6 +433,11 @@ public class EconomyService {
 
         final PlayerAccount to = getAccount(target);
         final double net = Math.abs(amount - to.getBalance(currency));
+        if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_SET,
+                EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency, amount, net, reason))) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                    TransactionType.ADMIN_SET, target, targetName, currency, amount);
+        }
         to.setBalance(currency, currency.normalize(amount));
         persistAccount(to);
 
@@ -431,6 +462,12 @@ public class EconomyService {
 
         final PlayerAccount to = getAccount(target);
         final double net = Math.abs(currency.startBalance() - to.getBalance(currency));
+        if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_RESET,
+                EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency,
+                currency.startBalance(), net, reason))) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                    TransactionType.ADMIN_RESET, target, targetName, currency, currency.startBalance());
+        }
         to.setBalance(currency, currency.startBalance());
         persistAccount(to);
 
@@ -450,6 +487,11 @@ public class EconomyService {
         double totalNet = 0;
         for (final Currency currency : module.dataManager().getCurrencies().values()) {
             final double net = Math.abs(currency.startBalance() - to.getBalance(currency));
+            if (!callEvent(new EconomyAdminEvent(TransactionType.ADMIN_RESET,
+                    EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency,
+                    currency.startBalance(), net, reason))) {
+                continue;
+            }
             totalNet += net;
             to.setBalance(currency, currency.startBalance());
 
@@ -554,6 +596,12 @@ public class EconomyService {
             final double feeAmt, final double spreadAmount, final double netTo, final double rate) {
         final double debit = Utils.round2(gross + feeAmt);
 
+        if (!callEvent(new EconomyExchangeEvent(account.id(), account.name(),
+                fromCurrency, toCurrency, gross, feeAmt, spreadAmount, netTo, rate))) {
+            return EconomyResultExchange.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                    account,
+                    fromCurrency, toCurrency, gross, feeAmt, 0D, netTo, spreadAmount, rate);
+        }
         EconomyResult<?> result = account.withdraw(fromCurrency, debit, true);
         if (!result.success) {
             return EconomyResultExchange.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
@@ -562,10 +610,13 @@ public class EconomyService {
         }
         result = account.deposit(toCurrency, netTo);
         if (!result.success) {
-            result = account.deposit(fromCurrency, debit);
-        }
-        if (!result.success) {
-            return EconomyResultExchange.failed(result.messageKey,
+            final var failureKey = result.messageKey;
+            final EconomyResult<?> rollback = account.deposit(fromCurrency, debit);
+            if (!rollback.success) {
+                module.plugin().warn("[Economy] Exchange rollback failed for " + account.name()
+                        + " debit " + debit + " currency " + fromCurrency.id() + ": " + rollback.messageKey);
+            }
+            return EconomyResultExchange.failed(failureKey,
                     account,
                     fromCurrency,
                     toCurrency,
@@ -649,12 +700,17 @@ public class EconomyService {
         final double total = Utils.round2(amount + feeAmt);
         final PlayerAccount account = getAccount(actor);
 
+        if (!callEvent(
+                new EconomyItemWithdrawEvent(actor, actorName, currency, amount, feeAmt))) {
+            return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, actor, actorName,
+                    currency, amount, feeAmt, 0D, amount);
+        }
         final EconomyResult<?> result = account.withdraw(currency, total, true);
         if (!result.success) {
             return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
                     currency, amount, feeAmt, 0D, amount);
         }
-        player.getInventory().addItem(new ItemCurrency(currency, amount).toItem());
+        player.getInventory().addItem(currency.toItemStack(amount));
         persistAccount(account);
 
         routeToTreasury(currency, feeAmt, "item_withdraw:" + account.name());
@@ -668,6 +724,87 @@ public class EconomyService {
                 feeAmt, 0D, amount).withTransactionId(txId);
     }
 
+    /**
+     * External (e.g. Vault) deposit into a player wallet. Unlike {@link #adminGive}
+     * this
+     * honours frozen accounts, fires {@link EconomyDepositEvent}, and logs as the
+     * given type.
+     */
+    public synchronized EconomyResultAdminTransfer externalDeposit(final UUID target, final String targetName,
+            final Currency currency, final double amount, final TransactionType type, final String reason) {
+        final TransactionType txType = type == null ? TransactionType.DEPOSIT : type;
+        if (currency == null || !currency.isUsable()) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, txType,
+                    target, targetName, currency, amount);
+        }
+        if (amount <= 0D || !Double.isFinite(amount)) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, txType,
+                    target, targetName, currency, amount);
+        }
+        final PlayerAccount to = getAccount(target);
+        if (to.isFrozen()) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_FROZEN, txType,
+                    target, targetName, currency, amount);
+        }
+        if (!callEvent(new EconomyDepositEvent(txType,
+                EconomyModule.TREASURY_BANK, "SERVER", to.id(), to.name(), currency, amount, reason))) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, txType,
+                    target, targetName, currency, amount);
+        }
+        final EconomyResult<?> result = to.deposit(currency, amount);
+        if (!result.success) {
+            return EconomyResultAdminTransfer.failed(result.messageKey, txType,
+                    target, targetName, currency, amount);
+        }
+        persistAccount(to);
+        final UUID txId = module.transactionLogger().recordSuccess(txType,
+                EconomyModule.TREASURY_BANK, "SERVER",
+                to.id(), to.name(),
+                currency, amount, 0D, 0D, amount, reason);
+        return EconomyResultAdminTransfer.success(EconomyLang.DEPOSIT_SENT, txType,
+                to.id(), to.name(), currency, amount).withTransactionId(txId);
+    }
+
+    /**
+     * External (e.g. Vault) withdrawal from a player wallet. Honours frozen
+     * accounts,
+     * fires {@link EconomyWithdrawEvent}, and logs as a {@code WITHDRAW}
+     * transaction.
+     */
+    public synchronized EconomyResultAdminTransfer externalWithdraw(final UUID target, final String targetName,
+            final Currency currency, final double amount, final String reason) {
+        if (currency == null || !currency.isUsable()) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, TransactionType.WITHDRAW,
+                    target, targetName, currency, amount);
+        }
+        if (amount <= 0D || !Double.isFinite(amount)) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.WITHDRAW,
+                    target, targetName, currency, amount);
+        }
+        final PlayerAccount from = getAccount(target);
+        if (from.isFrozen()) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_FROZEN, TransactionType.WITHDRAW,
+                    target, targetName, currency, amount);
+        }
+        if (!callEvent(new EconomyWithdrawEvent(
+                from.id(), from.name(), EconomyModule.TREASURY_BANK, "SERVER", currency, amount, reason))) {
+            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, TransactionType.WITHDRAW,
+                    target, targetName, currency, amount);
+        }
+        final EconomyResult<?> result = from.withdraw(currency, amount, false);
+        if (!result.success) {
+            return EconomyResultAdminTransfer.failed(result.messageKey, TransactionType.WITHDRAW,
+                    target, targetName, currency, amount);
+        }
+        persistAccount(from);
+        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.WITHDRAW,
+                from.id(), from.name(),
+                EconomyModule.TREASURY_BANK, "SERVER",
+                currency, amount, 0D, 0D, amount, reason);
+        return EconomyResultAdminTransfer.success(EconomyLang.WITHDRAW_SENT, TransactionType.WITHDRAW,
+                from.id(), from.name(), currency, amount).withTransactionId(txId);
+    }
+
     public synchronized void tryDailyReward(final Player player) {
         if (!settings.isDailyRewardEnabled() || settings.dailyRewardAmount() <= 0D) {
             return;
@@ -676,20 +813,21 @@ public class EconomyService {
         if (c == null) {
             return;
         }
-        final long last = lastDailyReward.getOrDefault(player.getUniqueId(), 0L);
+        final PlayerAccount account = getAccount(player.getUniqueId());
         final long now = System.currentTimeMillis();
-        if (now - last < Utils.FULL_DAY_MS) {
+        if (now - account.lastDailyRewardAt() < Utils.FULL_DAY_MS) {
             return;
         }
-        lastDailyReward.put(player.getUniqueId(), now);
         final EconomyResult<?> result = adminGive(player.getUniqueId(), player.getName(), c,
                 settings.dailyRewardAmount(),
                 "Daily Reward");
         if (!result.success) {
             result.sendMessage(module, player);
-        } else {
-            result.sendMessage(module, EconomyLang.DAILY_REWARD, player, null);
+            return;
         }
+        account.setLastDailyRewardAt(now);
+        persistAccount(account);
+        result.sendMessage(module, EconomyLang.DAILY_REWARD, player, null);
     }
 
     public void rebuildBaltop() {
@@ -812,5 +950,16 @@ public class EconomyService {
         } catch (final Exception ex) {
             module.plugin().warn("[Economy] Failed to save all data: " + ex.getMessage());
         }
+    }
+
+    /**
+     * Fires a pre-transaction event.
+     *
+     * @return {@code true} if the transaction may proceed, {@code false} if a
+     *         listener cancelled it
+     */
+    public static boolean callEvent(final AbstractEconomyTransactionEvent event) {
+        Bukkit.getPluginManager().callEvent(event);
+        return !event.isCancelled();
     }
 }

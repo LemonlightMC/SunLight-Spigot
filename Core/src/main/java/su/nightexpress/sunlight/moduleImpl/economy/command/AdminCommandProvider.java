@@ -3,6 +3,8 @@ package su.nightexpress.sunlight.moduleImpl.economy.command;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 
 import su.nightexpress.nightcore.core.config.CoreLang;
@@ -16,7 +18,6 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPlaceholders;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultAdminTransfer;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.ItemCurrency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.SalaryService;
@@ -248,7 +249,13 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                                                 "max_deposit",
                                                                                                                                                 "transfer_permission",
                                                                                                                                                 "receive_permission",
-                                                                                                                                                "own_permission")),
+                                                                                                                                                "own_permission",
+                                                                                                                                                "item_material",
+                                                                                                                                                "item_name",
+                                                                                                                                                "item_lore",
+                                                                                                                                                "item_model",
+                                                                                                                                                "item_custom_model_data",
+                                                                                                                                                "item_glint")),
                                                                                                 CommandArgumentConstants
                                                                                                                 .string(ARG_VALUE,
                                                                                                                                 info -> List.of("true",
@@ -408,7 +415,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                         module.sendPrefixed(EconomyLang.ADMIN_ITEM_TARGET_OFFLINE, sender);
                         return 0;
                 }
-                target.targetPlayer().getInventory().addItem(new ItemCurrency(currency, amount).toItem());
+                target.targetPlayer().getInventory().addItem(currency.toItemStack(amount));
                 module.sendPrefixed(EconomyLang.ADMIN_ITEM_GIVE, sender, b -> b
                                 .with("%amount%", () -> currency.format(amount))
                                 .with("%target%", target::targetName));
@@ -529,6 +536,15 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 .with("%primary%", () -> String.valueOf(c.isPrimary()))
                                 .with("%rate%", () -> String.valueOf(c.exchangeRate()))
                                 .with("%symbol%", c::symbol));
+                module.sendPrefixed(EconomyLang.ECO_CURRENCY_ITEM_INFO, sender, b -> b
+                                .with(EconomyPlaceholders.CURRENCY_NAME, c::name)
+                                .with("%item_material%", () -> c.itemMaterial().name())
+                                .with("%item_name%", () -> String.valueOf(c.itemName() != null))
+                                .with("%item_lore%", () -> String.valueOf(c.itemLore() != null))
+                                .with("%item_model%", () -> c.itemModel() == null ? "none" : c.itemModel())
+                                .with("%item_custom_model_data%",
+                                                () -> String.valueOf(c.itemCustomModelData()))
+                                .with("%item_glint%", () -> String.valueOf(c.isItemGlint())));
                 return 1;
         }
 
@@ -584,6 +600,37 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 case "transfer_permission" -> c.setTransferPermission(value);
                                 case "receive_permission" -> c.setReceivePermission(value);
                                 case "own_permission" -> c.setOwnPermission(value);
+                                case "item_material" -> {
+                                        if (value.equalsIgnoreCase("none")) {
+                                                c.setItemMaterial(null);
+                                        } else {
+                                                final Material material = Material.matchMaterial(value);
+                                                if (material == null || !material.isItem()) {
+                                                        throw new IllegalArgumentException(
+                                                                        "Unknown item material: " + value);
+                                                }
+                                                c.setItemMaterial(material);
+                                        }
+                                }
+                                case "item_name" -> c.setItemName(value.equalsIgnoreCase("none") ? null : value);
+                                case "item_lore" -> c.setItemLore(value.equalsIgnoreCase("none") ? null
+                                                : java.util.Arrays.asList(value.split(";")));
+                                case "item_model" -> {
+                                        if (value.equalsIgnoreCase("none")) {
+                                                c.setItemModel(null);
+                                        } else {
+                                                final NamespacedKey model = NamespacedKey
+                                                                .fromString(value.toLowerCase(Locale.ROOT));
+                                                if (model == null) {
+                                                        throw new IllegalArgumentException(
+                                                                        "Invalid item model: " + value);
+                                                }
+                                                c.setItemModel(model.toString());
+                                        }
+                                }
+                                case "item_custom_model_data" -> c.setItemCustomModelData(
+                                                value.equalsIgnoreCase("none") ? null : Float.parseFloat(value));
+                                case "item_glint" -> c.setItemGlint(Boolean.parseBoolean(value));
                                 default -> {
                                         module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_UNKNOWN_FIELD, sender);
                                         return 0;

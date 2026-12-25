@@ -515,7 +515,6 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 .with("%pay_max%", () -> formatLimit(module.settings().payMaxAmount()))
                 .with("%pay_daily%", () -> formatLimit(module.settings().payDailyLimit()))
                 .with("%pay_count%", () -> String.valueOf(module.settings().payDailyCount()))
-                .with("%pay_cooldown%", () -> String.valueOf(module.settings().payCooldownSeconds()))
                 .with("%confirm%", () -> String.valueOf(module.settings().confirmThresholdAmount())));
         return 1;
     }

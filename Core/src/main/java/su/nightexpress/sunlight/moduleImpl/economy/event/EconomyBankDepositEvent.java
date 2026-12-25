@@ -1,0 +1,41 @@
+package su.nightexpress.sunlight.moduleImpl.economy.event;
+
+import org.bukkit.event.HandlerList;
+
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
+
+import java.util.UUID;
+
+/**
+ * Fired before a deposit into a bank is executed. Cancelling aborts the deposit.
+ * For Vault shared-account deposits the source is the server/treasury.
+ */
+public class EconomyBankDepositEvent extends AbstractEconomyTransactionEvent {
+
+    private static final HandlerList HANDLERS = new HandlerList();
+
+    private final BankAccount bank;
+
+    public EconomyBankDepositEvent(final UUID fromId, final String fromName, final BankAccount bank,
+            final Currency currency, final double gross, final double fee, final double net) {
+        super(TransactionType.BANK_DEPOSIT, fromId, fromName,
+                bank == null ? null : bank.id(), bank == null ? null : bank.name(), currency,
+                gross, fee, 0D, net, "bank_deposit");
+        this.bank = bank;
+    }
+
+    public BankAccount bank() {
+        return this.bank;
+    }
+
+    @Override
+    public HandlerList getHandlers() {
+        return HANDLERS;
+    }
+
+    public static HandlerList getHandlerList() {
+        return HANDLERS;
+    }
+}

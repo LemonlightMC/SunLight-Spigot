@@ -23,7 +23,14 @@ public class EconomyQueries {
         }
         try {
             return DataHandler.GSON.fromJson(json, type);
-        } catch (final Exception ignored) {
+        } catch (final Exception e) {
+            try {
+                if (org.bukkit.Bukkit.getLogger() != null) {
+                    org.bukkit.Bukkit.getLogger().warning(
+                            "[Economy] Failed to parse stored " + type.getSimpleName() + " row: " + e.getMessage());
+                }
+            } catch (final Exception ignored) {
+            }
             return null;
         }
     }
@@ -127,9 +134,9 @@ public class EconomyQueries {
             .setLong(TX_TIME, record -> record.timestamp().toEpochMilli())
             .setString(TX_SERVER, TransactionRecord::serverId)
             .setString(TX_TYPE, r -> r.type().name())
-            .setString(TX_SOURCE_ID, r -> r.sourceId().toString())
+            .setString(TX_SOURCE_ID, r -> r.sourceId() == null ? null : r.sourceId().toString())
             .setString(TX_SOURCE_NAME, TransactionRecord::sourceName)
-            .setString(TX_TARGET_ID, r -> r.targetId().toString())
+            .setString(TX_TARGET_ID, r -> r.targetId() == null ? null : r.targetId().toString())
             .setString(TX_TARGET_NAME, TransactionRecord::targetName)
             .setString(TX_CURRENCY, TransactionRecord::currencyId)
             .setDouble(TX_GROSS, TransactionRecord::gross)

@@ -23,6 +23,9 @@ public class PlayerAccount extends EconomyAccount {
 
     private volatile UUID selectedBankId = null;
 
+    // Persisted (serialized with the account) so the daily reward survives restarts.
+    private volatile long lastDailyRewardAt = 0L;
+
     private volatile double salaryOverrideAmount = 0;
     private volatile Currency salaryOverrideCurrency = null;
 
@@ -163,6 +166,15 @@ public class PlayerAccount extends EconomyAccount {
             return;
         }
         this.selectedBankId = selectedBankId;
+        this.dirty = true;
+    }
+
+    public long lastDailyRewardAt() {
+        return this.lastDailyRewardAt;
+    }
+
+    public void setLastDailyRewardAt(final long lastDailyRewardAt) {
+        this.lastDailyRewardAt = lastDailyRewardAt;
         this.dirty = true;
     }
 

@@ -71,7 +71,6 @@ public final class EconomyPerms {
     public static final String BYPASS_FEE = BYPASS + ".fee";
     public static final String BYPASS_CONFIRM = BYPASS + ".confirm";
     public static final String BYPASS_LIMITS = BYPASS + ".limits";
-    public static final String BYPASS_COOLDOWN = BYPASS + ".cooldown";
     public static final String BYPASS_PAY_TOGGLE = BYPASS + ".paytoggle";
     public static final String BYPASS_BALTOP_HIDE = BYPASS + ".baltop.hide";
     public static final String BYPASS_SALARY = BYPASS + ".salary";

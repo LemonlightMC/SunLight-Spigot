@@ -23,7 +23,7 @@ public class BankAccount extends EconomyAccount {
     public enum Type {
         PERSONAL("Personal"), GUILD("Guild"), COMPANY("Company"), GOVERNMENT("Government");
 
-        private String displayName;
+        private final String displayName;
 
         private Type(final String displayName) {
             this.displayName = displayName;
@@ -31,8 +31,8 @@ public class BankAccount extends EconomyAccount {
 
         public static List<String> displayNames() {
             if (displayNames == null) {
-                List<String> list = new ArrayList<>();
-                for (Type role : Type.values()) {
+                final List<String> list = new ArrayList<>();
+                for (final Type role : Type.values()) {
                     list.add(role.displayName);
                 }
                 displayNames = list;
@@ -48,7 +48,7 @@ public class BankAccount extends EconomyAccount {
             }
             try {
                 return valueOf(name.toUpperCase(Locale.ROOT));
-            } catch (Exception e) {
+            } catch (final Exception e) {
                 return null;
             }
         }
@@ -84,7 +84,7 @@ public class BankAccount extends EconomyAccount {
     // audit/tracking
     private final List<String> auditLog = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean auditEnabled = true;
-    private AtomicInteger auditSequence = new AtomicInteger(0);
+    private final AtomicInteger auditSequence = new AtomicInteger(0);
 
     private final Map<String, Double> dailyWithdrawTotals = new ConcurrentHashMap<>(); // per currency
     private final Map<String, Double> dailyDepositTotals = new ConcurrentHashMap<>(); // per currency
@@ -114,7 +114,7 @@ public class BankAccount extends EconomyAccount {
         this.members.put(ownerId, new BankMember(ownerId, Role.OWNER));
     }
 
-    public void initDefaults(EconomyModule module) {
+    public void initDefaults(final EconomyModule module) {
         this.upkeepPercent = module.settings().bankUpkeepPercent();
         this.upkeepCap = module.settings().bankUpkeepCap();
         this.interestPercent = module.settings().bankInterestPercent();
@@ -362,11 +362,17 @@ public class BankAccount extends EconomyAccount {
         }
     }
 
-    public synchronized void processInterest(EconomyModule module) {
+    public synchronized void processInterest(final EconomyModule module) {
         if (interestPercent <= 0D) {
             return;
         }
-        for (Map.Entry<Currency, Double> entry : balances.entrySet()) {
+        // Interest is paid out of the treasury bank, never minted: the payout is
+        // capped at the treasury's available balance for the currency.
+        if (id.equals(EconomyModule.TREASURY_BANK)) {
+            return;
+        }
+        final BankAccount treasury = module.service().getOrCreateTreasury();
+        for (final Map.Entry<Currency, Double> entry : balances.entrySet()) {
             final Currency currency = entry.getKey();
             if (!currency.isUsable()) {
                 continue;
@@ -385,23 +391,29 @@ public class BankAccount extends EconomyAccount {
             if (bal + interest > currency.maxBalance()) {
                 interest = Math.max(0D, currency.maxBalance() - bal);
             }
+            final double treasuryBalance = treasury.getBalance(currency);
+            interest = Math.min(interest, treasuryBalance);
             if (interest <= 0D) {
                 continue;
             }
+            treasury.setBalance(currency, Utils.round2(treasuryBalance - interest));
+            treasury.addAudit("interest -" + currency.format(interest) + " to " + name);
+            treasury.markDirty();
+            module.bankService().persistBank(treasury);
             this.balances.put(currency, Utils.round2(bal + interest));
             addAudit("interest +" + currency.format(interest));
             module.transactionLogger().recordSuccess(TransactionType.INTEREST,
-                    module.service().getOrCreateTreasury(), this, currency,
+                    treasury, this, currency,
                     interest, 0, 0, interest, "bank interest");
         }
         markDirty();
     }
 
-    public synchronized void processUpkeep(EconomyModule module) {
+    public synchronized void processUpkeep(final EconomyModule module) {
         if (upkeepPercent <= 0D) {
             return;
         }
-        for (Map.Entry<Currency, Double> entry : balances.entrySet()) {
+        for (final Map.Entry<Currency, Double> entry : balances.entrySet()) {
             final Currency currency = entry.getKey();
             if (!currency.isUsable()) {
                 continue;
@@ -753,30 +765,6 @@ public class BankAccount extends EconomyAccount {
             case MEMBER -> this.salaryMember = value;
         }
         this.dirty = true;
-    }
-
-    public double salaryOwner() {
-        return this.salaryOwner;
-    }
-
-    public void setSalaryOwner(final double salaryOwner) {
-        this.setSalaryAmount(Role.OWNER, salaryOwner);
-    }
-
-    public double salaryManager() {
-        return this.salaryManager;
-    }
-
-    public void setSalaryManager(final double salaryManager) {
-        this.setSalaryAmount(Role.MANAGER, salaryManager);
-    }
-
-    public double salaryMember() {
-        return this.salaryMember;
-    }
-
-    public void setSalaryMember(final double salaryMember) {
-        this.setSalaryAmount(Role.MEMBER, salaryMember);
     }
 
     public List<String> auditLog() {

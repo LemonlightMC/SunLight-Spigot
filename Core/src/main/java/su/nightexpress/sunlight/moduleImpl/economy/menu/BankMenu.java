@@ -23,6 +23,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm.Role;
 import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.*;
@@ -234,15 +235,15 @@ public class BankMenu extends AbstractMenu {
                                 module.settings().bankAuditCap(), Material.WRITABLE_BOOK);
                 this.addAuditToggleItem(list, player, bank, 41);
                 this.addSettingItem(list, player, bank, 42, "salary_owner", "Salary Owner",
-                                bank.salaryOwner(),
+                                bank.salaryAmount(Role.OWNER),
                                 module.bankService().effectiveSalaryAmount(bank, BankPerm.Role.OWNER),
                                 module.settings().salaryRoleAmount(BankPerm.Role.OWNER), Material.EMERALD);
                 this.addSettingItem(list, player, bank, 43, "salary_manager", "Salary Manager",
-                                bank.salaryManager(),
+                                bank.salaryAmount(Role.MANAGER),
                                 module.bankService().effectiveSalaryAmount(bank, BankPerm.Role.MANAGER),
                                 module.settings().salaryRoleAmount(BankPerm.Role.MANAGER), Material.GOLD_INGOT);
                 this.addSettingItem(list, player, bank, 44, "salary_member", "Salary Member",
-                                bank.salaryMember(),
+                                bank.salaryAmount(Role.MEMBER),
                                 module.bankService().effectiveSalaryAmount(bank, BankPerm.Role.MEMBER),
                                 module.settings().salaryRoleAmount(BankPerm.Role.MEMBER), Material.IRON_INGOT);
 

@@ -87,8 +87,14 @@ public class EconomyLang extends Lang {
                         Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This operation would go below the minimum balance."));
         public static final MessageLocale ERROR_DAILY_LIMIT = LangEntry.builder("Economy.Error.DailyLimit").chatMessage(
                         Sound.ENTITY_VILLAGER_NO, GRAY.wrap("You have reached a daily limit for this operation."));
-        public static final MessageLocale ERROR_COOLDOWN = LangEntry.builder("Economy.Error.Cooldown").chatMessage(
-                        Sound.ENTITY_VILLAGER_NO, GRAY.wrap("Please wait before performing this operation again."));
+        public static final MessageLocale ERROR_TRANSACTION_CANCELLED = LangEntry
+                        .builder("Economy.Error.TransactionCancelled").chatMessage(
+                                        Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This transaction was cancelled."));
+        public static final MessageLocale DEPOSIT_SENT = LangEntry.builder("Economy.DepositSent").chatMessage(
+                        GREEN.wrap("Deposited " + GREEN.wrap("%gross%") + " " + GREEN.wrap("%currency_name%")
+                                        + "."));
+        public static final MessageLocale WITHDRAW_SENT = LangEntry.builder("Economy.WithdrawSent").chatMessage(
+                        GREEN.wrap("Withdrew " + GREEN.wrap("%gross%") + " " + GREEN.wrap("%currency_name%") + "."));
         public static final MessageLocale ERROR_FROZEN = LangEntry.builder("Economy.Error.Frozen").chatMessage(
                         Sound.ENTITY_VILLAGER_NO, GRAY.wrap("This account is frozen."));
         public static final MessageLocale ERROR_NOT_TRUSTED = LangEntry.builder("Economy.Error.NotTrusted").chatMessage(
@@ -377,6 +383,14 @@ public class EconomyLang extends Lang {
                                         + WHITE.wrap("%enabled%") + ", primary "
                                         + WHITE.wrap("%primary%") + ", rate " + WHITE.wrap("%rate%")
                                         + ", symbol " + WHITE.wrap("%symbol%")));
+        public static final MessageLocale ECO_CURRENCY_ITEM_INFO = LangEntry
+                        .builder("Economy.Admin.CurrencyItemInfo")
+                        .chatMessage(GRAY.wrap("Item for " + WHITE.wrap(CUR) + ": material "
+                                        + WHITE.wrap("%item_material%") + ", custom name "
+                                        + WHITE.wrap("%item_name%") + ", custom lore "
+                                        + WHITE.wrap("%item_lore%") + ", model " + WHITE.wrap("%item_model%")
+                                        + ", custom model data " + WHITE.wrap("%item_custom_model_data%")
+                                        + ", glint " + WHITE.wrap("%item_glint%")));
         public static final MessageLocale ECO_BANK_FROZEN = LangEntry.builder("Economy.Admin.BankFrozen").chatMessage(
                         GRAY.wrap("Bank " + WHITE.wrap(BANK) + " frozen: " + WHITE.wrap("%state%") + "."));
         public static final MessageLocale PAYREQUEST_SENT = LangEntry.builder("Economy.PayRequest.Sent").chatMessage(
@@ -412,7 +426,7 @@ public class EconomyLang extends Lang {
         public static final MessageLocale LIMITS_INFO = LangEntry.builder("Economy.Info.Limits").chatMessage(
                         GRAY.wrap("Limits: pay min " + WHITE.wrap("%pay_min%") + " max " + WHITE.wrap("%pay_max%")
                                         + " daily " + WHITE.wrap("%pay_daily%") + " count " + WHITE.wrap("%pay_count%")
-                                        + " cooldown " + WHITE.wrap("%pay_cooldown%") + "s, confirm >= "
+                                        + ", confirm >= "
                                         + WHITE.wrap("%confirm%") + "."));
 
         // Wallet / bank / history fallback views

@@ -71,9 +71,6 @@ public class EconomySettings extends AbstractConfig {
                         "Limits.Pay.Daily_Amount", -1D, "Max total amount a player can send per day (-1 disables).");
         private final ConfigProperty<Integer> payDailyCount = this.addProperty(ConfigTypes.INT,
                         "Limits.Pay.Daily_Count", -1, "Max number of payments per day (-1 disables).");
-        private final ConfigProperty<Integer> payCooldownSeconds = this.addProperty(ConfigTypes.INT,
-                        "Limits.Pay.Cooldown_Seconds", 0, "Cooldown between payments in seconds (0 disables).");
-
         private final ConfigProperty<Double> exchangeMinAmount = this.addProperty(ConfigTypes.DOUBLE,
                         "Limits.Exchange.Min_Amount", 0.01D, "Minimum exchange amount.");
         private final ConfigProperty<Double> exchangeMaxAmount = this.addProperty(ConfigTypes.DOUBLE,
@@ -286,10 +283,6 @@ public class EconomySettings extends AbstractConfig {
 
         public int payDailyCount() {
                 return this.payDailyCount.get();
-        }
-
-        public int payCooldownSeconds() {
-                return this.payCooldownSeconds.get();
         }
 
         public double exchangeMinAmount() {

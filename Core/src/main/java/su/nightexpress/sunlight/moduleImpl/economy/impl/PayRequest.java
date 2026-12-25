@@ -30,7 +30,7 @@ public record PayRequest(String id, UUID from, String fromName, UUID to,
         final long createdAt = System.currentTimeMillis();
         this(UUID.randomUUID().toString(), from, fromName, to, toName, currency, amount,
                 createdAt,
-                expiresAtOffset > 0 ? -1 : createdAt + expiresAtOffset);
+                expiresAtOffset > 0 ? createdAt + expiresAtOffset : -1);
     }
 
     public boolean isExpired() {
