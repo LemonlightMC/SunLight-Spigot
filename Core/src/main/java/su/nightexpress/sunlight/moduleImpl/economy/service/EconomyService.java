@@ -52,8 +52,6 @@ public class EconomyService {
         this.module = module;
         this.settings = module.settings();
         this.dataManager = module.dataManager();
-
-        dataManager.setHistoryRetention(module.settings().historyRetention());
     }
 
     public Currency resolveCurrency(final String id) {

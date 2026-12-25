@@ -90,7 +90,9 @@ public class WalletMenu extends AbstractMenu {
                                         if (e.getEvent().isRightClick())
                                                 module.openBank(player);
                                         else
-                                                module.openHistory(player, player.getUniqueId(), 1);
+                                                module.openHistory(player,
+                                                                su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter.forOwner(player.getUniqueId()),
+                                                                1);
                                 }).slots(4).build());
 
                 int slot = 9;
@@ -186,8 +188,11 @@ public class WalletMenu extends AbstractMenu {
                                 .defaultState(
                                                 NightItem.fromType(Material.BOOK).setDisplayName(ORANGE.wrap("History"))
                                                                 .setLore(List.of(
-                                                                                GRAY.wrap("Open transaction history"))),
-                                                e -> module.openHistory(player, player.getUniqueId(), 1))
+                                                                                GRAY.wrap("Open transaction history"),
+                                                                                DARK_GRAY.wrap("Shows your recent transactions"))),
+                                                e -> module.openHistory(player,
+                                                                su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter.forOwner(player.getUniqueId()),
+                                                                1))
                                 .slots(43).build());
         }
 

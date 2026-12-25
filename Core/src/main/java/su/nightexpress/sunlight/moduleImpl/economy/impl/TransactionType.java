@@ -1,6 +1,7 @@
 package su.nightexpress.sunlight.moduleImpl.economy.impl;
 
 public enum TransactionType {
+
     PAY(true),
     ADMIN_GIVE(false),
     ADMIN_TAKE(false),
@@ -19,10 +20,17 @@ public enum TransactionType {
     SALARY(false),
     OTHER(false);
 
-    public final boolean shouldAlert;
+    private final boolean alertable;
 
-    private TransactionType(final boolean shouldAlert) {
-        this.shouldAlert = shouldAlert;
+    TransactionType(final boolean alertable) {
+        this.alertable = alertable;
     }
 
+    public boolean isAlertable() {
+        return this.alertable;
+    }
+
+    public boolean isBank() {
+        return this == BANK_DEPOSIT || this == BANK_WITHDRAW;
+    }
 }

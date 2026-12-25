@@ -243,7 +243,8 @@ public class EconomyLang extends Lang {
 
         public static final MessageLocale HISTORY_HEADER = LangEntry.builder("Economy.History.Header").chatMessage(
                         GRAY.wrap("Transaction history for " + WHITE.wrap(PLR) + " "
-                                        + DARK_GRAY.wrap("(page " + PAGE + "/" + MAX + ", %total% total)") + ":"));
+                                        + DARK_GRAY.wrap("(page " + PAGE + "/" + MAX + ", %total% total)") + ":")
+                                + "\n" + DARK_GRAY.wrap("Filters: page:<n> currency:<id> type:<type> from:<player> to:<player> bank:true"));
         public static final MessageLocale EXPORT_DONE = LangEntry.builder("Economy.Admin.ExportDone")
                         .chatMessage(GRAY.wrap("Exported history to " + WHITE.wrap("%file%") + "."));
         public static final MessageLocale REPORT_HEADER = LangEntry.builder("Economy.Admin.ReportHeader")
@@ -415,9 +416,10 @@ public class EconomyLang extends Lang {
         public static final MessageLocale PAYREQUEST_DENIED = LangEntry.builder("Economy.PayRequest.Denied")
                         .chatMessage(GRAY.wrap("Denied pay request " + WHITE.wrap("%request_id%") + "."));
         public static final MessageLocale HISTORY_USAGE = LangEntry.builder("Economy.History.Usage").chatMessage(
-                        GRAY.wrap("Usage: " + WHITE.wrap(
-                                        "/history [page] [player] [--currency <id>] [--bank <id>] [--payer <name>] [--receiver <name>]")
+                        GRAY.wrap("Usage: " + WHITE.wrap("/transactions [player] [page:<n>] [currency:<id>] [type:<type>] [from:<player>] [to:<player>] [bank:true]")
                                         + "."));
+        public static final MessageLocale HISTORY_INVALID_TYPE = LangEntry.builder("Economy.History.InvalidType")
+                        .chatMessage(SOFT_RED.wrap("Unknown transaction type: " + WHITE.wrap("%type%") + "."));
         public static final MessageLocale FEES_INFO = LangEntry.builder("Economy.Info.Fees").chatMessage(
                         GRAY.wrap("Fees: pay " + WHITE.wrap("%pay_fee%") + "% + " + WHITE.wrap("%pay_fixed%") + " tax "
                                         + WHITE.wrap("%pay_tax%") + "%, exchange " + WHITE.wrap("%exchange_fee%")
@@ -448,13 +450,26 @@ public class EconomyLang extends Lang {
         public static final MessageLocale BANK_LIST_EMPTY = LangEntry.builder("Economy.Bank.List.Empty")
                         .chatMessage(GRAY.wrap("No banks."));
         public static final MessageLocale HISTORY_EMPTY = LangEntry.builder("Economy.History.Empty")
-                        .chatMessage(GRAY.wrap("No transactions found."));
+                        .chatMessage(GRAY.wrap("No transactions found for the selected filters."));
         public static final MessageLocale HISTORY_ENTRY = LangEntry.builder("Economy.History.Entry").chatMessage(
-                        DARK_GRAY.wrap("#%id% ") + GRAY.wrap("%type% ") + WHITE.wrap("%currency% ")
-                                        + GRAY.wrap("gross ") + YELLOW.wrap("%gross% ")
-                                        + GRAY.wrap("fee ") + SOFT_RED.wrap("%fee% ")
-                                        + GRAY.wrap("tax ") + SOFT_RED.wrap("%tax% ")
-                                        + GRAY.wrap("net ") + GREEN.wrap("%net%"));
+                        DARK_GRAY.wrap("[" + "%time%" + "] ")
+                                        + SOFT_YELLOW.wrap("%type%")
+                                        + GRAY.wrap(" | ")
+                                        + WHITE.wrap("%from%")
+                                        + GRAY.wrap(" -> ")
+                                        + WHITE.wrap("%to%")
+                                        + GRAY.wrap(" | ")
+                                        + YELLOW.wrap("%gross%")
+                                        + GRAY.wrap(" %currency%")
+                                        + DARK_GRAY.wrap(" (net ")
+                                        + GREEN.wrap("%net%")
+                                        + DARK_GRAY.wrap(", fee ")
+                                        + SOFT_RED.wrap("%fee%")
+                                        + DARK_GRAY.wrap(", tax ")
+                                        + SOFT_RED.wrap("%tax%")
+                                        + DARK_GRAY.wrap(")")
+                                        + GRAY.wrap(" | ")
+                                        + DARK_GRAY.wrap("%note%"));
         public static final MessageLocale BEDROCK_BANK_AMOUNT_USAGE = LangEntry
                         .builder("Economy.Bedrock.BankAmountUsage")
                         .chatMessage(YELLOW.wrap("Entering an amount in chat is not supported here. Use: ")

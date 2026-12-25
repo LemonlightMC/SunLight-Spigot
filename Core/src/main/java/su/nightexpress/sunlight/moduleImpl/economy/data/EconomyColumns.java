@@ -1,11 +1,10 @@
 package su.nightexpress.sunlight.moduleImpl.economy.data;
 
-import java.math.BigDecimal;
 import su.nightexpress.nightcore.db.column.Column;
 
 import java.util.UUID;
 
-public class EconomyColumns {
+public final class EconomyColumns {
 
     // Currencies
     public static final Column<String> CURRENCY_ID = Column.stringType("currencyId", 64).primaryKey().build();
@@ -22,19 +21,18 @@ public class EconomyColumns {
     // Transactions
     public static final Column<String> TX_ID = Column.stringType("txId", 36).primaryKey().build();
     public static final Column<Long> TX_TIME = Column.longType("timestamp").defaultValue(0L).build();
-    public static final Column<String> TX_SERVER = Column.stringType("serverId", 64).build();
-    public static final Column<String> TX_TYPE = Column.stringType("type", 32).build();
-    public static final Column<String> TX_SOURCE_ID = Column.stringType("sourceId", 64).build();
-    public static final Column<String> TX_SOURCE_NAME = Column.stringType("sourceName", 64).build();
-    public static final Column<String> TX_TARGET_ID = Column.stringType("targetId", 64).build();
-    public static final Column<String> TX_TARGET_NAME = Column.stringType("targetName", 64).build();
-    public static final Column<String> TX_CURRENCY = Column.stringType("currencyId", 64).build();
-    public static final Column<Double> TX_GROSS = Column.doubleType("gross").defaultValue(0D).build();
-    public static final Column<Double> TX_FEE = Column.doubleType("fee").defaultValue(0D).build();
-    public static final Column<Double> TX_TAX = Column.doubleType("tax").defaultValue(0D).build();
-    public static final Column<Double> TX_NET = Column.doubleType("net").defaultValue(0D).build();
-    public static final Column<String> TX_STATUS = Column.stringType("status", 32).build();
-    public static final Column<String> TX_REASON = Column.mediumText("reason").build();
+    public static final Column<String> TX_SERVER = Column.stringType("server", 64).defaultValue("").build();
+    public static final Column<String> TX_TYPE = Column.stringType("type", 32).defaultValue("OTHER").build();
+    public static final Column<String> TX_CURRENCY = Column.stringType("currencyId", 64).defaultValue("").build();
+    public static final Column<String> TX_FROM_ID = Column.stringType("fromId", 36).build();
+    public static final Column<String> TX_FROM_NAME = Column.stringType("fromName", 64).defaultValue("").build();
+    public static final Column<String> TX_TO_ID = Column.stringType("toId", 36).build();
+    public static final Column<String> TX_TO_NAME = Column.stringType("toName", 64).defaultValue("").build();
+    public static final Column<String> TX_GROSS = Column.stringType("gross", 64).defaultValue("0").build();
+    public static final Column<String> TX_FEE = Column.stringType("fee", 64).defaultValue("0").build();
+    public static final Column<String> TX_TAX = Column.stringType("tax", 64).defaultValue("0").build();
+    public static final Column<String> TX_NET = Column.stringType("net", 64).defaultValue("0").build();
+    public static final Column<String> TX_NOTE = Column.mediumText("note").defaultValue("").build();
 
     private EconomyColumns() {
     }

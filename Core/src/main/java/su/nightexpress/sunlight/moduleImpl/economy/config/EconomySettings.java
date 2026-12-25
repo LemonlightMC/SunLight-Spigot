@@ -24,9 +24,6 @@ public class EconomySettings extends AbstractConfig {
         private final ConfigProperty<Integer> historyPageSize = this.addProperty(ConfigTypes.INT, "History.Page_Size",
                         10,
                         "Transactions per page in history views.");
-        private final ConfigProperty<Integer> historyRetention = this.addProperty(ConfigTypes.INT, "History.Retention",
-                        5000,
-                        "Maximum transaction records kept in memory/storage (older pruned).");
 
         private final ConfigProperty<Boolean> offlinePayments = this.addProperty(ConfigTypes.BOOLEAN,
                         "Payments.Allow_Offline", true,
@@ -216,10 +213,6 @@ public class EconomySettings extends AbstractConfig {
 
         public int historyPageSize() {
                 return this.historyPageSize.get();
-        }
-
-        public int historyRetention() {
-                return Math.max(100, this.historyRetention.get());
         }
 
         public boolean isOfflinePayments() {

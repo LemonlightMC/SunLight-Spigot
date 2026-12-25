@@ -84,11 +84,10 @@ public class EconomyModule extends Module {
         this.plugin.injectLang(EconomyLang.class);
 
         this.dataManager = new EconomyDataManager(this);
-        this.dataManager.setHistoryRetention(this.settings.historyRetention());
 
         this.service = new EconomyService(this);
         this.bankService = new BankService(this);
-        this.historyService = new HistoryService(this, settings.historyPageSize());
+        this.historyService = new HistoryService(this, this.settings.historyPageSize());
         this.confirmationService = new ConfirmationService(this);
         this.salaryService = new SalaryService(this);
 
@@ -201,9 +200,8 @@ public class EconomyModule extends Module {
         this.settings.load(this.getConfig());
         this.settings.validate(this.plugin::warn);
         this.dataManager.loadCurrencies();
-        this.dataManager.setHistoryRetention(this.settings.historyRetention());
-        this.historyService = new HistoryService(this, this.settings.historyPageSize());
-        this.transactionLogger.reload(path);
+        this.historyService.reload(this.settings.historyPageSize());
+        this.transactionLogger.reload(this.path);
         if (this.salaryService != null) {
             this.salaryService.reload();
         }
@@ -287,52 +285,65 @@ public class EconomyModule extends Module {
             this.sendPrefixed(EconomyLang.BANK_LIST_EMPTY, viewer);
     }
 
-    public void openHistory(final CommandSender sender, final UUID targetId, final int page) {
-        openHistory(sender, targetId, page, null, null, null, false);
-    }
-
-    public void openHistory(final CommandSender sender, final UUID targetId, final int page, final String currency,
-            final UUID payer, final UUID receiver, final boolean isBank) {
+    public void openHistory(final CommandSender sender, final HistoryService.Filter filter, final int page) {
         if (sender instanceof final Player player && this.historyMenu != null
-                && this.historyMenu.open(player, targetId, page, currency, payer, receiver, isBank)) {
+                && this.historyMenu.open(player, filter, page)) {
             return;
         }
 
-        final HistoryService.HistoryPage history = historyService.getPage(targetId, page, currency, payer, receiver,
-                isBank);
+        final HistoryService.Page history = this.historyService.query(filter, page);
+        final UUID owner = filter == null ? null : filter.owner();
         this.sendPrefixed(EconomyLang.HISTORY_HEADER, sender, b -> b
-                .with("%player%", () -> Utils.nameOf(targetId))
+                .with("%player%", () -> owner == null ? "All" : Utils.nameOf(owner))
                 .with("%page%", () -> String.valueOf(history.page()))
-                .with("%max_page%", () -> String.valueOf(history.pages()))
-                .with("%total%", () -> String.valueOf(history.total())));
+                .with("%max_page%", () -> String.valueOf(history.pageCount()))
+                .with("%total%", () -> String.valueOf(history.recordCount())));
+
         if (history.isEmpty()) {
             this.sendPrefixed(EconomyLang.HISTORY_EMPTY, sender);
             return;
         }
+
+        final java.time.format.DateTimeFormatter timeFormat = java.time.format.DateTimeFormatter
+                .ofPattern("dd.MM HH:mm")
+                .withZone(java.time.ZoneId.systemDefault());
+
         for (final TransactionRecord record : history.records()) {
-            final Currency c = dataManager.getCurrency(record.currencyId());
-            final String curName = c == null ? record.currencyId() : c.name();
-            final String gross = c == null ? formatAmount(record.gross()) : c.format(record.gross());
-            final String net = c == null ? formatAmount(record.net()) : c.format(record.net());
-            final String fee = c == null ? formatAmount(record.fee()) : c.format(record.fee());
-            final String tax = c == null ? formatAmount(record.tax()) : c.format(record.tax());
+            final Currency currency = this.dataManager.getCurrency(record.currencyId());
+            final String currencyName = currency == null ? record.currencyId() : currency.name();
+            final String gross = currency == null ? formatAmount(record.gross()) : currency.format(record.gross());
+            final String net = currency == null ? formatAmount(record.net()) : currency.format(record.net());
+            final String fee = currency == null ? formatAmount(record.fee()) : currency.format(record.fee());
+            final String tax = currency == null ? formatAmount(record.tax()) : currency.format(record.tax());
+            final String time = record.timestamp() == null ? "unknown" : timeFormat.format(record.timestamp());
+            final String from = record.fromName() == null || record.fromName().isBlank() ? "-" : record.fromName();
+            final String to = record.toName() == null || record.toName().isBlank() ? "-" : record.toName();
+            final String note = record.note() == null || record.note().isBlank() ? "-" : record.note();
 
             this.sendPrefixed(EconomyLang.HISTORY_ENTRY, sender, b -> b
-                    .with("%id%", () -> String.valueOf(record.id()))
-                    .with("%type%", () -> String.valueOf(record.type()))
-                    .with("%currency%", () -> curName)
+                    .with("%time%", () -> time)
+                    .with("%type%", () -> record.type() == null ? "OTHER" : record.type().name())
+                    .with("%from%", () -> from)
+                    .with("%to%", () -> to)
+                    .with("%currency%", () -> currencyName)
                     .with("%gross%", () -> gross)
+                    .with("%net%", () -> net)
                     .with("%fee%", () -> fee)
                     .with("%tax%", () -> tax)
-                    .with("%net%", () -> net));
+                    .with("%note%", () -> note)
+                    .with("%id%", () -> String.valueOf(record.id())));
         }
     }
 
     private static String formatAmount(final java.math.BigDecimal amount) {
-        if (amount == null) return "0";
-        java.math.BigDecimal v = amount.stripTrailingZeros();
-        if (v.scale() < 0) v = v.setScale(0);
-        return v.toPlainString();
+        if (amount == null) {
+            return "0";
+        }
+        final java.math.BigDecimal stripped = amount.stripTrailingZeros();
+        if (stripped.scale() < 0) {
+            return stripped.setScale(0).toPlainString();
+        }
+        return stripped.toPlainString();
     }
 
     public void openExchange(final Player player) {

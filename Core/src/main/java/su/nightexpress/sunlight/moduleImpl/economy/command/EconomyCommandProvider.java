@@ -22,11 +22,14 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyRes
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultItemWithdraw;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultTransferPlayer;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PayRequest;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
 import su.nightexpress.sunlight.utils.Utils;
 
 import static su.nightexpress.sunlight.moduleImpl.economy.command.EconomyCommandUtil.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -339,7 +342,6 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         return 1;
     }
 
-    // TODO: implement History Command
     private int history(final CommandSender sender, final CommandArguments args) {
         final Target target = CommandArgumentConstants.target(module, sender, args,
                 EconomyPerms.COMMAND_HISTORY_OTHERS);
@@ -347,26 +349,185 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             return 1;
         }
 
-        // final String raw = (String) args.get(ARG_FILTERS);
-        final int page = 0;
-        final String currency = "null";
-        final boolean bank = false;
-        final String payer = "null";
-        final String receiver = "null";
+        final String raw = (String) args.getOptional(ARG_FILTERS).orElse("");
+        final HistoryFilters parsed = parseHistoryFilters(raw);
 
-        final UUID payerId = payer == null ? null : service.resolvePlayerId(payer);
-        final UUID receiverId = receiver == null ? null : service.resolvePlayerId(receiver);
-        if (payer != null && payerId == null) {
-            module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender);
-            return 0;
-        }
-        if (receiver != null && receiverId == null) {
-            module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender);
-            return 0;
+        UUID fromId = null;
+        if (parsed.from != null && !parsed.from.isBlank()) {
+            fromId = this.service.resolvePlayerId(parsed.from);
+            if (fromId == null) {
+                this.module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender);
+                return 0;
+            }
         }
 
-        module.openHistory(sender, target.targetId(), page, currency, payerId, receiverId, bank);
+        UUID toId = null;
+        if (parsed.to != null && !parsed.to.isBlank()) {
+            toId = this.service.resolvePlayerId(parsed.to);
+            if (toId == null) {
+                this.module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, sender);
+                return 0;
+            }
+        }
+
+        TransactionType type = null;
+        if (parsed.type != null && !parsed.type.isBlank()) {
+            try {
+                type = TransactionType.valueOf(parsed.type.trim().toUpperCase(Locale.ROOT));
+            } catch (final IllegalArgumentException ex) {
+                this.module.sendPrefixed(EconomyLang.HISTORY_INVALID_TYPE, sender,
+                        b -> b.with("%type%", () -> parsed.type));
+                return 0;
+            }
+        }
+
+        String currencyId = null;
+        if (parsed.currency != null && !parsed.currency.isBlank()) {
+            final Currency resolved = this.module.dataManager().getCurrency(parsed.currency);
+            if (resolved == null) {
+                this.module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender);
+                return 0;
+            }
+            currencyId = resolved.id();
+        }
+
+        final HistoryService.Filter filter = new HistoryService.Filter(
+                target.targetId(),
+                currencyId,
+                fromId,
+                toId,
+                type,
+                parsed.bankOnly ? Boolean.TRUE : null);
+
+        this.module.openHistory(sender, filter, Math.max(1, parsed.page));
         return 1;
+    }
+
+    private static final class HistoryFilters {
+        private int page = 1;
+        private String currency;
+        private String from;
+        private String to;
+        private String type;
+        private boolean bankOnly;
+    }
+
+    private static HistoryFilters parseHistoryFilters(final String raw) {
+        final HistoryFilters result = new HistoryFilters();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+
+        final List<String> tokens = tokenize(raw.trim());
+        for (int i = 0; i < tokens.size(); i++) {
+            final String token = tokens.get(i);
+            final String lower = token.toLowerCase(Locale.ROOT);
+
+            if (lower.startsWith("--")) {
+                final String key = lower.substring(2);
+                final String inline = valueAfter(token, '=');
+                final String value = inline != null ? inline : (i + 1 < tokens.size() ? tokens.get(++i) : null);
+                applyHistoryFilter(result, key, value);
+                continue;
+            }
+
+            final String inline = valueAfter(token, ':');
+            final String eq = valueAfter(token, '=');
+            final String sepValue = inline != null ? inline : eq;
+            if (sepValue != null) {
+                final String key = lower.substring(0, lower.indexOf(sepValue.startsWith(token) ? ':' : (token.indexOf('=') >= 0 ? '=' : ':')));
+                final int sep = token.indexOf(':') >= 0 ? token.indexOf(':') : token.indexOf('=');
+                applyHistoryFilter(result, token.substring(0, sep).toLowerCase(Locale.ROOT), sepValue);
+                continue;
+            }
+
+            if (isInteger(token)) {
+                result.page = Integer.parseInt(token);
+                continue;
+            }
+
+            // Back-compat-friendly shorthand: lone value -> page or currency
+            if (result.currency == null) {
+                result.currency = token;
+            }
+        }
+
+        return result;
+    }
+
+    private static void applyHistoryFilter(final HistoryFilters result, final String key, final String value) {
+        if (key == null || key.isBlank()) {
+            return;
+        }
+        switch (key) {
+            case "page", "p" -> {
+                if (value != null && isInteger(value)) {
+                    result.page = Integer.parseInt(value);
+                }
+            }
+            case "currency", "cur", "c" -> result.currency = value;
+            case "from", "payer", "sender" -> result.from = value;
+            case "to", "receiver", "target" -> result.to = value;
+            case "type", "t" -> result.type = value;
+            case "bank", "bankonly" -> result.bankOnly = value == null || value.isBlank() || Boolean.parseBoolean(value) || "1".equals(value) || "yes".equalsIgnoreCase(value);
+            default -> {
+            }
+        }
+    }
+
+    private static String valueAfter(final String token, final char separator) {
+        final int index = token.indexOf(separator);
+        if (index < 0 || index + 1 >= token.length()) {
+            return null;
+        }
+        return token.substring(index + 1);
+    }
+
+    private static List<String> tokenize(final String raw) {
+        final List<String> tokens = new ArrayList<>();
+        final StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        char quote = 0;
+        for (int i = 0; i < raw.length(); i++) {
+            final char ch = raw.charAt(i);
+            if (quoted) {
+                if (ch == quote) {
+                    quoted = false;
+                } else {
+                    current.append(ch);
+                }
+                continue;
+            }
+            if (ch == '"' || ch == '\'') {
+                quoted = true;
+                quote = ch;
+                continue;
+            }
+            if (Character.isWhitespace(ch)) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+                continue;
+            }
+            current.append(ch);
+        }
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+        return tokens;
+    }
+
+    private static boolean isInteger(final String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (!Character.isDigit(value.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private int itemWithdraw(final CommandSender sender, final CommandArguments args) {

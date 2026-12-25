@@ -1,232 +1,220 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
+import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Predicate;
-
-import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
-import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 
 public class HistoryService {
 
-    private static final int MAX_PAGES = 100;
+    public static final int MAX_PAGES = 100;
 
     private final EconomyModule module;
-    private final int pageSize;
+    private int pageSize;
 
     public HistoryService(final EconomyModule module, final int pageSize) {
         this.module = module;
         this.pageSize = Math.max(1, pageSize);
     }
 
-    public static final class HistoryPage {
+    public void reload(final int pageSize) {
+        this.pageSize = Math.max(1, pageSize);
+    }
+
+    public int pageSize() {
+        return this.pageSize;
+    }
+
+    public record Filter(
+            UUID owner,
+            String currencyId,
+            UUID fromId,
+            UUID toId,
+            TransactionType type,
+            boolean bankOnly) {
+
+        public boolean matches(final TransactionRecord record) {
+            if (currencyId != null && !currencyId.equalsIgnoreCase(record.currencyId())) {
+                return false;
+            }
+            if (fromId != null && !fromId.equals(record.fromId())) {
+                return false;
+            }
+            if (toId != null && !toId.equals(record.toId())) {
+                return false;
+            }
+            if (type != null && record.type() != type) {
+                return false;
+            }
+            if (bankOnly && (record.type() == null || !record.type().isBank())) {
+                return false;
+            }
+            return true;
+        }
+
+        public static Filter forOwner(final UUID owner) {
+            return new Filter(owner, null, null, null, null, false);
+        }
+
+        public Filter withCurrency(final String currencyId) {
+            return new Filter(this.owner, currencyId, this.fromId, this.toId, this.type, this.bankOnly);
+        }
+
+        public Filter withFrom(final UUID fromId) {
+            return new Filter(this.owner, this.currencyId, fromId, this.toId, this.type, this.bankOnly);
+        }
+
+        public Filter withTo(final UUID toId) {
+            return new Filter(this.owner, this.currencyId, this.fromId, toId, this.type, this.bankOnly);
+        }
+
+        public Filter withType(final TransactionType type) {
+            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, type, this.bankOnly);
+        }
+
+        public Filter withBankOnly(final Boolean bankOnly) {
+            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, this.type, bankOnly);
+        }
+    }
+
+    public static final class Page {
         private final List<TransactionRecord> records;
         private final int page;
-        private final int pages;
-        private final int total;
+        private final int pageCount;
+        private final int recordCount;
 
-        public HistoryPage(final List<TransactionRecord> records, final int page, final int pages, final int total) {
-            this.records = records == null ? Collections.emptyList() : List.copyOf(records);
+        public Page(final List<TransactionRecord> records, final int page, final int pages, final int recordCount) {
+            this.records = records == null ? List.of() : List.copyOf(records);
             this.page = Math.max(1, page);
-            this.pages = Math.max(1, pages);
-            this.total = Math.max(0, total);
+            this.pageCount = Math.max(1, pages);
+            this.recordCount = Math.max(0, recordCount);
         }
 
         public List<TransactionRecord> records() {
-            return records;
+            return this.records;
         }
 
         public int page() {
-            return page;
-        }
-
-        public int pages() {
-            return pages;
-        }
-
-        public int total() {
-            return total;
+            return this.page;
         }
 
         public int pageCount() {
-            return pages;
+            return this.pageCount;
         }
 
         public int recordCount() {
-            return total;
+            return this.recordCount;
         }
 
         public boolean isEmpty() {
-            return records.isEmpty();
-        }
-
-        public boolean hasRecords() {
-            return !records.isEmpty();
+            return this.records.isEmpty();
         }
     }
 
-    public HistoryPage getPage(final UUID playerId, final int page) {
-        return getPage(playerId, page, this.pageSize, null, null, null, false);
+    public Page query(final Filter filter, final int page) {
+        return this.query(filter, page, this.pageSize);
     }
 
-    public HistoryPage getPage(final UUID playerId, final int page, final String currency,
-            final UUID payer, final UUID receiver, final boolean isBank) {
-        return getPage(playerId, page, this.pageSize, currency, payer, receiver, isBank);
-    }
-
-    public HistoryPage getPage(final UUID playerId, final int page, final int size,
-            final String currency, final UUID payer, final UUID receiver, final boolean isBank) {
-        final int safeSize = Math.max(1, size);
-        final Predicate<TransactionRecord> filter = createHistoryFilter(currency, payer, receiver, isBank);
-        final List<TransactionRecord> filtered = module.dataManager().getHistoryForPlayer(playerId).parallelStream()
-                .filter(filter)
-                .sorted(TransactionRecord.comparatorReversed())
-                .toList();
+    public Page query(final Filter filter, int page, int pageSize) {
+        pageSize = Math.max(1, pageSize);
+        final List<TransactionRecord> filtered = this.filterRecords(filter);
 
         final int total = filtered.size();
-        final int pages = Math.min(MAX_PAGES, Math.max(1, (total + safeSize - 1) / safeSize));
-        final int safePage = Math.min(Math.max(1, page), pages);
-        final int from = Math.max(0, (safePage - 1) * safeSize);
-        final int to = Math.min(total, from + safeSize);
-        final List<TransactionRecord> pageRecords = from >= to ? Collections.emptyList() : filtered.subList(from, to);
-        return new HistoryPage(pageRecords, safePage, pages, total);
+        final int pages = Math.min(MAX_PAGES, Math.max(1, (total + pageSize - 1) / pageSize));
+        page = Math.min(Math.max(1, page), pages);
+        final int from = Math.max(0, (page - 1) * pageSize);
+        final int to = Math.min(total, from + pageSize);
+
+        final List<TransactionRecord> slice = from >= to ? List.of() : new ArrayList<>(filtered.subList(from, to));
+        return new Page(slice, page, pages, total);
     }
 
-    public HistoryPage history(final UUID playerId) {
-        return getPage(playerId, 1);
-    }
-
-    public HistoryPage history(final UUID playerId, final String currency, final UUID payer, final UUID receiver) {
-        return getPage(playerId, 1, currency, payer, receiver, false);
-    }
-
-    public HistoryPage history(final UUID playerId, final String currency,
-            final UUID payer, final UUID receiver, final boolean isBank) {
-        return getPage(playerId, 1, currency, payer, receiver, isBank);
-    }
-
-    public List<TransactionRecord> historyRecords() {
-        final List<TransactionRecord> records = module.dataManager().getHistory();
-        records.sort(TransactionRecord.comparatorReversed());
-        return records;
-    }
-
-    public List<TransactionRecord> historyRecords(final int page, final int pageSize) {
-        final List<TransactionRecord> records = historyRecords();
-        final int safeSize = Math.max(1, pageSize);
-        final int from = Math.max(0, (Math.max(1, page) - 1) * safeSize);
-        final int to = Math.min(records.size(), from + safeSize);
-        if (from >= to) {
-            return List.of();
+    public List<TransactionRecord> filterRecords(final Filter filter) {
+        if (filter == null) {
+            return this.module.dataManager().getAllTransactions();
         }
-        return records.subList(from, to);
-    }
+        final List<TransactionRecord> source = filter.owner() == null
+                ? this.module.dataManager().getAllTransactions()
+                : this.module.dataManager().getPlayerTransactions(filter.owner());
 
-    public Predicate<TransactionRecord> createHistoryFilter(final String currency,
-            final UUID payer,
-            final UUID receiver, final boolean isBank) {
-        final String currencyId = Currency.prepare(currency);
-        final String payerId = payer == null ? null : payer.toString();
-        final String receiverId = receiver == null ? null : receiver.toString();
-        return record -> matchesHistoryFilters(record, currencyId, payerId, receiverId, isBank);
-    }
-
-    private boolean matchesHistoryFilters(final TransactionRecord record, final String currency, final String payerId,
-            final String receiverId, final boolean isBank) {
-        if (record == null) {
-            return false;
-        }
-        if (isBank && !(record.type().equals(TransactionType.BANK_DEPOSIT)
-                || record.type().equals(TransactionType.BANK_WITHDRAW))) {
-            return false;
-        }
-        if (currency != null && !currency.equalsIgnoreCase(record.currencyId())) {
-            return false;
-        }
-        if (payerId != null) {
-            if (record.sourceId() == null || !record.sourceId().equals(payerId)) {
-                return false;
+        final List<TransactionRecord> out = new ArrayList<>();
+        for (final TransactionRecord record : source) {
+            if (record == null) {
+                continue;
             }
-        }
-        if (receiverId != null) {
-            if (record.targetId() == null || !record.targetId().equals(receiverId)) {
-                return false;
+            if (!filter.matches(record)) {
+                continue;
             }
+            out.add(record);
         }
-        return true;
-    }
-
-    public int historyPages(final UUID playerId, final int pageSize) {
-        return historyPages(playerId, pageSize, null, null, null, false);
-    }
-
-    public int historyPages(final UUID playerId, final int pageSize, final String currency, final UUID payer,
-            final UUID receiver, final boolean isBank) {
-        final int safeSize = Math.max(1, pageSize);
-        final Predicate<TransactionRecord> filter = createHistoryFilter(currency, payer, receiver, isBank);
-        int count = 0;
-        for (final TransactionRecord record : module.dataManager().getHistoryForPlayer(playerId)) {
-            if (filter.test(record)) {
-                count++;
-            }
-        }
-        return Math.min(MAX_PAGES, Math.max(1, (count + safeSize - 1) / safeSize));
+        return out;
     }
 
     public String exportHistoryCsv() throws IOException {
-        final Path out = module.plugin().getDataFolder().toPath().resolve("modules").resolve("economy")
+        final Path out = this.module.plugin().getDataFolder().toPath().resolve("modules").resolve("economy")
                 .resolve("exports");
         Files.createDirectories(out);
-        final String name = "history-"
-                + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault()).format(Instant.now())
+
+        final String name = "transactions-"
+                + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault())
+                        .format(java.time.Instant.now())
                 + ".csv";
         final Path file = out.resolve(name);
+
         final StringBuilder sb = new StringBuilder();
-        sb.append(
-                "id,timestamp,server,type,actorId,actorName,source,target,currency,gross,fee,tax,net,status,reason\n");
-        for (final TransactionRecord r : module.dataManager().getHistory()) {
-            if (r == null) {
+        sb.append("id,timestamp,server,type,currency,from_id,from_name,to_id,to_name,gross,fee,tax,net,note\n");
+        for (final TransactionRecord record : this.module.dataManager().getAllTransactions()) {
+            if (record == null) {
                 continue;
             }
-            sb.append(
-                    String.valueOf(r.id())).append(',')
-                    .append(r.timestamp() == null ? 0L : r.timestamp().toEpochMilli()).append(',')
-                    .append(csv(r.serverId())).append(',')
-                    .append(csv(r.type() == null ? "" : r.type().name())).append(',')
-                    .append(String.valueOf(r.sourceId())).append(',')
-                    .append(r.sourceName()).append(',')
-                    .append(String.valueOf(r.targetId())).append(',')
-                    .append(r.targetName()).append(',')
-                    .append(csv(r.currencyId())).append(',')
-                    .append(r.gross()).append(',')
-                    .append(r.fee()).append(',')
-                    .append(r.tax()).append(',')
-                    .append(r.net()).append(',')
-                    .append(r.success()).append(',')
-                    .append(csv(r.reason())).append('\n');
+            sb.append(csv(record.id() == null ? "" : record.id().toString())).append(',')
+                    .append(record.timestamp() == null ? 0L : record.timestamp().toEpochMilli()).append(',')
+                    .append(csv(record.server())).append(',')
+                    .append(csv(record.type() == null ? "" : record.type().name())).append(',')
+                    .append(csv(record.currencyId())).append(',')
+                    .append(csv(record.fromId() == null ? "" : record.fromId().toString())).append(',')
+                    .append(csv(record.fromName())).append(',')
+                    .append(csv(record.toId() == null ? "" : record.toId().toString())).append(',')
+                    .append(csv(record.toName())).append(',')
+                    .append(csv(toPlain(record.gross()))).append(',')
+                    .append(csv(toPlain(record.fee()))).append(',')
+                    .append(csv(toPlain(record.tax()))).append(',')
+                    .append(csv(toPlain(record.net()))).append(',')
+                    .append(csv(record.note())).append('\n');
         }
+
         Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
         return file.toString();
     }
 
-    private String csv(final String s) {
-        if (s == null) {
+    private static String toPlain(final java.math.BigDecimal value) {
+        if (value == null) {
+            return "0";
+        }
+        final java.math.BigDecimal stripped = value.stripTrailingZeros();
+        if (stripped.scale() < 0) {
+            return stripped.setScale(0).toPlainString();
+        }
+        return stripped.toPlainString();
+    }
+
+    private static String csv(final String value) {
+        if (value == null || value.isEmpty()) {
             return "";
         }
-        final String v = s.replace("\"", "\"\"");
-        if (v.contains(",") || v.contains("\n") || v.contains("\r") || v.contains("\"")) {
-            return "\"" + v + "\"";
+        final String escaped = value.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\n") || escaped.contains("\r") || escaped.contains("\"")) {
+            return '"' + escaped + '"';
         }
-        return v;
+        return escaped;
     }
 }

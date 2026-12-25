@@ -42,8 +42,6 @@ public class BankService {
         this.module = module;
         this.settings = module.settings();
         this.dataManager = module.dataManager();
-
-        dataManager.setHistoryRetention(module.settings().historyRetention());
     }
 
     public void persistBank(final BankAccount bank) {

@@ -8,23 +8,27 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.MenuType;
-
 import su.nightexpress.nightcore.config.FileConfig;
 import su.nightexpress.nightcore.ui.inventory.item.MenuItem;
 import su.nightexpress.nightcore.ui.inventory.menu.AbstractMenu;
 import su.nightexpress.nightcore.ui.inventory.viewer.MenuViewer;
 import su.nightexpress.nightcore.ui.inventory.viewer.ViewerContext;
-import su.nightexpress.nightcore.util.NumberUtil;
 import su.nightexpress.nightcore.util.bukkit.NightItem;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
-import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.HistoryPage;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
+import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
 import su.nightexpress.sunlight.utils.Utils;
 
-import java.text.SimpleDateFormat;
-import java.util.*;
+import java.math.BigDecimal;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
@@ -33,60 +37,46 @@ import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.*;
 public class HistoryMenu extends AbstractMenu {
 
     private static final int PAGE_SIZE = 45;
-
-    private static String formatAmount(final java.math.BigDecimal amount) {
-        if (amount == null) return "0";
-        final java.math.BigDecimal stripped = amount.stripTrailingZeros();
-        final java.math.BigDecimal v = stripped.scale() < 0 ? stripped.setScale(0) : stripped;
-        return v.toPlainString();
-    }
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm:ss")
+            .withZone(ZoneId.systemDefault());
 
     private final SunLightPlugin plugin;
     private final EconomyModule module;
-    private final Map<UUID, UUID> targetByViewer = new ConcurrentHashMap<>();
+
+    private final Map<UUID, UUID> ownerByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, String> currencyByViewer = new ConcurrentHashMap<>();
-    private final Map<UUID, Boolean> bankByViewer = new ConcurrentHashMap<>();
-    private final Map<UUID, UUID> payerByViewer = new ConcurrentHashMap<>();
-    private final Map<UUID, UUID> receiverByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, TransactionType> typeByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> fromByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> toByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, Boolean> bankOnlyByViewer = new ConcurrentHashMap<>();
 
     public HistoryMenu(final SunLightPlugin plugin, final EconomyModule module) {
-        super(MenuType.GENERIC_9X6, ORANGE.wrap("Transaction History"));
+        super(MenuType.GENERIC_9X6, GOLD.wrap("Transaction History"));
         this.plugin = plugin;
         this.module = module;
     }
 
-    public boolean open(final Player viewer, final UUID targetId, final int page) {
-        return open(viewer, targetId, page, null, null, null, false);
-    }
-
-    public boolean open(final Player viewer, final UUID targetId, final int page, final String currency,
-            final UUID payer, final UUID receiver, final boolean isBank) {
-        final UUID vid = viewer.getUniqueId();
-        targetByViewer.put(vid, targetId == null ? vid : targetId);
-        setFilter(currencyByViewer, vid, currency);
-        setFilter(bankByViewer, vid, isBank);
-        setUuidFilter(payerByViewer, vid, payer);
-        setUuidFilter(receiverByViewer, vid, receiver);
+    public boolean open(final Player viewer, final HistoryService.Filter filter, final int page) {
+        final UUID viewerId = viewer.getUniqueId();
+        final UUID owner = filter == null || filter.owner() == null ? viewerId : filter.owner();
+        this.ownerByViewer.put(viewerId, owner);
+        setOrRemove(this.currencyByViewer, viewerId, filter == null ? null : filter.currencyId());
+        setOrRemove(this.typeByViewer, viewerId, filter == null ? null : filter.type());
+        setOrRemove(this.fromByViewer, viewerId, filter == null ? null : filter.fromId());
+        setOrRemove(this.toByViewer, viewerId, filter == null ? null : filter.toId());
+        setOrRemove(this.bankOnlyByViewer, viewerId, filter != null && Boolean.TRUE.equals(filter.bankOnly()) ? Boolean.TRUE : null);
 
         final boolean ok = this.show(this.plugin, viewer);
         if (ok) {
-            final MenuViewer mv = this.getViewer(viewer);
-            if (mv != null) {
-                mv.setCurrentPage(Math.max(1, page));
+            final MenuViewer menuViewer = this.getViewer(viewer);
+            if (menuViewer != null) {
+                menuViewer.setCurrentPage(Math.max(1, page));
             }
         }
         return ok;
     }
 
-    private <T> void setFilter(final Map<UUID, T> map, final UUID id, final T value) {
-        if (value == null) {
-            map.remove(id);
-        } else {
-            map.put(id, value);
-        }
-    }
-
-    private void setUuidFilter(final Map<UUID, UUID> map, final UUID id, final UUID value) {
+    private static <T> void setOrRemove(final Map<UUID, T> map, final UUID id, final T value) {
         if (value == null) {
             map.remove(id);
         } else {
@@ -117,11 +107,12 @@ public class HistoryMenu extends AbstractMenu {
     @Override
     protected void onClose(final ViewerContext context, final InventoryCloseEvent event) {
         final UUID id = context.getPlayer().getUniqueId();
-        targetByViewer.remove(id);
-        currencyByViewer.remove(id);
-        bankByViewer.remove(id);
-        payerByViewer.remove(id);
-        receiverByViewer.remove(id);
+        this.ownerByViewer.remove(id);
+        this.currencyByViewer.remove(id);
+        this.typeByViewer.remove(id);
+        this.fromByViewer.remove(id);
+        this.toByViewer.remove(id);
+        this.bankOnlyByViewer.remove(id);
     }
 
     @Override
@@ -135,124 +126,274 @@ public class HistoryMenu extends AbstractMenu {
     public void onPrepare(final ViewerContext context, final InventoryView view, final Inventory inventory,
             final List<MenuItem> list) {
         final Player player = context.getPlayer();
-        final UUID vid = player.getUniqueId();
-        final UUID targetId = targetByViewer.getOrDefault(vid, vid);
-        final String currency = currencyByViewer.get(vid);
-        final boolean isBank = bankByViewer.get(vid);
-        final UUID payer = payerByViewer.get(vid);
-        final UUID receiver = receiverByViewer.get(vid);
+        final UUID viewerId = player.getUniqueId();
+        final UUID ownerId = this.ownerByViewer.getOrDefault(viewerId, viewerId);
+
+        final String currencyFilter = this.currencyByViewer.get(viewerId);
+        final TransactionType typeFilter = this.typeByViewer.get(viewerId);
+        final UUID fromFilter = this.fromByViewer.get(viewerId);
+        final UUID toFilter = this.toByViewer.get(viewerId);
+        final boolean bankOnly = Boolean.TRUE.equals(this.bankOnlyByViewer.get(viewerId));
+
+        final HistoryService.Filter filter = new HistoryService.Filter(
+                ownerId, currencyFilter, fromFilter, toFilter, typeFilter, bankOnly ? Boolean.TRUE : null);
 
         final MenuViewer viewer = context.getViewer();
         final int requestedPage = Math.max(1, viewer.getCurrentPage());
-        HistoryPage page = module.historyService().getPage(targetId, requestedPage, PAGE_SIZE, currency, payer,
-                receiver, isBank);
-        viewer.setTotalPages(page.pages());
+        final HistoryService.Page page = this.module.historyService().query(filter, requestedPage, PAGE_SIZE);
+        viewer.setTotalPages(page.pageCount());
         if (page.page() != requestedPage) {
             viewer.setCurrentPage(page.page());
         }
 
-        final SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         int slot = 0;
-        for (final TransactionRecord r : page.records()) {
+        for (final TransactionRecord record : page.records()) {
             if (slot >= PAGE_SIZE) {
                 break;
             }
-            final Currency c = module.dataManager().getCurrency(r.currencyId());
-            final String gross = c == null ? formatAmount(r.gross()) : c.format(r.gross());
-            final String net = c == null ? formatAmount(r.net()) : c.format(r.net());
-            final String feeTax = c == null ? formatAmount(r.fee().add(r.tax())) : c.format(r.fee().add(r.tax()));
-            final List<String> lore = new ArrayList<>();
-            lore.add(GRAY.wrap("Type: ") + WHITE.wrap(r.type().name()));
-            lore.add(GRAY.wrap("When: ") + WHITE
-                    .wrap(r.timestamp() == null ? "unknown" : fmt.format(new Date(r.timestamp().toEpochMilli()))));
-            lore.add(GRAY.wrap("Currency: ") + WHITE.wrap(String.valueOf(r.currencyId())));
-            lore.add(GRAY.wrap("Gross: ") + YELLOW.wrap(gross));
-            lore.add(GRAY.wrap("Fee/Tax: ") + RED.wrap(feeTax));
-            lore.add(GRAY.wrap("Net: ") + GREEN.wrap(net));
-            lore.add(GRAY.wrap("Success: ") + WHITE.wrap(String.valueOf(r.success())));
-            lore.add(GRAY.wrap("Source: ") + WHITE.wrap(String.valueOf(r.sourceName())));
-            lore.add(GRAY.wrap("Target: ") + WHITE.wrap(String.valueOf(r.targetName())));
-            if (r.reason() != null && !r.reason().isBlank()) {
-                lore.add(GRAY.wrap("Reason: ") + DARK_GRAY.wrap(r.reason()));
-            }
-            final Material mat = r.success() ? Material.PAPER : Material.MAP;
-            final NightItem item = NightItem.fromType(mat).setDisplayName(ORANGE.wrap("#" + r.id())).setLore(lore);
-            final int fSlot = slot++;
-            list.add(MenuItem.builder().defaultState(item, e -> {
-            }).slots(fSlot).build());
+            list.add(this.buildRecordItem(record, ownerId, slot++));
         }
 
         if (page.isEmpty()) {
             list.add(MenuItem.builder().defaultState(
-                    NightItem.fromType(Material.BARRIER).setDisplayName(RED.wrap("No transactions"))
-                            .setLore(List.of(GRAY.wrap("No records match current filters."),
-                                    GRAY.wrap("Try clearing filters or changing page."))),
+                    NightItem.fromType(Material.BARRIER)
+                            .setDisplayName(RED.wrap("No transactions found"))
+                            .setLore(List.of(
+                                    GRAY.wrap("Nothing matches the current filters."),
+                                    DARK_GRAY.wrap("Try clearing filters or changing the page."))),
                     e -> {
                     }).slots(22).build());
         }
 
-        final List<String> infoLore = new ArrayList<>();
-        infoLore.add(GRAY.wrap("Player: ") + WHITE.wrap(Utils.nameOf(targetId)));
-        infoLore.add(GRAY.wrap("Page: ") + WHITE.wrap(page.page() + "/" + page.pages()));
-        infoLore.add(GRAY.wrap("Total: ") + WHITE.wrap(String.valueOf(page.total())));
-        infoLore.add(GRAY.wrap("Currency: ") + WHITE.wrap(currency == null ? "any" : currency));
-        infoLore.add(GRAY.wrap("Payer: ") + WHITE.wrap(payer == null ? "any" : Utils.nameOf(payer)));
-        infoLore.add(GRAY.wrap("Receiver: ") + WHITE.wrap(receiver == null ? "any" : Utils.nameOf(receiver)));
-        infoLore.add("");
-        infoLore.add(DARK_GRAY.wrap("/eco history --page N --currency X --bank --payer X --receiver X"));
-        list.add(MenuItem.builder()
-                .defaultState(
-                        NightItem.fromType(Material.BOOK).setDisplayName(GOLD.wrap("Filters & Info")).setLore(infoLore),
-                        e -> {
-                        })
-                .slots(49).build());
+        list.add(this.buildInfoItem(ownerId, page, currencyFilter, typeFilter, fromFilter, toFilter, bankOnly));
+        list.add(this.buildCurrencyFilterItem(viewer, viewerId, currencyFilter));
+        list.add(this.buildTypeFilterItem(viewer, viewerId, typeFilter));
+        list.add(this.buildBankFilterItem(viewer, viewerId, bankOnly));
 
-        final List<String> currencyIds = module.dataManager().getCurrencies().values().stream()
-                .filter(Currency::isUsable)
-                .map(Currency::id)
-                .sorted()
-                .toList();
-        list.add(MenuItem.builder()
-                .defaultState(NightItem.fromType(Material.GOLD_NUGGET).setDisplayName(YELLOW.wrap("Currency Filter"))
-                        .setLore(List.of(GRAY.wrap("Current: ") + WHITE.wrap(currency == null ? "any" : currency), "",
-                                YELLOW.wrap("Click to cycle"))),
-                        e -> {
-                            final String cur = currencyByViewer.get(vid);
-                            if (currencyIds.isEmpty()) {
-                                return;
-                            }
-                            if (cur == null) {
-                                currencyByViewer.put(vid, currencyIds.get(0));
-                            } else {
-                                final int idx = currencyIds.indexOf(cur);
-                                if (idx < 0 || idx + 1 >= currencyIds.size()) {
-                                    currencyByViewer.remove(vid);
-                                } else {
-                                    currencyByViewer.put(vid, currencyIds.get(idx + 1));
-                                }
-                            }
-                            viewer.setCurrentPage(1);
-                            this.plugin.runTask(() -> this.show(this.plugin, player));
-                        })
-                .slots(47).build());
-
-        if (currency != null || payer != null || receiver != null) {
+        if (currencyFilter != null || typeFilter != null || fromFilter != null || toFilter != null || bankOnly) {
             list.add(MenuItem.builder()
-                    .defaultState(NightItem.fromType(Material.WATER_BUCKET).setDisplayName(AQUA.wrap("Clear Filters"))
-                            .setLore(List.of(GRAY.wrap("Click to clear all filters."))), e -> {
-                                currencyByViewer.remove(vid);
-                                bankByViewer.remove(vid);
-                                payerByViewer.remove(vid);
-                                receiverByViewer.remove(vid);
+                    .defaultState(NightItem.fromType(Material.WATER_BUCKET)
+                            .setDisplayName(YELLOW.wrap("Clear Filters"))
+                            .setLore(List.of(GRAY.wrap("Click to reset all filters."))), e -> {
+                                this.currencyByViewer.remove(viewerId);
+                                this.typeByViewer.remove(viewerId);
+                                this.fromByViewer.remove(viewerId);
+                                this.toByViewer.remove(viewerId);
+                                this.bankOnlyByViewer.remove(viewerId);
                                 viewer.setCurrentPage(1);
                                 this.plugin.runTask(() -> this.show(this.plugin, player));
                             })
-                    .slots(48).build());
+                    .slots(49).build());
         }
 
-        list.add(
-                MenuItem.builder().defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close")),
-                        e -> e.getViewer().closeMenu()).slots(50).build());
+        list.add(MenuItem.builder()
+                .defaultState(NightItem.fromType(Material.BARRIER)
+                        .setDisplayName(RED.wrap("Close")), e -> e.getViewer().closeMenu())
+                .slots(50).build());
+    }
+
+    private MenuItem buildRecordItem(final TransactionRecord record, final UUID ownerId, final int slot) {
+        final Currency currency = this.module.dataManager().getCurrency(record.currencyId());
+        final String currencyName = currency == null ? safe(record.currencyId()) : currency.name();
+        final String gross = currency == null ? formatAmount(record.gross()) : currency.format(record.gross());
+        final String net = currency == null ? formatAmount(record.net()) : currency.format(record.net());
+        final String fee = currency == null ? formatAmount(record.fee()) : currency.format(record.fee());
+        final String tax = currency == null ? formatAmount(record.tax()) : currency.format(record.tax());
+
+        final boolean outgoing = ownerId != null && ownerId.equals(record.fromId());
+        final boolean incoming = ownerId != null && ownerId.equals(record.toId());
+        final Material material = materialFor(record.type(), incoming, outgoing);
+
+        final String direction;
+        if (incoming && outgoing) {
+            direction = YELLOW.wrap("Self");
+        } else if (incoming) {
+            direction = GREEN.wrap("Incoming");
+        } else if (outgoing) {
+            direction = RED.wrap("Outgoing");
+        } else {
+            direction = GRAY.wrap("Related");
+        }
+
+        final List<String> lore = new ArrayList<>();
+        lore.add(GRAY.wrap("Direction: ") + direction);
+        lore.add(GRAY.wrap("Type: ") + WHITE.wrap(record.type() == null ? "OTHER" : record.type().name()));
+        lore.add(GRAY.wrap("Time: ") + WHITE.wrap(record.timestamp() == null ? "unknown" : TIME_FORMAT.format(record.timestamp())));
+        lore.add(GRAY.wrap("From: ") + WHITE.wrap(blankToDash(record.fromName())));
+        lore.add(GRAY.wrap("To: ") + WHITE.wrap(blankToDash(record.toName())));
+        lore.add("");
+        lore.add(GRAY.wrap("Gross: ") + YELLOW.wrap(gross) + DARK_GRAY.wrap(" " + currencyName));
+        lore.add(GRAY.wrap("Fee: ") + RED.wrap(fee) + DARK_GRAY.wrap(" | Tax: ") + RED.wrap(tax));
+        lore.add(GRAY.wrap("Net: ") + GREEN.wrap(net) + DARK_GRAY.wrap(" " + currencyName));
+        if (record.note() != null && !record.note().isBlank()) {
+            lore.add("");
+            lore.add(GRAY.wrap("Note: ") + DARK_GRAY.wrap(record.note()));
+        }
+
+        final String title = (incoming ? GREEN : outgoing ? ORANGE : YELLOW).wrap(record.type() == null ? "Transaction" : prettify(record.type().name()));
+        final NightItem item = NightItem.fromType(material)
+                .setDisplayName(title)
+                .setLore(lore);
+
+        return MenuItem.builder().defaultState(item, e -> {
+        }).slots(slot).build();
+    }
+
+    private MenuItem buildInfoItem(final UUID ownerId, final HistoryService.Page page,
+            final String currency, final TransactionType type, final UUID fromId, final UUID toId, final boolean bankOnly) {
+        final List<String> lore = new ArrayList<>();
+        lore.add(GRAY.wrap("Owner: ") + WHITE.wrap(Utils.nameOf(ownerId)));
+        lore.add(GRAY.wrap("Page: ") + WHITE.wrap(page.page() + "/" + page.pageCount()));
+        lore.add(GRAY.wrap("Total: ") + WHITE.wrap(String.valueOf(page.recordCount())));
+        lore.add("");
+        lore.add(GRAY.wrap("Currency: ") + WHITE.wrap(currency == null ? "Any" : currency));
+        lore.add(GRAY.wrap("Type: ") + WHITE.wrap(type == null ? "Any" : type.name()));
+        lore.add(GRAY.wrap("From: ") + WHITE.wrap(fromId == null ? "Any" : Utils.nameOf(fromId)));
+        lore.add(GRAY.wrap("To: ") + WHITE.wrap(toId == null ? "Any" : Utils.nameOf(toId)));
+        lore.add(GRAY.wrap("Bank only: ") + WHITE.wrap(bankOnly ? "Yes" : "No"));
+        lore.add("");
+        lore.add(DARK_GRAY.wrap("Command: /transactions [player] [page:<n>]"));
+        lore.add(DARK_GRAY.wrap("currency:<id> type:<type> bank:true"));
+
+        return MenuItem.builder().defaultState(
+                NightItem.fromType(Material.BOOK).setDisplayName(GOLD.wrap("History Overview")).setLore(lore),
+                e -> {
+                }).slots(4).build();
+    }
+
+    private MenuItem buildCurrencyFilterItem(final MenuViewer viewer, final UUID viewerId, final String current) {
+        final List<String> currencyIds = this.module.dataManager().getCurrencies().values().stream()
+                .filter(Currency::isUsable)
+                .map(Currency::id)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+
+        return MenuItem.builder().defaultState(
+                NightItem.fromType(Material.GOLD_INGOT)
+                        .setDisplayName(YELLOW.wrap("Currency Filter"))
+                        .setLore(List.of(
+                                GRAY.wrap("Current: ") + WHITE.wrap(current == null ? "Any" : current),
+                                "",
+                                YELLOW.wrap("Left-click: next currency"),
+                                YELLOW.wrap("Right-click: clear"))),
+                e -> {
+                    if (e.getEvent().isRightClick()) {
+                        this.currencyByViewer.remove(viewerId);
+                    } else {
+                        this.cycleValue(this.currencyByViewer, viewerId, current, currencyIds);
+                    }
+                    viewer.setCurrentPage(1);
+                    this.plugin.runTask(() -> this.show(this.plugin, e.getViewer().getPlayer()));
+                }).slots(46).build();
+    }
+
+    private MenuItem buildTypeFilterItem(final MenuViewer viewer, final UUID viewerId, final TransactionType current) {
+        final List<TransactionType> types = List.of(TransactionType.values());
+        return MenuItem.builder().defaultState(
+                NightItem.fromType(Material.COMPASS)
+                        .setDisplayName(YELLOW.wrap("Type Filter"))
+                        .setLore(List.of(
+                                GRAY.wrap("Current: ") + WHITE.wrap(current == null ? "Any" : current.name()),
+                                "",
+                                YELLOW.wrap("Left-click: next type"),
+                                YELLOW.wrap("Right-click: clear"))),
+                e -> {
+                    if (e.getEvent().isRightClick()) {
+                        this.typeByViewer.remove(viewerId);
+                    } else {
+                        this.cycleValue(this.typeByViewer, viewerId, current, types);
+                    }
+                    viewer.setCurrentPage(1);
+                    this.plugin.runTask(() -> this.show(this.plugin, e.getViewer().getPlayer()));
+                }).slots(47).build();
+    }
+
+    private MenuItem buildBankFilterItem(final MenuViewer viewer, final UUID viewerId, final boolean bankOnly) {
+        return MenuItem.builder().defaultState(
+                NightItem.fromType(bankOnly ? Material.CHEST_MINECART : Material.CHEST)
+                        .setDisplayName(GREEN.wrap("Bank Transactions"))
+                        .setLore(List.of(
+                                GRAY.wrap("Current: ") + WHITE.wrap(bankOnly ? "Bank only" : "All"),
+                                "",
+                                GREEN.wrap("Click to toggle"))),
+                e -> {
+                    if (bankOnly) {
+                        this.bankOnlyByViewer.remove(viewerId);
+                    } else {
+                        this.bankOnlyByViewer.put(viewerId, Boolean.TRUE);
+                    }
+                    viewer.setCurrentPage(1);
+                    this.plugin.runTask(() -> this.show(this.plugin, e.getViewer().getPlayer()));
+                }).slots(48).build();
+    }
+
+    private <T> void cycleValue(final Map<UUID, T> map, final UUID viewerId, final T current, final List<T> values) {
+        if (values.isEmpty()) {
+            map.remove(viewerId);
+            return;
+        }
+        if (current == null) {
+            map.put(viewerId, values.get(0));
+            return;
+        }
+        final int index = values.indexOf(current);
+        if (index < 0 || index + 1 >= values.size()) {
+            map.remove(viewerId);
+        } else {
+            map.put(viewerId, values.get(index + 1));
+        }
+    }
+
+    private static Material materialFor(final TransactionType type, final boolean incoming, final boolean outgoing) {
+        if (type == null) {
+            return Material.PAPER;
+        }
+        return switch (type) {
+            case PAY -> incoming ? Material.LIME_DYE : Material.ORANGE_DYE;
+            case ADMIN_GIVE, DEPOSIT, BANK_DEPOSIT, ITEM_REDEEM, SALARY, INTEREST -> Material.EMERALD;
+            case ADMIN_TAKE, WITHDRAW, BANK_WITHDRAW, ITEM_WITHDRAW, TAX, FEE -> Material.REDSTONE;
+            case ADMIN_SET -> Material.AMETHYST_SHARD;
+            case ADMIN_RESET -> Material.BARRIER;
+            case EXCHANGE -> Material.GOLD_INGOT;
+            case OTHER -> incoming ? Material.LIME_WOOL : outgoing ? Material.ORANGE_WOOL : Material.PAPER;
+        };
+    }
+
+    private static String prettify(final String raw) {
+        final String[] parts = raw.toLowerCase().split("_");
+        final StringBuilder builder = new StringBuilder();
+        for (final String part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(' ');
+            }
+            builder.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) {
+                builder.append(part.substring(1));
+            }
+        }
+        return builder.toString();
+    }
+
+    private static String formatAmount(final BigDecimal amount) {
+        if (amount == null) {
+            return "0";
+        }
+        final BigDecimal stripped = amount.stripTrailingZeros();
+        if (stripped.scale() < 0) {
+            return stripped.setScale(0).toPlainString();
+        }
+        return stripped.toPlainString();
+    }
+
+    private static String safe(final String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String blankToDash(final String value) {
+        return value == null || value.isBlank() ? "-" : value;
     }
 
     @Override

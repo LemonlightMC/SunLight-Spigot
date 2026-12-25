@@ -16,7 +16,7 @@ import java.util.UUID;
 
 import static su.nightexpress.sunlight.moduleImpl.economy.data.EconomyColumns.*;
 
-public class EconomyQueries {
+public final class EconomyQueries {
 
     private static <T> T fromJson(final String json, final Class<T> type) {
         if (json == null || json.isBlank()) {
@@ -100,31 +100,31 @@ public class EconomyQueries {
 
     public static final RowMapper<TransactionRecord> TX_LOADER = rs -> {
         try {
-            final UUID id = rs.getObject(TX_ID.getName(), UUID.class);
+            final UUID id = parseUuid(rs.getString(TX_ID.getName()));
             if (id == null) {
                 return null;
             }
-            TransactionType type;
-            try {
-                type = TransactionType.valueOf(rs.getString(TX_TYPE.getName()));
-            } catch (final Exception e) {
-                type = TransactionType.OTHER;
-            }
-            return new TransactionRecord(id,
-                    Instant.ofEpochMilli(rs.getLong(TX_TIME.getName())),
-                    rs.getString(TX_SERVER.getName()),
+
+            final long ts = rs.getLong(TX_TIME.getName());
+            final Instant timestamp = ts > 0L ? Instant.ofEpochMilli(ts) : Instant.EPOCH;
+            final TransactionType type = parseType(rs.getString(TX_TYPE.getName()));
+
+            return new TransactionRecord(
+                    id,
+                    timestamp,
+                    safe(rs.getString(TX_SERVER.getName())),
                     type,
-                    rs.getObject(TX_SOURCE_ID.getName(), UUID.class),
-                    rs.getString(TX_SOURCE_NAME.getName()),
-                    rs.getObject(TX_TARGET_ID.getName(), UUID.class),
-                    rs.getString(TX_TARGET_NAME.getName()),
-                    rs.getString(TX_CURRENCY.getName()),
-                    BigDecimal.valueOf(rs.getDouble(TX_GROSS.getName())),
-                    BigDecimal.valueOf(rs.getDouble(TX_FEE.getName())),
-                    BigDecimal.valueOf(rs.getDouble(TX_TAX.getName())),
-                    BigDecimal.valueOf(rs.getDouble(TX_NET.getName())),
-                    rs.getBoolean(TX_STATUS.getName()),
-                    rs.getString(TX_REASON.getName()));
+                    safe(rs.getString(TX_CURRENCY.getName())),
+                    parseUuid(rs.getString(TX_FROM_ID.getName())),
+                    safe(rs.getString(TX_FROM_NAME.getName())),
+                    parseUuid(rs.getString(TX_TO_ID.getName())),
+                    safe(rs.getString(TX_TO_NAME.getName())),
+                    parseDecimal(rs.getString(TX_GROSS.getName())),
+                    parseDecimal(rs.getString(TX_FEE.getName())),
+                    parseDecimal(rs.getString(TX_TAX.getName())),
+                    parseDecimal(rs.getString(TX_NET.getName())),
+                    safe(rs.getString(TX_NOTE.getName()))
+            );
         } catch (final Exception e) {
             return null;
         }
@@ -132,22 +132,70 @@ public class EconomyQueries {
 
     public static final InsertStatement<TransactionRecord> INSERT_TX = InsertStatement.builder(TransactionRecord.class)
             .setString(TX_ID, r -> r.id().toString())
-            .setLong(TX_TIME, record -> record.timestamp().toEpochMilli())
-            .setString(TX_SERVER, TransactionRecord::serverId)
-            .setString(TX_TYPE, r -> r.type().name())
-            .setString(TX_SOURCE_ID, r -> r.sourceId() == null ? null : r.sourceId().toString())
-            .setString(TX_SOURCE_NAME, TransactionRecord::sourceName)
-            .setString(TX_TARGET_ID, r -> r.targetId() == null ? null : r.targetId().toString())
-            .setString(TX_TARGET_NAME, TransactionRecord::targetName)
+            .setLong(TX_TIME, r -> r.timestamp() == null ? 0L : r.timestamp().toEpochMilli())
+            .setString(TX_SERVER, TransactionRecord::server)
+            .setString(TX_TYPE, r -> r.type() == null ? TransactionType.OTHER.name() : r.type().name())
             .setString(TX_CURRENCY, TransactionRecord::currencyId)
-            .setDouble(TX_GROSS, r -> r.gross() == null ? 0D : r.gross().doubleValue())
-            .setDouble(TX_FEE, r -> r.fee() == null ? 0D : r.fee().doubleValue())
-            .setDouble(TX_TAX, r -> r.tax() == null ? 0D : r.tax().doubleValue())
-            .setDouble(TX_NET, r -> r.net() == null ? 0D : r.net().doubleValue())
-            .setBoolean(TX_STATUS, TransactionRecord::success)
-            .setString(TX_REASON, TransactionRecord::reason)
+            .setString(TX_FROM_ID, r -> r.fromId() == null ? null : r.fromId().toString())
+            .setString(TX_FROM_NAME, TransactionRecord::fromName)
+            .setString(TX_TO_ID, r -> r.toId() == null ? null : r.toId().toString())
+            .setString(TX_TO_NAME, TransactionRecord::toName)
+            .setString(TX_GROSS, r -> toDecimalString(r.gross()))
+            .setString(TX_FEE, r -> toDecimalString(r.fee()))
+            .setString(TX_TAX, r -> toDecimalString(r.tax()))
+            .setString(TX_NET, r -> toDecimalString(r.net()))
+            .setString(TX_NOTE, TransactionRecord::note)
             .updateOnConflict()
             .build();
 
     public static final SelectStatement<TransactionRecord> SELECT_TX = SelectStatement.builder(TX_LOADER).build();
+
+    private static UUID parseUuid(final String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (final Exception ignored) {
+            return null;
+        }
+    }
+
+    private static TransactionType parseType(final String raw) {
+        if (raw == null || raw.isBlank()) {
+            return TransactionType.OTHER;
+        }
+        try {
+            return TransactionType.valueOf(raw);
+        } catch (final Exception ignored) {
+            return TransactionType.OTHER;
+        }
+    }
+
+    private static BigDecimal parseDecimal(final String raw) {
+        if (raw == null || raw.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            return new BigDecimal(raw);
+        } catch (final Exception ignored) {
+            return BigDecimal.ZERO;
+        }
+    }
+
+    private static String toDecimalString(final BigDecimal value) {
+        final BigDecimal safe = value == null ? BigDecimal.ZERO : value;
+        final BigDecimal stripped = safe.stripTrailingZeros();
+        if (stripped.scale() < 0) {
+            return stripped.setScale(0).toPlainString();
+        }
+        return stripped.toPlainString();
+    }
+
+    private static String safe(final String value) {
+        return value == null ? "" : value;
+    }
+
+    private EconomyQueries() {
+    }
 }
