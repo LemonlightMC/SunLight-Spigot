@@ -836,37 +836,32 @@ public class EconomyService {
     }
 
     public void rebuildBaltop() {
-        final Map<String, List<Map.Entry<UUID, BigDecimal>>> next = new HashMap<>();
+        // Warm SQL-backed baltop cache (EconomyDataManager caches results with TTL).
         for (final Currency currency : dataManager.getCurrencies().values()) {
             if (!currency.isLeaderboardEnabled() || !currency.isUsable()) {
                 continue;
             }
-            List<Map.Entry<UUID, BigDecimal>> list = new ArrayList<>();
-            for (final PlayerAccount account : dataManager.getAccounts().values()) {
-                if (account.isBaltopHidden()) {
-                    continue;
-                }
-                if (settings.baltopExcluded().contains(account.name().toLowerCase(Locale.ROOT))) {
-                    continue;
-                }
-                final BigDecimal bal = account.getBalance(currency);
-                if (bal .signum() <= 0) {
-                    continue;
-                }
-                list.add(Map.entry(account.id(), bal));
-            }
-            list.sort((a, b) -> b.getValue().compareTo(a.getValue()));
-            if (list.size() > Math.max(1, settings.baltopSize())) {
-                list = new ArrayList<>(list.subList(0, Math.max(1, settings.baltopSize())));
-            }
-            next.put(currency.id(), list);
+            this.baltopCache.put(currency.id().toLowerCase(Locale.ROOT),
+                    dataManager.topBalances(currency, Math.max(1, settings.baltopSize())));
         }
-        baltopCache.clear();
-        baltopCache.putAll(next);
     }
 
     public List<Map.Entry<UUID, BigDecimal>> getBaltop(final String currencyId) {
-        return baltopCache.getOrDefault(currencyId.toLowerCase(Locale.ROOT), Collections.emptyList());
+        if (currencyId == null) {
+            return Collections.emptyList();
+        }
+        final String key = currencyId.toLowerCase(Locale.ROOT);
+        final List<Map.Entry<UUID, BigDecimal>> cached = this.baltopCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        final Currency currency = dataManager.getCurrency(currencyId);
+        if (currency == null || !currency.isLeaderboardEnabled() || !currency.isUsable()) {
+            return Collections.emptyList();
+        }
+        final List<Map.Entry<UUID, BigDecimal>> list = dataManager.topBalances(currency, Math.max(1, settings.baltopSize()));
+        this.baltopCache.put(key, list);
+        return list;
     }
 
     public Map<String, Object> moneySupplyReport() {

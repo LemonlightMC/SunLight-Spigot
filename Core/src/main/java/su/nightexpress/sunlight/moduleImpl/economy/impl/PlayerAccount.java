@@ -59,7 +59,7 @@ public class PlayerAccount extends EconomyAccount {
             }
             final BigDecimal normalizedNext = currency.normalize(next);
             this.balances.put(currency, normalizedNext);
-            this.dirty = true;
+            this.markDirty();
             return EconomyResult.ok(TransactionType.DEPOSIT, this.id, name, currency, amount, BigDecimal.ZERO,
                     BigDecimal.ZERO,
                     normalizedNext);
@@ -83,7 +83,7 @@ public class PlayerAccount extends EconomyAccount {
             }
             final BigDecimal normalizedNext = currency.normalize(next);
             this.balances.put(currency, normalizedNext);
-            this.dirty = true;
+            this.markDirty();
             return EconomyResult.ok(TransactionType.WITHDRAW, this.id, name, currency, amount, BigDecimal.ZERO,
                     BigDecimal.ZERO,
                     normalizedNext);
@@ -114,7 +114,7 @@ public class PlayerAccount extends EconomyAccount {
             }
             currentNext = currency.normalize(currentNext);
             this.balances.put(currency, currentNext);
-            this.dirty = true;
+            this.markDirty();
 
             target.balances.put(currency, targetNext);
             target.dirty = true;
@@ -130,7 +130,7 @@ public class PlayerAccount extends EconomyAccount {
 
     public void setPayEnabled(final boolean payEnabled) {
         this.payEnabled = payEnabled;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public Set<UUID> trusted() {
@@ -147,13 +147,13 @@ public class PlayerAccount extends EconomyAccount {
 
     public void addTrusted(final UUID uuid) {
         if (uuid != null && trusted.add(uuid)) {
-            this.dirty = true;
+            this.markDirty();
         }
     }
 
     public void removeTrusted(final UUID uuid) {
         if (uuid != null && trusted.remove(uuid)) {
-            this.dirty = true;
+            this.markDirty();
         }
     }
 
@@ -163,7 +163,7 @@ public class PlayerAccount extends EconomyAccount {
 
     public void setTrustedOnly(final boolean trustedModeFlag) {
         this.trustedModeFlag = trustedModeFlag;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public UUID selectedBankId() {
@@ -175,7 +175,7 @@ public class PlayerAccount extends EconomyAccount {
             return;
         }
         this.selectedBankId = selectedBankId;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public long lastDailyRewardAt() {
@@ -184,7 +184,7 @@ public class PlayerAccount extends EconomyAccount {
 
     public void setLastDailyRewardAt(final long lastDailyRewardAt) {
         this.lastDailyRewardAt = lastDailyRewardAt;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal salaryOverrideAmount() {
@@ -206,17 +206,17 @@ public class PlayerAccount extends EconomyAccount {
         }
         this.salaryOverrideAmount = amount.compareTo(BigDecimal.ZERO) <= 0 ? null : amount;
         this.salaryOverrideCurrency = currency;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public void clearSalaryOverride() {
         if (this.salaryOverrideAmount != null) {
             this.salaryOverrideAmount = null;
-            this.dirty = true;
+            this.markDirty();
         }
         if (this.salaryOverrideCurrency != null) {
             this.salaryOverrideCurrency = null;
-            this.dirty = true;
+            this.markDirty();
         }
     }
 
@@ -235,7 +235,7 @@ public class PlayerAccount extends EconomyAccount {
             this.dailyDay = today;
             this.dailyAmounts.clear();
             this.dailyCounts.clear();
-            this.dirty = true;
+            this.markDirty();
         }
     }
 
@@ -243,7 +243,7 @@ public class PlayerAccount extends EconomyAccount {
         this.dailyDay = currentDay();
         this.dailyAmounts.clear();
         this.dailyCounts.clear();
-        this.dirty = true;
+        this.markDirty();
     }
 
     public synchronized void recordDaily(final TransactionType type, final String currencyId, final BigDecimal gross) {
@@ -254,7 +254,7 @@ public class PlayerAccount extends EconomyAccount {
         final String key = dayKey(type, currencyId);
         this.dailyAmounts.merge(key, gross, BigDecimal::add);
         this.dailyCounts.merge(key, 1, Integer::sum);
-        this.dirty = true;
+        this.markDirty();
     }
 
     public synchronized BigDecimal dailyTotal(final TransactionType type, final String currencyId) {

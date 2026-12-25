@@ -17,6 +17,9 @@ dependencies {
     // Bundled and relocated below. Declared here rather than for the whole build
     // because Core is the only module that uses CommandAPI.
     implementation("dev.jorel:commandapi-paper-shade:12.1.0") { transitive = false }
+
+    // JDBC pool for the economy module's standalone storage.
+    implementation("com.zaxxer:HikariCP:6.3.0")
 }
 
 // Captured at configuration time on purpose. Reading `project` inside a
@@ -41,6 +44,7 @@ tasks.named('shadowJar') {
     archiveClassifier.set("")
     destinationDirectory.set(rootProject.layout.projectDirectory.dir("target"))
     relocate("dev.jorel.commandapi", "su.nightexpress.sunlight.libs.commandapi")
+    relocate("com.zaxxer.hikari", "su.nightexpress.sunlight.libs.hikari")
 
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
     exclude 'META-INF/maven/**'

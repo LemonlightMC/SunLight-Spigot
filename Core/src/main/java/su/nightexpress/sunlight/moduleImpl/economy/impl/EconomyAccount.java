@@ -12,9 +12,12 @@ public class EconomyAccount {
     protected volatile boolean baltopHidden = false;
     protected volatile boolean frozen = false;
 
-    protected final Map<Currency, BigDecimal> balances = new ConcurrentHashMap<>();
+    // Stored in normalized balance tables; kept transient to avoid double-serialization.
+    protected transient Map<Currency, BigDecimal> balances = new ConcurrentHashMap<>();
 
     protected transient volatile boolean dirty;
+    protected transient volatile long storageVersion = 0L;
+    protected transient volatile long mutationVersion = 0L;
 
     // No-arg constructor for Gson deserialization.
     public EconomyAccount() {
@@ -41,14 +44,14 @@ public class EconomyAccount {
             return;
         }
         this.name = name.trim();
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal getBalance(final Currency currency) {
         if (currency == null) {
             return BigDecimal.ZERO;
         }
-        BigDecimal value = this.balances.get(currency);
+        final BigDecimal value = this.balances().get(currency);
         return value == null ? BigDecimal.ZERO : value;
     }
 
@@ -56,22 +59,25 @@ public class EconomyAccount {
         if (currency == null) {
             return def;
         }
-        BigDecimal value = this.balances.get(currency);
+        final BigDecimal value = this.balances().get(currency);
         return value == null ? def : value;
     }
 
     public synchronized void setBalance(final Currency currency, final BigDecimal amount) {
-        this.balances.put(currency, amount == null ? BigDecimal.ZERO : amount);
-        this.dirty = true;
+        this.balances().put(currency, amount == null ? BigDecimal.ZERO : amount);
+        this.markDirty();
     }
 
     public Map<Currency, BigDecimal> balances() {
+        if (this.balances == null) {
+            this.balances = new ConcurrentHashMap<>();
+        }
         return balances;
     }
 
     public synchronized BigDecimal totalBalance() {
         BigDecimal total = BigDecimal.ZERO;
-        for (BigDecimal value : balances.values()) {
+        for (final BigDecimal value : balances().values()) {
             if (value != null) {
                 total = total.add(value);
             }
@@ -85,7 +91,7 @@ public class EconomyAccount {
 
     public void setBaltopHidden(final boolean baltopHidden) {
         this.baltopHidden = baltopHidden;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public boolean isFrozen() {
@@ -94,18 +100,37 @@ public class EconomyAccount {
 
     public void setFrozen(final boolean frozen) {
         this.frozen = frozen;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public boolean isDirty() {
         return dirty;
     }
 
-    public void markDirty() {
-        this.dirty = true;
+    public synchronized void markDirty() {
+        this.markDirty();
+        this.mutationVersion++;
     }
 
-    public void markClean() {
+    public synchronized void markClean() {
         this.dirty = false;
+    }
+
+    public synchronized void markCleanIfUnchanged(final long mutationSnapshot) {
+        if (this.dirty && this.mutationVersion == mutationSnapshot) {
+            this.dirty = false;
+        }
+    }
+
+    public long mutationVersion() {
+        return this.mutationVersion;
+    }
+
+    public long storageVersion() {
+        return this.storageVersion;
+    }
+
+    public void setStorageVersion(final long storageVersion) {
+        this.storageVersion = Math.max(0L, storageVersion);
     }
 }

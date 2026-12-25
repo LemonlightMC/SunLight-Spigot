@@ -191,7 +191,7 @@ public class BankAccount extends EconomyAccount {
             return;
         }
         member.setPerms(perms);
-        dirty = true;
+        this.markDirty();
     }
 
     public void setPerm(final UUID uuid, final BankPerm perm, final boolean enabled) {
@@ -203,7 +203,7 @@ public class BankAccount extends EconomyAccount {
             return;
         }
         member.setPerm(perm, enabled);
-        dirty = true;
+        this.markDirty();
     }
 
     public void resetPermsToRole(final UUID uuid) {
@@ -215,7 +215,7 @@ public class BankAccount extends EconomyAccount {
             return;
         }
         member.resetPermsToRole();
-        dirty = true;
+        this.markDirty();
     }
 
     public boolean canDeposit(final UUID uuid) {
@@ -274,13 +274,13 @@ public class BankAccount extends EconomyAccount {
                 return member;
             }
         });
-        dirty = true;
+        this.markDirty();
     }
 
     public void removeMember(final UUID uuid) {
         if (!ownerId.equals(uuid)) {
             members.remove(uuid);
-            dirty = true;
+            this.markDirty();
         }
     }
 
@@ -453,7 +453,7 @@ public class BankAccount extends EconomyAccount {
         }
         final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         this.dailyWithdrawTotals.put(currencyId, total == null ? amount : total.add(amount));
-        dirty = true;
+        this.markDirty();
     }
 
     public synchronized void recordDeposit(final UUID uuid, final String currencyId, final BigDecimal amount) {
@@ -466,7 +466,7 @@ public class BankAccount extends EconomyAccount {
         }
         final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         this.dailyDepositTotals.put(currencyId, total == null ? amount : total.add(amount));
-        dirty = true;
+        this.markDirty();
     }
 
     public void pruneExpired() {
@@ -481,7 +481,7 @@ public class BankAccount extends EconomyAccount {
                 final BankWithdrawalRequest request = withdrawalRequests.get(i);
                 if (request.isExpired()) {
                     withdrawalRequests.set(i, request.withStatus(BankWithdrawalStatus.EXPIRED, null, "expired"));
-                    dirty = true;
+                    this.markDirty();
                 }
             }
         }
@@ -501,7 +501,7 @@ public class BankAccount extends EconomyAccount {
                 invites.addAll(list);
             }
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public void addInvite(final BankInvite invite) {
@@ -509,21 +509,21 @@ public class BankAccount extends EconomyAccount {
             invites.removeIf(i -> i.targetId().equals(invite.targetId()));
             invites.add(invite);
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public void removeInvite(final BankInvite invite) {
         synchronized (invites) {
             invites.remove(invite);
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public void removeInvite(final UUID targetId) {
         synchronized (invites) {
             invites.removeIf(i -> i.targetId().equals(targetId));
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public Optional<BankInvite> getInvite(final UUID targetId) {
@@ -550,14 +550,14 @@ public class BankAccount extends EconomyAccount {
                 withdrawalRequests.addAll(list);
             }
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public void addWithdrawalRequest(final BankWithdrawalRequest request) {
         synchronized (withdrawalRequests) {
             withdrawalRequests.add(request);
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public Optional<BankWithdrawalRequest> getWithdrawalRequest(final String requestId) {
@@ -576,7 +576,7 @@ public class BankAccount extends EconomyAccount {
             for (int i = 0; i < withdrawalRequests.size(); i++) {
                 if (withdrawalRequests.get(i).id().equalsIgnoreCase(request.id())) {
                     withdrawalRequests.set(i, request);
-                    dirty = true;
+                    this.markDirty();
                     return;
                 }
             }
@@ -607,7 +607,7 @@ public class BankAccount extends EconomyAccount {
                 this.auditLog.remove(0);
             }
         }
-        this.dirty = true;
+        this.markDirty();
     }
 
     public void addAudit(final String entry) {
@@ -621,7 +621,7 @@ public class BankAccount extends EconomyAccount {
                 this.auditLog.remove(0);
             }
         }
-        this.dirty = true;
+        this.markDirty();
     }
 
     public boolean isAuditEnabled() {
@@ -630,7 +630,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setAuditEnabled(final boolean auditEnabled) {
         this.auditEnabled = auditEnabled;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public AtomicInteger auditSequence() {
@@ -692,7 +692,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setMemberLimit(final int memberLimit) {
         this.memberLimit = memberLimit;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal upkeepPercent() {
@@ -701,7 +701,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setUpkeepPercent(final BigDecimal upkeepPercent) {
         this.upkeepPercent = upkeepPercent;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal upkeepCap() {
@@ -710,7 +710,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setUpkeepCap(final BigDecimal upkeepCap) {
         this.upkeepCap = upkeepCap;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal interestPercent() {
@@ -719,7 +719,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setInterestPercent(final BigDecimal interestPercent) {
         this.interestPercent = interestPercent;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal interestCap() {
@@ -728,7 +728,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setInterestCap(final BigDecimal interestCap) {
         this.interestCap = interestCap;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public int auditCap() {
@@ -737,7 +737,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setAuditCap(final int auditCap) {
         this.auditCap = Math.max(20, auditCap);
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal salaryAmount(final Role role) {
@@ -761,7 +761,7 @@ public class BankAccount extends EconomyAccount {
             case MANAGER -> this.salaryManager = value;
             case MEMBER -> this.salaryMember = value;
         }
-        this.dirty = true;
+        this.markDirty();
     }
 
     public List<String> auditLog() {
@@ -806,7 +806,7 @@ public class BankAccount extends EconomyAccount {
             member.setRole(Role.OWNER);
             return member;
         });
-        this.dirty = true;
+        this.markDirty();
     }
 
     public void setOwner(final Player newOwner) {
@@ -822,7 +822,7 @@ public class BankAccount extends EconomyAccount {
         if (member != null && (member.name() == null || member.name().isBlank())) {
             this.members.put(newOwnerId, new BankMember(newOwnerId, newOwner.getName(), Role.OWNER));
         }
-        this.dirty = true;
+        this.markDirty();
     }
 
     public Type type() {
@@ -831,7 +831,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setType(final Type type) {
         this.type = type == null ? Type.PERSONAL : type;
-        this.dirty = true;
+        this.markDirty();
     }
 
     @Override
@@ -841,7 +841,7 @@ public class BankAccount extends EconomyAccount {
             return;
         }
         this.name = name;
-        this.dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal approvalThreshold() {
@@ -850,7 +850,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setApprovalThreshold(final BigDecimal approvalThreshold) {
         this.approvalThreshold = approvalThreshold;
-        dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal dailyWithdrawLimit() {
@@ -864,7 +864,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setDailyWithdrawLimit(final BigDecimal dailyWithdrawLimit) {
         this.dailyWithdrawLimit = dailyWithdrawLimit;
-        dirty = true;
+        this.markDirty();
     }
 
     public void setDailyWithdrawLimit(final UUID uuid, final BigDecimal dailyWithdrawLimit) {
@@ -872,7 +872,7 @@ public class BankAccount extends EconomyAccount {
         if (member != null) {
             member.setDailyWithdrawLimit(dailyWithdrawLimit);
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public BigDecimal dailyDepositLimit() {
@@ -886,7 +886,7 @@ public class BankAccount extends EconomyAccount {
 
     public void setDailyDepositLimit(final BigDecimal dailyDepositLimit) {
         this.dailyDepositLimit = dailyDepositLimit;
-        dirty = true;
+        this.markDirty();
     }
 
     public void setDailyDepositLimit(final UUID uuid, final BigDecimal dailyDepositLimit) {
@@ -894,7 +894,7 @@ public class BankAccount extends EconomyAccount {
         if (member != null) {
             member.setDailyDepositLimit(dailyDepositLimit);
         }
-        dirty = true;
+        this.markDirty();
     }
 
     public Map<String, BigDecimal> dailyWithdrawTotals() {
@@ -927,6 +927,6 @@ public class BankAccount extends EconomyAccount {
         for (final BankMember member : members.values()) {
             member.resetDailyTotals();
         }
-        dirty = true;
+        this.markDirty();
     }
 }

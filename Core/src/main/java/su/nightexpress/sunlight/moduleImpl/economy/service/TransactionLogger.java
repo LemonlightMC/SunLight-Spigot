@@ -60,27 +60,46 @@ public class TransactionLogger {
         this.alertRapidCount = this.module.settings().alertRapidCount();
         this.alertRapidWindowSeconds = this.module.settings().alertRapidWindowSeconds();
         this.rapidByActor.clear();
+        this.openWriter();
+    }
 
+    private synchronized void openWriter() {
+        closeWriterQuietly();
+        if (this.file == null) {
+            return;
+        }
         try {
             if (this.file.getParent() != null) {
                 Files.createDirectories(this.file.getParent());
             }
-            writer = Files.newBufferedWriter(this.file,
+            this.writer = Files.newBufferedWriter(this.file,
                     StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE,
                     StandardOpenOption.WRITE,
                     StandardOpenOption.APPEND);
         } catch (final Exception ex) {
+            this.writer = null;
             this.module.plugin().warn("[Economy] Failed to prepare transaction log: " + ex.getMessage());
         }
     }
 
-    public void shutdown() {
-        try {
-            writer.close();
-        } catch (final Exception ex) {
-            this.module.plugin().warn("[Economy] Failed to shutdown Transaction Log Writer: " + ex.getMessage());
+    private synchronized void closeWriterQuietly() {
+        if (this.writer == null) {
+            return;
         }
+        try {
+            this.writer.flush();
+        } catch (final Exception ignored) {
+        }
+        try {
+            this.writer.close();
+        } catch (final Exception ignored) {
+        } finally {
+            this.writer = null;
+        }
+    }
+
+    public void shutdown() {
         this.executor.shutdown();
         try {
             if (!this.executor.awaitTermination(5, TimeUnit.SECONDS)) {
@@ -90,6 +109,7 @@ public class TransactionLogger {
             Thread.currentThread().interrupt();
             this.executor.shutdownNow();
         }
+        closeWriterQuietly();
     }
 
     public UUID recordSuccess(final TransactionType type,
@@ -145,9 +165,15 @@ public class TransactionLogger {
         return record.id();
     }
 
-    private void writeRecord(final TransactionRecord record) {
+    private synchronized void writeRecord(final TransactionRecord record) {
         if (this.file == null) {
             return;
+        }
+        if (this.writer == null) {
+            this.openWriter();
+            if (this.writer == null) {
+                return;
+            }
         }
         final String line = String.format(
                 "%s | %s | %s | %s | currency=%s | from=%s(%s) | to=%s(%s) | gross=%s | fee=%s | tax=%s | net=%s | note=%s%n",
@@ -164,9 +190,11 @@ public class TransactionLogger {
                 toPlain(record.net()),
                 safe(record.note()).replace('\n', ' ').replace('\r', ' '));
         try {
-            writer.write(line, 0, line.length());
+            this.writer.write(line);
+            this.writer.flush();
         } catch (final IOException ex) {
             this.module.plugin().warn("[Economy] Failed to write transaction log: " + ex.getMessage());
+            this.closeWriterQuietly();
         }
     }
 

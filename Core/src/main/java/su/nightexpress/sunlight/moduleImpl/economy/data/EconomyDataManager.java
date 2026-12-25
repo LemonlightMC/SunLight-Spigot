@@ -1,163 +1,125 @@
 package su.nightexpress.sunlight.moduleImpl.economy.data;
 
-import su.nightexpress.nightcore.db.statement.condition.Operator;
-import su.nightexpress.nightcore.db.statement.condition.Wheres;
-import su.nightexpress.nightcore.db.table.Table;
-import su.nightexpress.sunlight.data.DataHandler;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import org.bukkit.Bukkit;
+import su.nightexpress.sunlight.data.serialize.EnumSetSerializer;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoDatabase;
+import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoDbSettings;
+import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoSchema;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-
-import static su.nightexpress.sunlight.moduleImpl.economy.data.EconomyColumns.*;
-import static su.nightexpress.sunlight.moduleImpl.economy.data.EconomyQueries.*;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 public class EconomyDataManager {
 
+    private static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(java.util.EnumSet.class, new EnumSetSerializer())
+            .disableHtmlEscaping()
+            .create();
+
     private final EconomyModule module;
-    private final DataHandler dataHandler;
+    private final EcoDatabase db;
 
-    private final Table tableCurrencies;
-    private final Table tableAccounts;
-    private final Table tableBanks;
-    private final Table tableTransactions;
-
+    // Caches (currencies/banks are small and fully cached; accounts are cached by
+    // id and also fully preloaded for compat).
     private final Map<String, Currency> currencies = new ConcurrentHashMap<>();
     private final Map<UUID, PlayerAccount> accounts = new ConcurrentHashMap<>();
     private final Map<UUID, BankAccount> banks = new ConcurrentHashMap<>();
 
-    private Currency primaryCurrency;
+    // Caffeine caches for expensive read endpoints (bounded + TTL + automatic
+    // eviction).
+    private final Cache<String, Object> queryCache = Caffeine.newBuilder()
+            .maximumSize(4_000)
+            .expireAfterWrite(Duration.ofSeconds(30))
+            .recordStats()
+            .build();
+    private final Cache<String, List<Map.Entry<UUID, BigDecimal>>> baltopCache;
+
+    private volatile Currency primaryCurrency;
     private volatile boolean active = false;
 
     public EconomyDataManager(final EconomyModule module) {
         this.module = module;
-        this.dataHandler = module.plugin().dataHandler();
+        this.db = new EcoDatabase(module, EcoDbSettings.from(module.settings()));
+        final int baltopTtl = Math.max(30, module.settings().baltopRefreshInterval());
+        this.baltopCache = Caffeine.newBuilder()
+                .maximumSize(256)
+                .expireAfterWrite(Duration.ofSeconds(baltopTtl))
+                .recordStats()
+                .build();
         this.active = true;
 
-        this.tableCurrencies = Table.builder("sunlight_eco_currencies")
-                .withColumn(CURRENCY_ID, CURRENCY_DATA)
-                .build();
-        this.tableAccounts = Table.builder("sunlight_eco_accounts")
-                .withColumn(ACCOUNT_ID, ACCOUNT_DATA)
-                .build();
-        this.tableBanks = Table.builder("sunlight_eco_banks")
-                .withColumn(BANK_ID, BANK_DATA)
-                .build();
-        this.tableTransactions = Table.builder("sunlight_eco_transactions")
-                .withColumn(TX_ID, TX_TIME, TX_SERVER, TX_TYPE, TX_CURRENCY,
-                        TX_FROM_ID, TX_FROM_NAME, TX_TO_ID, TX_TO_NAME,
-                        TX_GROSS, TX_FEE, TX_TAX, TX_NET, TX_NOTE)
-                .build();
-
-        this.dataHandler.createTable(this.tableCurrencies);
-        this.dataHandler.createTable(this.tableAccounts);
-        this.dataHandler.createTable(this.tableBanks);
-        this.dataHandler.createTable(this.tableTransactions);
-
-        this.dataHandler.addTableSync(this.tableCurrencies, this::syncCurrency);
-        this.dataHandler.addTableSync(this.tableAccounts, this::syncAccount);
-        this.dataHandler.addTableSync(this.tableBanks, this::syncBank);
+        try {
+            EcoSchema.init(this.db);
+        } catch (final SQLException e) {
+            throw new IllegalStateException("Failed to initialize economy database schema", e);
+        }
 
         this.loadCurrencies();
-        this.loadAccounts();
         this.loadBanks();
-    }
-
-    private void syncCurrency(final ResultSet rs) {
-        try {
-            final Currency c = CURRENCY_LOADER.map(rs);
-            if (c != null) {
-                this.currencies.put(c.id(), c);
-            }
-        } catch (final SQLException e) {
-            module.plugin().warn("[Economy] Failed to sync currency row: " + e.getMessage());
-        }
-    }
-
-    private void syncAccount(final ResultSet rs) {
-        try {
-            final PlayerAccount a = ACCOUNT_LOADER.map(rs);
-            if (a != null) {
-                this.accounts.put(a.id(), a);
-            }
-        } catch (final SQLException e) {
-            module.plugin().warn("[Economy] Failed to sync economy row: " + e.getMessage());
-        }
-    }
-
-    private void syncBank(final ResultSet rs) {
-        try {
-            final BankAccount b = BANK_LOADER.map(rs);
-            if (b != null) {
-                this.banks.put(b.id(), b);
-            }
-        } catch (final SQLException e) {
-            module.plugin().warn("[Economy] Failed to sync economy row: " + e.getMessage());
-        }
+        this.loadAccounts();
     }
 
     public void shutdown() {
         this.active = false;
+        this.flushQueryCache();
+        this.db.shutdown();
     }
 
     private boolean isInactive() {
         return !this.active;
     }
 
+    // -------------------------
+    // Currencies
+    // -------------------------
+
     public void loadCurrencies() {
-        final List<Currency> list = this.dataHandler.selectAny(this.tableCurrencies, SELECT_CURRENCY);
-        if (!list.isEmpty()) {
-            this.currencies.clear();
-            for (final Currency currency : list) {
-                if (currency == null) {
-                    continue;
-                }
-                currency.sanitize(module);
-                if (currency.id().isBlank()) {
-                    continue;
-                }
-                this.currencies.put(currency.id(), currency);
-                if (currency.isPrimary()) {
-                    if (this.primaryCurrency != null) {
-                        this.primaryCurrency.setPrimary(false);
-                    }
-                    this.primaryCurrency = currency;
-                }
-            }
-        }
-    }
+        final List<Currency> list = this.db.call(c -> this.db.queryList(c,
+                "SELECT payload FROM eco_currencies",
+                null,
+                rs -> fromJson(rs.getString("payload"), Currency.class)));
 
-    public void loadAccounts() {
-        final List<PlayerAccount> list = this.dataHandler.selectAny(this.tableAccounts, SELECT_ACCOUNT);
-        if (list.isEmpty()) {
-            return;
-        }
-        this.accounts.clear();
-        for (final PlayerAccount acc : list) {
-            if (acc != null) {
-                this.accounts.put(acc.id(), acc);
+        this.currencies.clear();
+        Currency primary = null;
+        for (final Currency currency : list) {
+            if (currency == null || currency.id() == null || currency.id().isBlank()) {
+                continue;
+            }
+            currency.sanitize(module);
+            this.currencies.put(currency.id(), currency);
+            if (currency.isPrimary()) {
+                if (primary != null) {
+                    primary.setPrimary(false);
+                }
+                primary = currency;
             }
         }
-    }
-
-    public void loadBanks() {
-        final List<BankAccount> list = this.dataHandler.selectAny(this.tableBanks, SELECT_BANK);
-        if (list.isEmpty()) {
-            return;
-        }
-        this.banks.clear();
-        for (final BankAccount bank : list) {
-            if (bank != null) {
-                this.banks.put(bank.id(), bank);
-            }
-        }
+        this.primaryCurrency = primary;
+        this.flushQueryCache();
     }
 
     public CompletableFuture<Void> saveCurrencies() {
@@ -167,118 +129,184 @@ public class EconomyDataManager {
     }
 
     public CompletableFuture<Void> upsertCurrency(final Currency currency) {
-        if (this.isInactive()) {
+        if (currency == null || this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
-                return;
+        currency.sanitize(module);
+        this.currencies.put(currency.id(), currency);
+        if (currency.isPrimary()) {
+            if (this.primaryCurrency != null && !this.primaryCurrency.id().equals(currency.id())) {
+                this.primaryCurrency.setPrimary(false);
             }
-            this.dataHandler.insert(this.tableCurrencies, INSERT_CURRENCY, currency);
-        });
+            this.primaryCurrency = currency;
+        }
+        this.flushQueryCache();
+        final String payload = toJson(currency);
+        final long now = System.currentTimeMillis();
+        return this.db.runAsync(c -> this.upsertCurrencyRow(c, currency.id(), payload, now));
     }
 
     public CompletableFuture<Void> deleteCurrency(final Currency currency) {
         if (currency == null) {
             return CompletableFuture.completedFuture(null);
         }
-        if (currency.equals(this.primaryCurrency)) {
+        this.currencies.remove(currency.id());
+        if (this.primaryCurrency != null && this.primaryCurrency.id().equals(currency.id())) {
             this.primaryCurrency = null;
         }
-        this.currencies.remove(currency.id());
+        this.flushQueryCache();
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
-                return;
-            }
-            this.dataHandler.delete(this.tableCurrencies,
-                    Wheres.where(CURRENCY_ID, Operator.EQUALS, o -> currency.id()));
+        return this.db.runAsync(c -> this.db.executeUpdate(c,
+                "DELETE FROM eco_currencies WHERE currency_id=?",
+                ps -> ps.setString(1, currency.id())));
+    }
+
+    private void upsertCurrencyRow(final Connection c, final String id, final String payload, final long now)
+            throws SQLException {
+        final String sql = this.db.isMySql()
+                ? "INSERT INTO eco_currencies(currency_id,payload,updated_at,version) VALUES(?,?,?,1) " +
+                        "ON DUPLICATE KEY UPDATE payload=VALUES(payload), updated_at=VALUES(updated_at), version=version+1"
+                : "INSERT INTO eco_currencies(currency_id,payload,updated_at,version) VALUES(?,?,?,1) " +
+                        "ON CONFLICT(currency_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at, version=eco_currencies.version+1";
+        this.db.executeUpdate(c, sql, ps -> {
+            ps.setString(1, id);
+            ps.setString(2, payload);
+            ps.setLong(3, now);
         });
     }
 
+    // -------------------------
+    // Accounts
+    // -------------------------
+
+    public void loadAccounts() {
+        final List<PlayerAccount> list = this.db.call(this::loadAllAccounts);
+        this.accounts.clear();
+        for (final PlayerAccount acc : list) {
+            if (acc != null && acc.id() != null) {
+                this.accounts.put(acc.id(), acc);
+            }
+        }
+        this.flushQueryCache();
+    }
+
+    private List<PlayerAccount> loadAllAccounts(final Connection c) throws SQLException {
+        final List<AccountRow> rows = this.db.queryList(c,
+                "SELECT player_id,name,payload,version FROM eco_accounts",
+                null,
+                rs -> new AccountRow(rs.getString("player_id"), rs.getString("name"), rs.getString("payload"),
+                        rs.getLong("version")));
+
+        final Map<String, Map<String, BigDecimal>> balances = this.loadBalanceMap(c, "eco_account_balances",
+                "account_id");
+        final List<PlayerAccount> out = new ArrayList<>(rows.size());
+        for (final AccountRow row : rows) {
+            final PlayerAccount account = fromJson(row.payload(), PlayerAccount.class);
+            if (account == null || account.id() == null) {
+                continue;
+            }
+            if (account.name() == null || account.name().isBlank()) {
+                account.setName(row.name());
+                account.markClean();
+            }
+            account.setStorageVersion(row.version());
+            this.applyBalances(account, balances.get(row.playerId()));
+            account.pruneOldDaily();
+            account.markClean();
+            out.add(account);
+        }
+        return out;
+    }
+
     public CompletableFuture<Void> saveAccounts(final boolean onlyDirty) {
-        final java.util.List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
+        final List<PlayerAccount> snapshot = new ArrayList<>();
+        final Map<UUID, Long> mutationSnapshots = new LinkedHashMap<>();
         for (final PlayerAccount acc : this.accounts.values()) {
             if (acc == null || (onlyDirty && !acc.isDirty())) {
                 continue;
             }
-            futures.add(upsertAccount(acc));
+            snapshot.add(acc);
+            mutationSnapshots.put(acc.id(), acc.mutationVersion());
         }
-        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
+        if (snapshot.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+            for (final PlayerAccount acc : snapshot) {
+                this.upsertAccountRow(conn, acc);
+            }
+        })).whenComplete((v, ex) -> {
+            if (ex != null) {
+                snapshot.forEach(PlayerAccount::markDirty);
+                this.module.plugin().warn("[Economy] Failed to batch-save accounts: " + ex.getMessage());
+            } else {
+                for (final PlayerAccount acc : snapshot) {
+                    final Long snap = mutationSnapshots.get(acc.id());
+                    if (snap != null) {
+                        acc.markCleanIfUnchanged(snap);
+                    }
+                }
+                this.baltopCache.invalidateAll();
+            }
+        });
     }
 
     public CompletableFuture<Void> upsertAccount(final PlayerAccount account) {
-        if (account == null) {
-            return CompletableFuture.completedFuture(null);
-        }
-        if (this.isInactive()) {
-            return CompletableFuture.completedFuture(null);
-        }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
+        return this.saveAccount(account);
+    }
+
+    public CompletableFuture<Void> saveAccount(final PlayerAccount account) {
+        if (account == null || this.isInactive()) {
+            if (account != null && this.isInactive()) {
                 account.markDirty();
-                return;
             }
-            try {
-                this.dataHandler.insert(this.tableAccounts, INSERT_ACCOUNT, account);
-                account.markClean();
-            } catch (final Exception e) {
+            return CompletableFuture.completedFuture(null);
+        }
+        final long expectedVersion = account.storageVersion();
+        final long mutationSnapshot = account.mutationVersion();
+        final String payload = toJson(account);
+        final String name = account.name();
+        final UUID id = account.id();
+        final Map<String, BigDecimal> balancesSnapshot = snapshotBalances(account);
+        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+            this.upsertAccountRow(conn, id, name, payload, expectedVersion, balancesSnapshot, account);
+        })).whenComplete((v, ex) -> {
+            if (ex != null) {
                 account.markDirty();
-                throw e;
+                this.module.plugin().warn("[Economy] Failed to save account " + id + ": " + ex.getMessage());
+            } else {
+                account.markCleanIfUnchanged(mutationSnapshot);
+                this.baltopCache.invalidateAll();
             }
         });
     }
 
-    public CompletableFuture<Void> saveBanks(final boolean onlyDirty) {
-        final java.util.List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
-        for (final BankAccount bank : this.banks.values()) {
-            if (bank == null || (onlyDirty && !bank.isDirty())) {
-                continue;
-            }
-            futures.add(upsertBank(bank));
-        }
-        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
+    private void upsertAccountRow(final Connection c, final PlayerAccount account) throws SQLException {
+        final long expectedVersion = account.storageVersion();
+        final String payload = toJson(account);
+        this.upsertAccountRow(c, account.id(), account.name(), payload, expectedVersion, snapshotBalances(account),
+                account);
     }
 
-    public CompletableFuture<Void> upsertBank(final BankAccount bank) {
-        if (bank == null) {
-            return CompletableFuture.completedFuture(null);
-        }
-        if (this.isInactive()) {
-            return CompletableFuture.completedFuture(null);
-        }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
-                bank.markDirty();
-                return;
-            }
-            try {
-                this.dataHandler.insert(this.tableBanks, INSERT_BANK, bank);
-                bank.markClean();
-            } catch (final Exception e) {
-                bank.markDirty();
-                throw e;
-            }
+    private void upsertAccountRow(final Connection c, final UUID id, final String name, final String payload,
+            final long expectedVersion, final Map<String, BigDecimal> balances, final PlayerAccount account)
+            throws SQLException {
+        final long now = System.currentTimeMillis();
+        final String sql = this.db.isMySql()
+                ? "INSERT INTO eco_accounts(player_id,name,payload,updated_at,version) VALUES(?,?,?,?,1) " +
+                        "ON DUPLICATE KEY UPDATE name=VALUES(name), payload=VALUES(payload), updated_at=VALUES(updated_at), version=version+1"
+                : "INSERT INTO eco_accounts(player_id,name,payload,updated_at,version) VALUES(?,?,?,?,1) " +
+                        "ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, payload=excluded.payload, updated_at=excluded.updated_at, version=eco_accounts.version+1";
+        this.db.executeUpdate(c, sql, ps -> {
+            ps.setString(1, id.toString());
+            ps.setString(2, safeName(name));
+            ps.setString(3, payload);
+            ps.setLong(4, now);
         });
-    }
-
-    public CompletableFuture<Void> deleteBank(final BankAccount bank) {
-        if (bank == null) {
-            return CompletableFuture.completedFuture(null);
-        }
-        this.banks.remove(bank.id());
-        if (this.isInactive()) {
-            return CompletableFuture.completedFuture(null);
-        }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
-                return;
-            }
-            this.dataHandler.delete(this.tableBanks,
-                    Wheres.where(BANK_ID, Operator.EQUALS, o -> bank.id()));
-        });
+        this.replaceBalances(c, "eco_account_balances", "account_id", id.toString(), balances);
+        account.setStorageVersion(expectedVersion + 1);
     }
 
     public CompletableFuture<Void> deleteAccount(final PlayerAccount account) {
@@ -286,31 +314,275 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         this.accounts.remove(account.id());
+        this.flushQueryCache();
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
-                return;
+        final String id = account.id().toString();
+        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+            this.db.executeUpdate(conn, "DELETE FROM eco_account_balances WHERE account_id=?",
+                    ps -> ps.setString(1, id));
+            this.db.executeUpdate(conn, "DELETE FROM eco_accounts WHERE player_id=?", ps -> ps.setString(1, id));
+        }));
+    }
+
+    public PlayerAccount getOrCreateAccount(final UUID id, final String name) {
+        final PlayerAccount existing = this.accounts.get(id);
+        if (existing != null) {
+            this.refreshName(existing, name);
+            return existing;
+        }
+
+        synchronized (this.accountLock(id)) {
+            final PlayerAccount again = this.accounts.get(id);
+            if (again != null) {
+                this.refreshName(again, name);
+                return again;
             }
-            this.dataHandler.delete(this.tableAccounts,
-                    Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> account.id().toString()));
+
+            final PlayerAccount loaded = this.db.call(c -> this.loadAccount(c, id));
+            if (loaded != null) {
+                this.accounts.put(id, loaded);
+                this.refreshName(loaded, name);
+                return loaded;
+            }
+
+            final PlayerAccount created = new PlayerAccount(id, name);
+            for (final Currency ccy : this.currencies.values()) {
+                created.setBalance(ccy, ccy.startBalance());
+            }
+            created.markDirty();
+            this.accounts.put(id, created);
+            this.saveAccount(created);
+            return created;
+        }
+    }
+
+    private PlayerAccount loadAccount(final Connection c, final UUID id) throws SQLException {
+        final AccountRow row = this.db.queryOne(c,
+                "SELECT player_id,name,payload,version FROM eco_accounts WHERE player_id=?",
+                ps -> ps.setString(1, id.toString()),
+                rs -> new AccountRow(rs.getString("player_id"), rs.getString("name"), rs.getString("payload"),
+                        rs.getLong("version")));
+        if (row == null) {
+            return null;
+        }
+        final PlayerAccount account = fromJson(row.payload(), PlayerAccount.class);
+        if (account == null || account.id() == null) {
+            return null;
+        }
+        if (account.name() == null || account.name().isBlank()) {
+            account.setName(row.name());
+        }
+        account.setStorageVersion(row.version());
+        final Map<String, BigDecimal> balances = this.loadBalancesFor(c, "eco_account_balances", "account_id",
+                id.toString());
+        this.applyBalances(account, balances);
+        account.pruneOldDaily();
+        account.markClean();
+        return account;
+    }
+
+    private void refreshName(final PlayerAccount account, final String name) {
+        if (name != null && !name.isBlank() && !name.equals(account.name())) {
+            account.setName(name);
+            this.saveAccount(account);
+        }
+    }
+
+    private Object accountLock(final UUID id) {
+        // striped lock to avoid global contention while keeping per-account creation
+        // safe
+        return this.accountLocks[Math.floorMod(id.hashCode(), this.accountLocks.length)];
+    }
+
+    private final Object[] accountLocks = createLocks(64);
+
+    private static Object[] createLocks(final int size) {
+        final Object[] locks = new Object[size];
+        for (int i = 0; i < size; i++) {
+            locks[i] = new Object();
+        }
+        return locks;
+    }
+
+    // -------------------------
+    // Banks
+    // -------------------------
+
+    public void loadBanks() {
+        final List<BankAccount> list = this.db.call(this::loadAllBanks);
+        this.banks.clear();
+        for (final BankAccount bank : list) {
+            if (bank != null && bank.id() != null) {
+                this.banks.put(bank.id(), bank);
+            }
+        }
+        this.flushQueryCache();
+    }
+
+    private List<BankAccount> loadAllBanks(final Connection c) throws SQLException {
+        final List<BankRow> rows = this.db.queryList(c,
+                "SELECT bank_id,owner_id,name,type,payload,version FROM eco_banks",
+                null,
+                rs -> new BankRow(rs.getString("bank_id"), rs.getString("owner_id"), rs.getString("name"),
+                        rs.getString("type"), rs.getString("payload"), rs.getLong("version")));
+        final Map<String, Map<String, BigDecimal>> balances = this.loadBalanceMap(c, "eco_bank_balances", "bank_id");
+        final List<BankAccount> out = new ArrayList<>(rows.size());
+        for (final BankRow row : rows) {
+            final BankAccount bank = fromJson(row.payload(), BankAccount.class);
+            if (bank == null || bank.id() == null) {
+                continue;
+            }
+            bank.setStorageVersion(row.version());
+            this.applyBalances(bank, balances.get(row.bankId()));
+            bank.pruneExpired();
+            bank.markClean();
+            out.add(bank);
+        }
+        return out;
+    }
+
+    public CompletableFuture<Void> saveBanks(final boolean onlyDirty) {
+        final List<BankAccount> snapshot = new ArrayList<>();
+        final Map<UUID, Long> mutationSnapshots = new LinkedHashMap<>();
+        for (final BankAccount bank : this.banks.values()) {
+            if (bank == null || (onlyDirty && !bank.isDirty())) {
+                continue;
+            }
+            snapshot.add(bank);
+            mutationSnapshots.put(bank.id(), bank.mutationVersion());
+        }
+        if (snapshot.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+            for (final BankAccount bank : snapshot) {
+                this.upsertBankRow(conn, bank);
+            }
+        })).whenComplete((v, ex) -> {
+            if (ex != null) {
+                snapshot.forEach(BankAccount::markDirty);
+                this.module.plugin().warn("[Economy] Failed to batch-save banks: " + ex.getMessage());
+            } else {
+                for (final BankAccount bank : snapshot) {
+                    final Long snap = mutationSnapshots.get(bank.id());
+                    if (snap != null) {
+                        bank.markCleanIfUnchanged(snap);
+                    }
+                }
+            }
         });
     }
+
+    public CompletableFuture<Void> upsertBank(final BankAccount bank) {
+        return this.saveBank(bank);
+    }
+
+    public CompletableFuture<Void> saveBank(final BankAccount bank) {
+        if (bank == null || this.isInactive()) {
+            if (bank != null && this.isInactive()) {
+                bank.markDirty();
+            }
+            return CompletableFuture.completedFuture(null);
+        }
+        final long expectedVersion = bank.storageVersion();
+        final long mutationSnapshot = bank.mutationVersion();
+        final String payload = toJson(bank);
+        final Map<String, BigDecimal> balancesSnapshot = snapshotBalances(bank);
+        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+            this.upsertBankRow(conn, bank, expectedVersion, payload, balancesSnapshot);
+        })).whenComplete((v, ex) -> {
+            if (ex != null) {
+                bank.markDirty();
+                this.module.plugin().warn("[Economy] Failed to save bank " + bank.id() + ": " + ex.getMessage());
+            } else {
+                bank.markCleanIfUnchanged(mutationSnapshot);
+            }
+        });
+    }
+
+    private void upsertBankRow(final Connection c, final BankAccount bank) throws SQLException {
+        this.upsertBankRow(c, bank, bank.storageVersion(), toJson(bank), snapshotBalances(bank));
+    }
+
+    private void upsertBankRow(final Connection c, final BankAccount bank, final long expectedVersion,
+            final String payload, final Map<String, BigDecimal> balances) throws SQLException {
+        final long now = System.currentTimeMillis();
+        final String sql = this.db.isMySql()
+                ? "INSERT INTO eco_banks(bank_id,owner_id,name,type,payload,updated_at,version) VALUES(?,?,?,?,?,?,1) "
+                        +
+                        "ON DUPLICATE KEY UPDATE owner_id=VALUES(owner_id), name=VALUES(name), type=VALUES(type), payload=VALUES(payload), updated_at=VALUES(updated_at), version=version+1"
+                : "INSERT INTO eco_banks(bank_id,owner_id,name,type,payload,updated_at,version) VALUES(?,?,?,?,?,?,1) "
+                        +
+                        "ON CONFLICT(bank_id) DO UPDATE SET owner_id=excluded.owner_id, name=excluded.name, type=excluded.type, payload=excluded.payload, updated_at=excluded.updated_at, version=eco_banks.version+1";
+        this.db.executeUpdate(c, sql, ps -> {
+            ps.setString(1, bank.id().toString());
+            ps.setString(2, bank.ownerId() == null ? "" : bank.ownerId().toString());
+            ps.setString(3, safeName(bank.name()));
+            ps.setString(4, bank.type() == null ? "PERSONAL" : bank.type().name());
+            ps.setString(5, payload);
+            ps.setLong(6, now);
+        });
+        this.replaceBalances(c, "eco_bank_balances", "bank_id", bank.id().toString(), balances);
+        bank.setStorageVersion(expectedVersion + 1);
+    }
+
+    public CompletableFuture<Void> deleteBank(final BankAccount bank) {
+        if (bank == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        this.banks.remove(bank.id());
+        this.flushQueryCache();
+        if (this.isInactive()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        final String id = bank.id().toString();
+        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+            this.db.executeUpdate(conn, "DELETE FROM eco_bank_balances WHERE bank_id=?", ps -> ps.setString(1, id));
+            this.db.executeUpdate(conn, "DELETE FROM eco_banks WHERE bank_id=?", ps -> ps.setString(1, id));
+        }));
+    }
+
+    // -------------------------
+    // Transactions (append-only, paged)
+    // -------------------------
 
     public CompletableFuture<Void> insertTransaction(final TransactionRecord record) {
         if (record == null || this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.dataHandler.runDb(() -> {
-            if (this.isInactive()) {
-                return;
-            }
-            try {
-                this.dataHandler.insert(this.tableTransactions, INSERT_TX, record);
-            } catch (final Exception e) {
-                module.plugin().warn("[Economy] Failed to insert transaction " + record.id() + ": " + e.getMessage());
-            }
+        return this.db.runAsync(c -> this.insertTransactionRow(c, record))
+                .whenComplete((v, ex) -> {
+                    if (ex != null) {
+                        this.module.plugin()
+                                .warn("[Economy] Failed to insert transaction " + record.id() + ": " + ex.getMessage());
+                    } else {
+                        // Invalidate lightweight tx caches; baltop has its own TTL.
+                        this.queryCache.asMap().keySet().removeIf(k -> k.startsWith("tx:"));
+                    }
+                });
+    }
+
+    private void insertTransactionRow(final Connection c, final TransactionRecord record) throws SQLException {
+        final String sql = "INSERT INTO eco_transactions(tx_id,ts,server,type,currency_id,from_id,from_name,to_id,to_name,gross,fee,tax,net,note) "
+                +
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        this.db.executeUpdate(c, sql, ps -> {
+            ps.setString(1, record.id().toString());
+            ps.setLong(2, record.timestamp() == null ? 0L : record.timestamp().toEpochMilli());
+            ps.setString(3, safe(record.server()));
+            ps.setString(4, record.type() == null ? TransactionType.OTHER.name() : record.type().name());
+            ps.setString(5, safe(record.currencyId()));
+            ps.setString(6, record.fromId() == null ? null : record.fromId().toString());
+            ps.setString(7, safe(record.fromName()));
+            ps.setString(8, record.toId() == null ? null : record.toId().toString());
+            ps.setString(9, safe(record.toName()));
+            ps.setBigDecimal(10, decimal(record.gross()));
+            ps.setBigDecimal(11, decimal(record.fee()));
+            ps.setBigDecimal(12, decimal(record.tax()));
+            ps.setBigDecimal(13, decimal(record.net()));
+            ps.setString(14, record.note() == null ? "" : record.note());
         });
     }
 
@@ -318,44 +590,342 @@ public class EconomyDataManager {
         if (playerId == null) {
             return List.of();
         }
-        final Map<UUID, TransactionRecord> byId = new LinkedHashMap<>();
-        try {
-            final String id = playerId.toString();
-            final List<TransactionRecord> from = this.dataHandler.selectWhere(this.tableTransactions, SELECT_TX,
-                    Wheres.where(TX_FROM_ID, Operator.EQUALS, o -> id));
-            final List<TransactionRecord> to = this.dataHandler.selectWhere(this.tableTransactions, SELECT_TX,
-                    Wheres.where(TX_TO_ID, Operator.EQUALS, o -> id));
-            for (final TransactionRecord record : from) {
-                if (record != null) {
-                    byId.put(record.id(), record);
-                }
-            }
-            for (final TransactionRecord record : to) {
-                if (record != null) {
-                    byId.put(record.id(), record);
-                }
-            }
-        } catch (final Exception e) {
-            module.plugin().warn("[Economy] Failed to query transactions for " + playerId + ": " + e.getMessage());
-            return List.of();
-        }
-
-        final List<TransactionRecord> out = new ArrayList<>(byId.values());
-        out.sort(Comparator.comparing(TransactionRecord::timestamp,
-                Comparator.nullsLast(Comparator.naturalOrder())).reversed());
-        return out;
+        final String key = "tx:player:" + playerId;
+        return this.queryCached(key, 5, TimeUnit.SECONDS, () -> this.db.call(c -> this.db.queryList(c,
+                "SELECT * FROM eco_transactions WHERE from_id=? OR to_id=? ORDER BY ts DESC LIMIT 500",
+                ps -> {
+                    final String id = playerId.toString();
+                    ps.setString(1, id);
+                    ps.setString(2, id);
+                },
+                this::mapTransaction)));
     }
 
     public List<TransactionRecord> getAllTransactions() {
-        try {
-            final List<TransactionRecord> list = this.dataHandler.selectAny(this.tableTransactions, SELECT_TX);
-            list.sort(TransactionRecord.comparatorReversed());
-            return list;
-        } catch (final Exception e) {
-            module.plugin().warn("[Economy] Failed to query transactions: " + e.getMessage());
-            return List.of();
+        return this.db.call(c -> this.db.queryList(c,
+                "SELECT * FROM eco_transactions ORDER BY ts DESC LIMIT 5000",
+                null,
+                this::mapTransaction));
+    }
+
+    public List<TransactionRecord> queryTransactions(final TransactionQuery query, final int limit, final int offset) {
+        final String key = "tx:q:" + (query == null ? "all" : query.cacheKey()) + ":" + limit + ":" + offset;
+        return this.queryCached(key, 30, TimeUnit.SECONDS, () -> {
+            final SqlQuery built = buildTransactionQuery("SELECT * FROM eco_transactions", query,
+                    " ORDER BY ts DESC LIMIT ? OFFSET ?", limit, offset);
+            return this.db.call(c -> this.db.queryList(c, built.sql(), built.binder(), this::mapTransaction));
+        });
+    }
+
+    public int countTransactions(final TransactionQuery query) {
+        final String key = "tx:count:" + (query == null ? "all" : query.cacheKey());
+        return this.queryCached(key, 30, TimeUnit.SECONDS, () -> {
+            final SqlQuery built = buildTransactionQuery("SELECT COUNT(*) AS cnt FROM eco_transactions", query, "",
+                    null,
+                    null);
+            final Integer count = this.db
+                    .call(c -> this.db.queryOne(c, built.sql(), built.binder(), rs -> rs.getInt("cnt")));
+            return count == null ? 0 : count;
+        });
+    }
+
+    public void purgeTransactionsOlderThan(final long olderThanEpochMs) {
+        if (olderThanEpochMs <= 0L) {
+            return;
+        }
+        this.db.run(c -> this.db.executeUpdate(c,
+                "DELETE FROM eco_transactions WHERE ts < ?",
+                ps -> ps.setLong(1, olderThanEpochMs)));
+        this.flushQueryCache();
+    }
+
+    // Binder helper for dynamic WHERE building.
+    private interface Binder {
+        void bind(PreparedStatement ps, int index) throws SQLException;
+    }
+
+    private record SqlQuery(String sql, List<Binder> binders, Integer limit, Integer offset) {
+        EcoDatabase.SqlConsumer<PreparedStatement> binder() {
+            return ps -> {
+                int i = 1;
+                for (final Binder b : binders) {
+                    b.bind(ps, i++);
+                }
+                if (limit != null) {
+                    ps.setInt(i++, limit);
+                }
+                if (offset != null) {
+                    ps.setInt(i, offset);
+                }
+            };
         }
     }
+
+    private static SqlQuery buildTransactionQuery(final String select, final TransactionQuery q, final String suffix,
+            final Integer limit, final Integer offset) {
+        final StringBuilder sql = new StringBuilder(select);
+        final List<Binder> binders = new ArrayList<>();
+        final List<String> where = new ArrayList<>();
+        if (q != null) {
+            if (q.owner() != null) {
+                where.add("(from_id=? OR to_id=?)");
+                final String id = q.owner().toString();
+                binders.add((ps, i) -> ps.setString(i, id));
+                binders.add((ps, i) -> ps.setString(i, id));
+            }
+            if (q.fromId() != null) {
+                where.add("from_id=?");
+                final String id = q.fromId().toString();
+                binders.add((ps, i) -> ps.setString(i, id));
+            }
+            if (q.toId() != null) {
+                where.add("to_id=?");
+                final String id = q.toId().toString();
+                binders.add((ps, i) -> ps.setString(i, id));
+            }
+            if (q.currencyId() != null && !q.currencyId().isBlank()) {
+                where.add("currency_id=?");
+                final String cur = q.currencyId();
+                binders.add((ps, i) -> ps.setString(i, cur));
+            }
+            if (q.type() != null) {
+                where.add("type=?");
+                final String type = q.type().name();
+                binders.add((ps, i) -> ps.setString(i, type));
+            }
+            if (q.bankOnly()) {
+                where.add("type IN ('BANK_DEPOSIT','BANK_WITHDRAW')");
+            }
+            if (q.fromTs() != null) {
+                final long fromTs = q.fromTs();
+                where.add("ts>=?");
+                binders.add((ps, i) -> ps.setLong(i, fromTs));
+            }
+            if (q.toTs() != null) {
+                final long toTs = q.toTs();
+                where.add("ts<=?");
+                binders.add((ps, i) -> ps.setLong(i, toTs));
+            }
+        }
+        if (!where.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", where));
+        }
+        sql.append(suffix);
+        return new SqlQuery(sql.toString(), binders, limit, offset);
+    }
+
+    private TransactionRecord mapTransaction(final ResultSet rs) throws SQLException {
+        final UUID id = parseUuid(rs.getString("tx_id"));
+        if (id == null) {
+            return null;
+        }
+        final long ts = rs.getLong("ts");
+        return new TransactionRecord(
+                id,
+                ts > 0L ? Instant.ofEpochMilli(ts) : Instant.EPOCH,
+                safe(rs.getString("server")),
+                parseType(rs.getString("type")),
+                safe(rs.getString("currency_id")),
+                parseUuid(rs.getString("from_id")),
+                safe(rs.getString("from_name")),
+                parseUuid(rs.getString("to_id")),
+                safe(rs.getString("to_name")),
+                decimalOrZero(rs.getBigDecimal("gross")),
+                decimalOrZero(rs.getBigDecimal("fee")),
+                decimalOrZero(rs.getBigDecimal("tax")),
+                decimalOrZero(rs.getBigDecimal("net")),
+                safe(rs.getString("note")));
+    }
+
+    // -------------------------
+    // Baltop (SQL-backed, cached)
+    // -------------------------
+
+    public List<Map.Entry<UUID, BigDecimal>> topBalances(final Currency currency, final int limit) {
+        if (currency == null) {
+            return List.of();
+        }
+        final int lim = Math.max(1, limit);
+        final String key = currency.id().toLowerCase(java.util.Locale.ROOT) + ":" + lim;
+        final List<Map.Entry<UUID, BigDecimal>> cached = this.baltopCache.getIfPresent(key);
+        if (cached != null) {
+            return cached;
+        }
+        final List<Map.Entry<UUID, BigDecimal>> computed = this.db.call(c -> {
+            final List<Map.Entry<UUID, BigDecimal>> out = new ArrayList<>();
+            final String sql = "SELECT b.account_id, b.amount FROM eco_account_balances b " +
+                    "INNER JOIN eco_accounts a ON a.player_id = b.account_id " +
+                    "WHERE b.currency_id=? " +
+                    "ORDER BY b.amount DESC LIMIT ?";
+            final List<AccountBalanceRow> rows = this.db.queryList(c, sql, ps -> {
+                ps.setString(1, currency.id());
+                ps.setInt(2, Math.max(lim * 3, lim)); // overfetch; filter hidden/frozen in memory
+            }, rs -> new AccountBalanceRow(rs.getString("account_id"), decimalOrZero(rs.getBigDecimal("amount"))));
+
+            for (final AccountBalanceRow row : rows) {
+                final UUID id = parseUuid(row.accountId());
+                if (id == null) {
+                    continue;
+                }
+                final PlayerAccount acc = this.accounts.get(id);
+                if (acc == null || acc.isBaltopHidden() || acc.isFrozen()) {
+                    continue;
+                }
+                out.add(Map.entry(id, row.amount()));
+                if (out.size() >= lim) {
+                    break;
+                }
+            }
+            return out;
+        });
+        final List<Map.Entry<UUID, BigDecimal>> safe = computed == null ? List.of() : List.copyOf(computed);
+        this.baltopCache.put(key, safe);
+        return safe;
+    }
+
+    // -------------------------
+    // Helpers
+    // -------------------------
+
+    private void replaceBalances(final Connection c, final String table, final String idColumn, final String id,
+            final Map<String, BigDecimal> balances) throws SQLException {
+        this.db.executeUpdate(c, "DELETE FROM " + table + " WHERE " + idColumn + "=?", ps -> ps.setString(1, id));
+        if (balances.isEmpty()) {
+            return;
+        }
+        final String sql = "INSERT INTO " + table + "(" + idColumn + ",currency_id,amount) VALUES(?,?,?)";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (final Map.Entry<String, BigDecimal> e : balances.entrySet()) {
+                if (e.getKey() == null || e.getKey().isBlank()) {
+                    continue;
+                }
+                ps.setString(1, id);
+                ps.setString(2, e.getKey());
+                ps.setBigDecimal(3, decimal(e.getValue()));
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private Map<String, Map<String, BigDecimal>> loadBalanceMap(final Connection c, final String table,
+            final String idColumn) throws SQLException {
+        final Map<String, Map<String, BigDecimal>> out = new ConcurrentHashMap<>();
+        this.db.queryList(c, "SELECT " + idColumn + " AS owner_id, currency_id, amount FROM " + table, null, rs -> {
+            final String owner = rs.getString("owner_id");
+            final String currency = rs.getString("currency_id");
+            if (owner == null || currency == null) {
+                return null;
+            }
+            out.computeIfAbsent(owner, k -> new ConcurrentHashMap<>()).put(currency,
+                    decimalOrZero(rs.getBigDecimal("amount")));
+            return owner;
+        });
+        return out;
+    }
+
+    private Map<String, BigDecimal> loadBalancesFor(final Connection c, final String table, final String idColumn,
+            final String id) throws SQLException {
+        final Map<String, BigDecimal> out = new ConcurrentHashMap<>();
+        this.db.queryList(c, "SELECT currency_id, amount FROM " + table + " WHERE " + idColumn + "=?",
+                ps -> ps.setString(1, id), rs -> {
+                    final String currency = rs.getString("currency_id");
+                    if (currency != null) {
+                        out.put(currency, decimalOrZero(rs.getBigDecimal("amount")));
+                    }
+                    return currency;
+                });
+        return out;
+    }
+
+    private void applyBalances(final su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount account,
+            final Map<String, BigDecimal> balances) {
+        account.balances().clear();
+        account.unknownCurrencyBalances().clear();
+        if (balances == null || balances.isEmpty()) {
+            return;
+        }
+        for (final Map.Entry<String, BigDecimal> e : balances.entrySet()) {
+            final String currencyId = e.getKey();
+            final Currency currency = currencyId == null ? null : this.currencies.get(currencyId);
+            if (currency == null) {
+                if (currencyId != null && !currencyId.isBlank()) {
+                    account.unknownCurrencyBalances().put(currencyId, decimalOrZero(e.getValue()));
+                }
+                continue;
+            }
+            account.balances().put(currency, decimalOrZero(e.getValue()));
+        }
+    }
+
+    private static Map<String, BigDecimal> snapshotBalances(
+            final su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount account) {
+        final Map<String, BigDecimal> out = new LinkedHashMap<>();
+        for (final Map.Entry<Currency, BigDecimal> e : account.balances().entrySet()) {
+            final Currency currency = e.getKey();
+            if (currency == null || currency.id() == null || currency.id().isBlank()) {
+                continue;
+            }
+            out.put(currency.id(), decimalOrZero(e.getValue()));
+        }
+        // Preserve unknown-currency rows so they are not deleted on save.
+        for (final Map.Entry<String, BigDecimal> e : account.unknownCurrencyBalances().entrySet()) {
+            final String id = e.getKey();
+            if (id != null && !id.isBlank()) {
+                out.putIfAbsent(id, decimalOrZero(e.getValue()));
+            }
+        }
+        return out;
+    }
+
+    private void inTransaction(final Connection c, final SqlTxWork work) throws SQLException {
+        final boolean oldAutoCommit = c.getAutoCommit();
+        c.setAutoCommit(false);
+        try {
+            work.run(c);
+            c.commit();
+        } catch (final Exception e) {
+            try {
+                c.rollback();
+            } catch (final SQLException ignored) {
+            }
+            if (e instanceof final SQLException se) {
+                throw se;
+            }
+            throw new SQLException(e);
+        } finally {
+            try {
+                c.setAutoCommit(oldAutoCommit);
+            } catch (final SQLException ignored) {
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlTxWork {
+        void run(Connection c) throws SQLException;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T queryCached(final String key, final long ttl, final TimeUnit unit,
+            final Supplier<T> loader) {
+        if (ttl <= 0) {
+            return loader.get();
+        }
+        return (T) this.queryCache.get(key, k -> {
+            final T loaded = loader.get();
+            return loaded == null ? NULL_MARKER : loaded;
+        });
+    }
+
+    private void flushQueryCache() {
+        this.queryCache.invalidateAll();
+        if (this.baltopCache != null) {
+            this.baltopCache.invalidateAll();
+        }
+    }
+
+    private static final Object NULL_MARKER = new Object();
 
     public Map<String, Currency> getCurrencies() {
         return this.currencies;
@@ -381,43 +951,90 @@ public class EconomyDataManager {
         return this.primaryCurrency;
     }
 
-    public PlayerAccount getOrCreateAccount(final UUID id, final String name) {
-        final PlayerAccount existing = this.accounts.get(id);
-        if (existing != null) {
-            if (name != null && !name.equals(existing.name())) {
-                existing.setName(name);
-                upsertAccount(existing);
-            }
-            return existing;
-        }
-        // try DB (cross-server)
+    public EcoDatabase database() {
+        return this.db;
+    }
+
+    public static Gson gson() {
+        return GSON;
+    }
+
+    private static <T> T fromJson(final String json, final Class<T> type) {
+        if (json == null || json.isBlank())
+            return null;
         try {
-            final PlayerAccount db = this.dataHandler.selectFirst(this.tableAccounts, SELECT_ACCOUNT,
-                    Wheres.where(ACCOUNT_ID, Operator.EQUALS, o -> id.toString())).orElse(null);
-            if (db != null) {
-                this.accounts.put(id, db);
-                if (name != null && !name.equals(db.name())) {
-                    db.setName(name);
-                    upsertAccount(db);
-                }
-                return db;
-            }
+            return GSON.fromJson(json, type);
+        } catch (final Exception e) {
+            Bukkit.getLogger().warning("[Economy] Failed to parse " + type.getSimpleName() + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static String toJson(final Object value) {
+        return GSON.toJson(value);
+    }
+
+    private static UUID parseUuid(final String raw) {
+        if (raw == null || raw.isBlank())
+            return null;
+        try {
+            return UUID.fromString(raw);
         } catch (final Exception ignored) {
+            return null;
         }
-        final PlayerAccount acc = new PlayerAccount(id, name);
-        for (final Currency c : this.currencies.values()) {
-            acc.setBalance(c, c.startBalance());
-        }
-        this.accounts.put(id, acc);
-        upsertAccount(acc);
-        return acc;
     }
 
-    public CompletableFuture<Void> saveAccount(final PlayerAccount account) {
-        return upsertAccount(account);
+    private static TransactionType parseType(final String raw) {
+        if (raw == null || raw.isBlank())
+            return TransactionType.OTHER;
+        try {
+            return TransactionType.valueOf(raw);
+        } catch (final Exception ignored) {
+            return TransactionType.OTHER;
+        }
     }
 
-    public CompletableFuture<Void> saveBank(final BankAccount bank) {
-        return upsertBank(bank);
+    private static BigDecimal decimal(final BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private static BigDecimal decimalOrZero(final BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private static String safe(final String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String safeName(final String value) {
+        return (value == null || value.isBlank()) ? "Unknown" : value;
+    }
+
+    private record AccountRow(String playerId, String name, String payload, long version) {
+    }
+
+    private record BankRow(String bankId, String ownerId, String name, String type, String payload, long version) {
+    }
+
+    private record AccountBalanceRow(String accountId, BigDecimal amount) {
+    }
+
+    public record TransactionQuery(UUID owner, String currencyId, UUID fromId, UUID toId, TransactionType type,
+            boolean bankOnly, Long fromTs, Long toTs) {
+        public static TransactionQuery forOwner(final UUID owner) {
+            return new TransactionQuery(owner, null, null, null, null, false, null, null);
+        }
+
+        public String cacheKey() {
+            return String.join("|",
+                    owner == null ? "" : owner.toString(),
+                    currencyId == null ? "" : currencyId.toLowerCase(java.util.Locale.ROOT),
+                    fromId == null ? "" : fromId.toString(),
+                    toId == null ? "" : toId.toString(),
+                    type == null ? "" : type.name(),
+                    String.valueOf(bankOnly),
+                    fromTs == null ? "" : String.valueOf(fromTs),
+                    toTs == null ? "" : String.valueOf(toTs));
+        }
     }
 }

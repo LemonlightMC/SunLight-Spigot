@@ -1,9 +1,11 @@
 package su.nightexpress.sunlight.moduleImpl.economy.service;
 
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
+import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -82,7 +84,7 @@ public class HistoryService {
         }
 
         public Filter withBankOnly(final Boolean bankOnly) {
-            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, this.type, bankOnly);
+            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, this.type, bankOnly != null && bankOnly);
         }
     }
 
@@ -126,37 +128,27 @@ public class HistoryService {
 
     public Page query(final Filter filter, int page, int pageSize) {
         pageSize = Math.max(1, pageSize);
-        final List<TransactionRecord> filtered = this.filterRecords(filter);
-
-        final int total = filtered.size();
+        final EconomyDataManager.TransactionQuery q = toDataQuery(filter);
+        final int total = this.module.dataManager().countTransactions(q);
         final int pages = Math.min(MAX_PAGES, Math.max(1, (total + pageSize - 1) / pageSize));
         page = Math.min(Math.max(1, page), pages);
-        final int from = Math.max(0, (page - 1) * pageSize);
-        final int to = Math.min(total, from + pageSize);
-
-        final List<TransactionRecord> slice = from >= to ? List.of() : new ArrayList<>(filtered.subList(from, to));
+        final int offset = Math.max(0, (page - 1) * pageSize);
+        final List<TransactionRecord> slice = total == 0 ? List.of() : this.module.dataManager().queryTransactions(q, pageSize, offset);
         return new Page(slice, page, pages, total);
     }
 
     public List<TransactionRecord> filterRecords(final Filter filter) {
-        if (filter == null) {
-            return this.module.dataManager().getAllTransactions();
-        }
-        final List<TransactionRecord> source = filter.owner() == null
-                ? this.module.dataManager().getAllTransactions()
-                : this.module.dataManager().getPlayerTransactions(filter.owner());
+        // Kept for compatibility; uses paged DB reads instead of full-table in-memory scan.
+        final EconomyDataManager.TransactionQuery q = toDataQuery(filter);
+        final int max = MAX_PAGES * Math.max(1, this.pageSize);
+        return this.module.dataManager().queryTransactions(q, max, 0);
+    }
 
-        final List<TransactionRecord> out = new ArrayList<>();
-        for (final TransactionRecord record : source) {
-            if (record == null) {
-                continue;
-            }
-            if (!filter.matches(record)) {
-                continue;
-            }
-            out.add(record);
+    private static EconomyDataManager.TransactionQuery toDataQuery(final Filter filter) {
+        if (filter == null) {
+            return new EconomyDataManager.TransactionQuery(null, null, null, null, null, false);
         }
-        return out;
+        return new EconomyDataManager.TransactionQuery(filter.owner(), filter.currencyId(), filter.fromId(), filter.toId(), filter.type(), filter.bankOnly());
     }
 
     public String exportHistoryCsv() throws IOException {
@@ -170,29 +162,56 @@ public class HistoryService {
                 + ".csv";
         final Path file = out.resolve(name);
 
-        final StringBuilder sb = new StringBuilder();
-        sb.append("id,timestamp,server,type,currency,from_id,from_name,to_id,to_name,gross,fee,tax,net,note\n");
-        for (final TransactionRecord record : this.module.dataManager().getAllTransactions()) {
-            if (record == null) {
-                continue;
+        try (BufferedWriter writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            writer.write("id,timestamp,server,type,currency,from_id,from_name,to_id,to_name,gross,fee,tax,net,note\n");
+            int offset = 0;
+            final int batch = 1000;
+            while (true) {
+                final List<TransactionRecord> records = this.module.dataManager().queryTransactions(
+                        new EconomyDataManager.TransactionQuery(null, null, null, null, null, false), batch, offset);
+                if (records.isEmpty()) {
+                    break;
+                }
+                for (final TransactionRecord record : records) {
+                    if (record == null) {
+                        continue;
+                    }
+                    writer.write(csv(record.id() == null ? "" : record.id().toString()));
+                    writer.write(',');
+                    writer.write(String.valueOf(record.timestamp() == null ? 0L : record.timestamp().toEpochMilli()));
+                    writer.write(',');
+                    writer.write(csv(record.server()));
+                    writer.write(',');
+                    writer.write(csv(record.type() == null ? "" : record.type().name()));
+                    writer.write(',');
+                    writer.write(csv(record.currencyId()));
+                    writer.write(',');
+                    writer.write(csv(record.fromId() == null ? "" : record.fromId().toString()));
+                    writer.write(',');
+                    writer.write(csv(record.fromName()));
+                    writer.write(',');
+                    writer.write(csv(record.toId() == null ? "" : record.toId().toString()));
+                    writer.write(',');
+                    writer.write(csv(record.toName()));
+                    writer.write(',');
+                    writer.write(csv(toPlain(record.gross())));
+                    writer.write(',');
+                    writer.write(csv(toPlain(record.fee())));
+                    writer.write(',');
+                    writer.write(csv(toPlain(record.tax())));
+                    writer.write(',');
+                    writer.write(csv(toPlain(record.net())));
+                    writer.write(',');
+                    writer.write(csv(record.note()));
+                    writer.write('\n');
+                }
+                if (records.size() < batch) {
+                    break;
+                }
+                offset += records.size();
             }
-            sb.append(csv(record.id() == null ? "" : record.id().toString())).append(',')
-                    .append(record.timestamp() == null ? 0L : record.timestamp().toEpochMilli()).append(',')
-                    .append(csv(record.server())).append(',')
-                    .append(csv(record.type() == null ? "" : record.type().name())).append(',')
-                    .append(csv(record.currencyId())).append(',')
-                    .append(csv(record.fromId() == null ? "" : record.fromId().toString())).append(',')
-                    .append(csv(record.fromName())).append(',')
-                    .append(csv(record.toId() == null ? "" : record.toId().toString())).append(',')
-                    .append(csv(record.toName())).append(',')
-                    .append(csv(toPlain(record.gross()))).append(',')
-                    .append(csv(toPlain(record.fee()))).append(',')
-                    .append(csv(toPlain(record.tax()))).append(',')
-                    .append(csv(toPlain(record.net()))).append(',')
-                    .append(csv(record.note())).append('\n');
         }
 
-        Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
         return file.toString();
     }
 
