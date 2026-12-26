@@ -115,39 +115,41 @@ public class BankService {
         return roleAmount;
     }
 
-    public synchronized boolean paySalaryFromBank(final BankAccount bank, final PlayerAccount account,
+    public boolean paySalaryFromBank(final BankAccount bank, final PlayerAccount account,
             final Currency currency, final BigDecimal amount, final String reason) {
         if (bank == null || account == null || currency == null || !currency.isUsable()
                 || amount == null || amount.signum() <= 0) {
             return false;
         }
-        if (bank.isFrozen() || account.isFrozen()) {
-            return false;
-        }
-        if (bank.getBalance(currency).compareTo(amount) < 0) {
-            return false;
-        }
-        if (account.getBalance(currency).add(amount).compareTo(currency.maxBalance()) > 0) {
-            return false;
-        }
-        if (!callEvent(new EconomySalaryEvent(
-                bank.id(), bank.name(), account.id(), account.name(), currency, amount, reason))) {
-            return false;
-        }
-        bank.setBalance(currency, Utils.round2(bank.getBalance(currency).subtract(amount)));
-        if (!account.deposit(currency, amount).success) {
-            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(amount)));
-            return false;
-        }
-        final String safeReason = reason == null ? "" : reason;
-        bank.addAudit("salary -" + currency.format(amount) + " to " + account.name()
-                + (safeReason.isBlank() ? "" : " (" + safeReason + ")"), settings.bankAuditCap());
-        bank.markDirty();
-        module.transactionLogger().recordSuccess(TransactionType.SALARY, bank, account,
-                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, "Salary: " + safeReason);
-        module.service().persistAccount(account);
-        persistBank(bank);
-        return true;
+        return EconomyLocks.withLocks(account.id(), bank.id(), () -> {
+            if (bank.isFrozen() || account.isFrozen()) {
+                return false;
+            }
+            if (bank.getBalance(currency).compareTo(amount) < 0) {
+                return false;
+            }
+            if (account.getBalance(currency).add(amount).compareTo(currency.maxBalance()) > 0) {
+                return false;
+            }
+            if (!callEvent(new EconomySalaryEvent(
+                    bank.id(), bank.name(), account.id(), account.name(), currency, amount, reason))) {
+                return false;
+            }
+            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).subtract(amount)));
+            if (!account.deposit(currency, amount).success) {
+                bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(amount)));
+                return false;
+            }
+            final String safeReason = reason == null ? "" : reason;
+            bank.addAudit("salary -" + currency.format(amount) + " to " + account.name()
+                    + (safeReason.isBlank() ? "" : " (" + safeReason + ")"), settings.bankAuditCap());
+            bank.markDirty();
+            module.transactionLogger().recordSuccess(TransactionType.SALARY, bank, account,
+                    currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, "Salary: " + safeReason);
+            module.service().persistAccount(account);
+            persistBank(bank);
+            return true;
+        });
     }
 
     private EconomyResultBankPlayerTransfer validateBankWithdraw(final PlayerAccount account, final BankAccount bank,
@@ -205,7 +207,7 @@ public class BankService {
         return null;
     }
 
-    public synchronized EconomyResultBankPlayerTransfer bankDeposit(final UUID actor, final String actorName,
+    public EconomyResultBankPlayerTransfer bankDeposit(final UUID actor, final String actorName,
             final BankAccount bank,
             final Currency currency,
             final BigDecimal gross,
@@ -278,40 +280,42 @@ public class BankService {
         return executeBankDeposit(actor, actorName, bank, currency, gross, feeAmt, net);
     }
 
-    private synchronized EconomyResultBankPlayerTransfer executeBankDeposit(final UUID actor,
+    private EconomyResultBankPlayerTransfer executeBankDeposit(final UUID actor,
             final String actorName, final BankAccount bank,
             final Currency currency,
             final BigDecimal gross, final BigDecimal feeAmt, final BigDecimal net) {
         final PlayerAccount account = module.service().getAccount(actor);
-        final BigDecimal debit = Utils.round2(gross.add(feeAmt));
+        return EconomyLocks.withLocks(actor, bank.id(), () -> {
+            final BigDecimal debit = Utils.round2(gross.add(feeAmt));
 
-        if (!callEvent(new EconomyBankDepositEvent(
-                account.id(), account.name(), bank, currency, gross, feeAmt, net))) {
-            return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_TRANSACTION_CANCELLED, actor,
-                    actorName, bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
-        }
-        if (!account.withdraw(currency, debit, true).success) {
-            return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
-                    bank,
-                    currency, gross, feeAmt, BigDecimal.ZERO, net);
-        }
-        bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(net)));
-        bank.recordDeposit(actor, currency.id(), gross);
-        bank.addAudit(account.name() + " deposited " + currency.format(net), settings.bankAuditCap());
-        bank.markDirty();
-        module.service().routeToTreasury(currency, feeAmt, "bank_deposit:" + bank.id());
-        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_DEPOSIT, account, bank,
-                currency, gross, feeAmt, BigDecimal.ZERO, net, "");
-        module.service().persistAccount(account);
-        persistBank(bank);
-        return EconomyResultBankPlayerTransfer.successDeposit(
-                EconomyLang.BANK_WITHDRAW_ALL,
-                account,
-                bank, currency, gross,
-                feeAmt, BigDecimal.ZERO, net).withTransactionId(txId);
+            if (!callEvent(new EconomyBankDepositEvent(
+                    account.id(), account.name(), bank, currency, gross, feeAmt, net))) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_TRANSACTION_CANCELLED, actor,
+                        actorName, bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (!account.withdraw(currency, debit, true).success) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
+                        bank,
+                        currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(net)));
+            bank.recordDeposit(actor, currency.id(), gross);
+            bank.addAudit(account.name() + " deposited " + currency.format(net), settings.bankAuditCap());
+            bank.markDirty();
+            module.service().routeToTreasury(currency, feeAmt, "bank_deposit:" + bank.id());
+            final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_DEPOSIT, account, bank,
+                    currency, gross, feeAmt, BigDecimal.ZERO, net, "");
+            module.service().persistAccount(account);
+            persistBank(bank);
+            return EconomyResultBankPlayerTransfer.successDeposit(
+                    EconomyLang.BANK_WITHDRAW_ALL,
+                    account,
+                    bank, currency, gross,
+                    feeAmt, BigDecimal.ZERO, net).withTransactionId(txId);
+        });
     }
 
-    public synchronized EconomyResultBankPlayerTransfer bankWithdraw(final UUID actor, final String actorName,
+    public EconomyResultBankPlayerTransfer bankWithdraw(final UUID actor, final String actorName,
             final BankAccount bank,
             final Currency currency,
             final BigDecimal gross,
@@ -386,56 +390,58 @@ public class BankService {
         return executeBankWithdraw(account, bank, currency, gross, feeAmt, net, true);
     }
 
-    private synchronized EconomyResultBankPlayerTransfer executeBankWithdraw(final PlayerAccount account,
+    private EconomyResultBankPlayerTransfer executeBankWithdraw(final PlayerAccount account,
             final BankAccount bank,
             final Currency currency,
             final BigDecimal gross, final BigDecimal feeAmt, final BigDecimal net, final boolean ignoreApproval) {
-        final EconomyResultBankPlayerTransfer v = validateBankWithdraw(account, bank, currency, gross, ignoreApproval);
-        if (v != null) {
-            return v;
-        }
-        if (bank.getBalance(currency).compareTo(gross) < 0) {
-            return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
-                    account.id(), account.name(),
-                    bank, currency, gross);
-        }
-        if (!callEvent(new EconomyBankWithdrawEvent(
-                bank, account.id(), account.name(), currency, gross, feeAmt, net))) {
-            return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_TRANSACTION_CANCELLED,
-                    account.id(), account.name(), bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
-        }
-        bank.setBalance(currency, Utils.round2(bank.getBalance(currency).subtract(gross)));
-        if (!account.deposit(currency, net).success) {
-            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(gross)));
-            return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_MAX_BALANCE, account.id(),
-                    account.name(),
-                    bank, currency, gross);
-        }
+        return EconomyLocks.withLocks(account.id(), bank.id(), () -> {
+            final EconomyResultBankPlayerTransfer v = validateBankWithdraw(account, bank, currency, gross, ignoreApproval);
+            if (v != null) {
+                return v;
+            }
+            if (bank.getBalance(currency).compareTo(gross) < 0) {
+                return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
+                        account.id(), account.name(),
+                        bank, currency, gross);
+            }
+            if (!callEvent(new EconomyBankWithdrawEvent(
+                    bank, account.id(), account.name(), currency, gross, feeAmt, net))) {
+                return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                        account.id(), account.name(), bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).subtract(gross)));
+            if (!account.deposit(currency, net).success) {
+                bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(gross)));
+                return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_MAX_BALANCE, account.id(),
+                        account.name(),
+                        bank, currency, gross);
+            }
 
-        bank.recordWithdraw(account.id(), currency.id(), gross);
-        bank.addAudit(account.name() + " withdrew " + currency.format(gross), settings.bankAuditCap());
-        bank.markDirty();
-        module.service().routeToTreasury(currency, feeAmt, "bank_withdraw:" + bank.id());
-        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_WITHDRAW, account, bank,
-                currency, gross, feeAmt, BigDecimal.ZERO, net, "");
-        module.service().persistAccount(account);
-        persistBank(bank);
-        return EconomyResultBankPlayerTransfer.successWithdraw(
-                EconomyLang.BANK_WITHDRAW_ALL,
-                account,
-                bank,
-                currency, gross,
-                feeAmt, BigDecimal.ZERO, net).withTransactionId(txId);
+            bank.recordWithdraw(account.id(), currency.id(), gross);
+            bank.addAudit(account.name() + " withdrew " + currency.format(gross), settings.bankAuditCap());
+            bank.markDirty();
+            module.service().routeToTreasury(currency, feeAmt, "bank_withdraw:" + bank.id());
+            final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_WITHDRAW, account, bank,
+                    currency, gross, feeAmt, BigDecimal.ZERO, net, "");
+            module.service().persistAccount(account);
+            persistBank(bank);
+            return EconomyResultBankPlayerTransfer.successWithdraw(
+                    EconomyLang.BANK_WITHDRAW_ALL,
+                    account,
+                    bank,
+                    currency, gross,
+                    feeAmt, BigDecimal.ZERO, net).withTransactionId(txId);
+        });
     }
 
-    public synchronized EconomyResultBankPlayerTransfer approveBankWithdrawal(final UUID approverId,
+    public EconomyResultBankPlayerTransfer approveBankWithdrawal(final UUID approverId,
             final String approverName,
             final BankAccount bank,
             final String requestId) {
         return this.approveBankWithdrawal(approverId, approverName, bank, requestId, false);
     }
 
-    public synchronized EconomyResultBankPlayerTransfer approveBankWithdrawal(final UUID approverId,
+    public EconomyResultBankPlayerTransfer approveBankWithdrawal(final UUID approverId,
             final String approverName,
             final BankAccount bank,
             final String requestId,
@@ -479,14 +485,14 @@ public class BankService {
                 .withRequestId(req.id());
     }
 
-    public synchronized EconomyResultBankPlayerTransfer denyBankWithdrawal(final UUID approverId,
+    public EconomyResultBankPlayerTransfer denyBankWithdrawal(final UUID approverId,
             final String approverName,
             final BankAccount bank,
             final String requestId, final String note) {
         return this.denyBankWithdrawal(approverId, approverName, bank, requestId, note, false);
     }
 
-    public synchronized EconomyResultBankPlayerTransfer denyBankWithdrawal(final UUID approverId,
+    public EconomyResultBankPlayerTransfer denyBankWithdrawal(final UUID approverId,
             final String approverName,
             final BankAccount bank,
             final String requestId, final String note,
@@ -628,7 +634,7 @@ public class BankService {
      * owner's selected bank or per-player bank limit. Returns {@code null} if the
      * id is taken.
      */
-    public synchronized BankAccount createBankWithId(final UUID id, final String name, final UUID ownerId,
+    public BankAccount createBankWithId(final UUID id, final String name, final UUID ownerId,
             final String ownerName, final BankAccount.Type type) {
         if (id == null || ownerId == null || name == null || name.isBlank() || dataManager.getBanks().containsKey(id)) {
             return null;
@@ -645,7 +651,7 @@ public class BankService {
      * Fires {@link EconomyBankDepositEvent} and logs a {@code BANK_DEPOSIT}
      * transaction.
      */
-    public synchronized EconomyResultAdminTransfer vaultBankDeposit(final BankAccount bank, final Currency currency,
+    public EconomyResultAdminTransfer vaultBankDeposit(final BankAccount bank, final Currency currency,
             final BigDecimal amount, final String reason) {
         if (bank == null) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_NOT_FOUND, TransactionType.BANK_DEPOSIT,
@@ -659,29 +665,31 @@ public class BankService {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.BANK_DEPOSIT,
                     bank.id(), bank.name(), currency, amount);
         }
-        if (bank.isFrozen()) {
-            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_FROZEN, TransactionType.BANK_DEPOSIT,
-                    bank.id(), bank.name(), currency, amount);
-        }
-        final BigDecimal next = Utils.round2(bank.getBalance(currency).add(amount));
-        if (next.compareTo(currency.maxBalance()) > 0) {
-            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_MAX_BALANCE, TransactionType.BANK_DEPOSIT,
-                    bank.id(), bank.name(), currency, amount);
-        }
-        if (!callEvent(new EconomyBankDepositEvent(
-                EconomyService.TREASURY_BANK_ID, "SERVER", bank, currency, amount, BigDecimal.ZERO, amount))) {
-            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
-                    TransactionType.BANK_DEPOSIT, bank.id(), bank.name(), currency, amount);
-        }
-        bank.setBalance(currency, next);
-        bank.addAudit("vault deposit " + currency.format(amount), settings.bankAuditCap());
-        bank.markDirty();
-        persistBank(bank);
-        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_DEPOSIT,
-                EconomyService.TREASURY_BANK_ID, "SERVER", bank.id(), bank.name(),
-                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
-        return EconomyResultAdminTransfer.success(EconomyLang.BANK_DEPOSITED, TransactionType.BANK_DEPOSIT,
-                bank.id(), bank.name(), currency, amount).withTransactionId(txId);
+        return EconomyLocks.withLock(bank.id(), () -> {
+            if (bank.isFrozen()) {
+                return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_FROZEN, TransactionType.BANK_DEPOSIT,
+                        bank.id(), bank.name(), currency, amount);
+            }
+            final BigDecimal next = Utils.round2(bank.getBalance(currency).add(amount));
+            if (next.compareTo(currency.maxBalance()) > 0) {
+                return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_MAX_BALANCE, TransactionType.BANK_DEPOSIT,
+                        bank.id(), bank.name(), currency, amount);
+            }
+            if (!callEvent(new EconomyBankDepositEvent(
+                    EconomyService.TREASURY_BANK_ID, "SERVER", bank, currency, amount, BigDecimal.ZERO, amount))) {
+                return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                        TransactionType.BANK_DEPOSIT, bank.id(), bank.name(), currency, amount);
+            }
+            bank.setBalance(currency, next);
+            bank.addAudit("vault deposit " + currency.format(amount), settings.bankAuditCap());
+            bank.markDirty();
+            persistBank(bank);
+            final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_DEPOSIT,
+                    EconomyService.TREASURY_BANK_ID, "SERVER", bank.id(), bank.name(),
+                    currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
+            return EconomyResultAdminTransfer.success(EconomyLang.BANK_DEPOSITED, TransactionType.BANK_DEPOSIT,
+                    bank.id(), bank.name(), currency, amount).withTransactionId(txId);
+        });
     }
 
     /**
@@ -689,7 +697,7 @@ public class BankService {
      * Fires {@link EconomyBankWithdrawEvent} and logs a {@code BANK_WITHDRAW}
      * transaction.
      */
-    public synchronized EconomyResultAdminTransfer vaultBankWithdraw(final BankAccount bank, final Currency currency,
+    public EconomyResultAdminTransfer vaultBankWithdraw(final BankAccount bank, final Currency currency,
             final BigDecimal amount, final String reason) {
         if (bank == null) {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_NOT_FOUND, TransactionType.BANK_WITHDRAW,
@@ -703,33 +711,35 @@ public class BankService {
             return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_INVALID_AMOUNT, TransactionType.BANK_WITHDRAW,
                     bank.id(), bank.name(), currency, amount);
         }
-        if (bank.isFrozen()) {
-            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_FROZEN, TransactionType.BANK_WITHDRAW,
-                    bank.id(), bank.name(), currency, amount);
-        }
-        final BigDecimal balance = bank.getBalance(currency);
-        final BigDecimal next = Utils.round2(balance.subtract(amount));
-        if (next.compareTo(currency.minBalance()) < 0) {
-            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_NO_FUNDS, TransactionType.BANK_WITHDRAW,
-                    bank.id(), bank.name(), currency, amount);
-        }
-        if (!callEvent(new EconomyBankWithdrawEvent(
-                bank, EconomyService.TREASURY_BANK_ID, "SERVER", currency, amount, BigDecimal.ZERO, amount))) {
-            return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
-                    TransactionType.BANK_WITHDRAW, bank.id(), bank.name(), currency, amount);
-        }
-        bank.setBalance(currency, currency.normalize(next));
-        bank.addAudit("vault withdraw " + currency.format(amount), settings.bankAuditCap());
-        bank.markDirty();
-        persistBank(bank);
-        final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_WITHDRAW,
-                bank.id(), bank.name(), EconomyService.TREASURY_BANK_ID, "SERVER",
-                currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
-        return EconomyResultAdminTransfer.success(EconomyLang.BANK_WITHDRAW_ALL, TransactionType.BANK_WITHDRAW,
-                bank.id(), bank.name(), currency, amount).withTransactionId(txId);
+        return EconomyLocks.withLock(bank.id(), () -> {
+            if (bank.isFrozen()) {
+                return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_FROZEN, TransactionType.BANK_WITHDRAW,
+                        bank.id(), bank.name(), currency, amount);
+            }
+            final BigDecimal balance = bank.getBalance(currency);
+            final BigDecimal next = Utils.round2(balance.subtract(amount));
+            if (next.compareTo(currency.minBalance()) < 0) {
+                return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_BANK_NO_FUNDS, TransactionType.BANK_WITHDRAW,
+                        bank.id(), bank.name(), currency, amount);
+            }
+            if (!callEvent(new EconomyBankWithdrawEvent(
+                    bank, EconomyService.TREASURY_BANK_ID, "SERVER", currency, amount, BigDecimal.ZERO, amount))) {
+                return EconomyResultAdminTransfer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED,
+                        TransactionType.BANK_WITHDRAW, bank.id(), bank.name(), currency, amount);
+            }
+            bank.setBalance(currency, currency.normalize(next));
+            bank.addAudit("vault withdraw " + currency.format(amount), settings.bankAuditCap());
+            bank.markDirty();
+            persistBank(bank);
+            final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_WITHDRAW,
+                    bank.id(), bank.name(), EconomyService.TREASURY_BANK_ID, "SERVER",
+                    currency, amount, BigDecimal.ZERO, BigDecimal.ZERO, amount, reason);
+            return EconomyResultAdminTransfer.success(EconomyLang.BANK_WITHDRAW_ALL, TransactionType.BANK_WITHDRAW,
+                    bank.id(), bank.name(), currency, amount).withTransactionId(txId);
+        });
     }
 
-    public synchronized EconomyResult<?> transferToBank(final UUID actorId, final String actorName,
+    public EconomyResult<?> transferToBank(final UUID actorId, final String actorName,
             final BankAccount from, final BankAccount to, final Currency currency, final BigDecimal rawAmount) {
         if (from == null || to == null) {
             return EconomyResult.fail(EconomyLang.ERROR_BANK_NOT_FOUND);
@@ -743,54 +753,56 @@ public class BankService {
         if (rawAmount == null || rawAmount.signum() <= 0) {
             return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
         }
-        if (from.isFrozen() || to.isFrozen()) {
-            return EconomyResult.fail(EconomyLang.ERROR_FROZEN);
-        }
-        if (!from.canWithdraw(actorId)) {
-            return EconomyResult.fail(EconomyLang.ERROR_NO_PERMISSION);
-        }
-        if (!to.canDeposit(actorId)) {
-            return EconomyResult.fail(EconomyLang.ERROR_NO_PERMISSION);
-        }
-        final BigDecimal amount = currency.normalize(rawAmount);
-        if (amount.signum() <= 0) {
-            return EconomyResult.fail(EconomyLang.ERROR_AMOUNT_TOO_SMALL);
-        }
+        return EconomyLocks.withLocks(from.id(), to.id(), () -> {
+            if (from.isFrozen() || to.isFrozen()) {
+                return EconomyResult.fail(EconomyLang.ERROR_FROZEN);
+            }
+            if (!from.canWithdraw(actorId)) {
+                return EconomyResult.fail(EconomyLang.ERROR_NO_PERMISSION);
+            }
+            if (!to.canDeposit(actorId)) {
+                return EconomyResult.fail(EconomyLang.ERROR_NO_PERMISSION);
+            }
+            final BigDecimal amount = currency.normalize(rawAmount);
+            if (amount.signum() <= 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_AMOUNT_TOO_SMALL);
+            }
 
-        final BigDecimal fee = module.service().fee(amount, currency.withdrawBankFeePercent(), BigDecimal.ZERO);
-        final BigDecimal net = amount.subtract(fee);
-        if (net.signum() <= 0) {
-            return EconomyResult.fail(EconomyLang.ERROR_AMOUNT_TOO_SMALL);
-        }
-        if (from.getBalance(currency).compareTo(amount) < 0) {
-            return EconomyResult.fail(EconomyLang.ERROR_INSUFFICIENT_BANK_FUNDS);
-        }
-        final BigDecimal toNext = to.getBalance(currency).add(net);
-        if (toNext.compareTo(currency.maxBalance()) > 0) {
-            return EconomyResult.fail(EconomyLang.ERROR_MAX_BALANCE);
-        }
+            final BigDecimal fee = module.service().fee(amount, currency.withdrawBankFeePercent(), BigDecimal.ZERO);
+            final BigDecimal net = amount.subtract(fee);
+            if (net.signum() <= 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_AMOUNT_TOO_SMALL);
+            }
+            if (from.getBalance(currency).compareTo(amount) < 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_INSUFFICIENT_BANK_FUNDS);
+            }
+            final BigDecimal toNext = to.getBalance(currency).add(net);
+            if (toNext.compareTo(currency.maxBalance()) > 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_MAX_BALANCE);
+            }
 
-        // Execute atomically in-memory: debit source, credit target.
-        final BigDecimal fromBefore = from.getBalance(currency);
-        from.setBalance(currency, currency.normalize(fromBefore.subtract(amount)));
-        to.setBalance(currency, currency.normalize(toNext));
-        from.recordWithdraw(actorId, currency.id(), amount);
-        to.recordDeposit(actorId, currency.id(), net);
-        from.addAudit(actorName + " transferred " + currency.format(amount) + " to bank " + to.name()
-                + " (fee " + currency.format(fee) + ", net " + currency.format(net) + ")", settings.bankAuditCap());
-        to.addAudit(actorName + " received transfer " + currency.format(net) + " from bank " + from.name()
-                + " (gross " + currency.format(amount) + ")", settings.bankAuditCap());
-        from.markDirty();
-        to.markDirty();
-        persistBank(from);
-        persistBank(to);
-        module.service().routeToTreasury(currency, fee, "Bank transfer fee: " + from.name() + " -> " + to.name());
-        module.transactionLogger().recordSuccess(TransactionType.BANK_TRANSFER,
-                from.id(), from.name(), to.id(), to.name(),
-                currency, amount, fee, BigDecimal.ZERO, net,
-                "Bank transfer by " + actorName);
-        return EconomyResult.ok(TransactionType.BANK_TRANSFER, to.id(), to.name(), currency, amount, fee,
-                BigDecimal.ZERO, net);
+            // Execute atomically in-memory: debit source, credit target.
+            final BigDecimal fromBefore = from.getBalance(currency);
+            from.setBalance(currency, currency.normalize(fromBefore.subtract(amount)));
+            to.setBalance(currency, currency.normalize(toNext));
+            from.recordWithdraw(actorId, currency.id(), amount);
+            to.recordDeposit(actorId, currency.id(), net);
+            from.addAudit(actorName + " transferred " + currency.format(amount) + " to bank " + to.name()
+                    + " (fee " + currency.format(fee) + ", net " + currency.format(net) + ")", settings.bankAuditCap());
+            to.addAudit(actorName + " received transfer " + currency.format(net) + " from bank " + from.name()
+                    + " (gross " + currency.format(amount) + ")", settings.bankAuditCap());
+            from.markDirty();
+            to.markDirty();
+            persistBank(from);
+            persistBank(to);
+            module.service().routeToTreasury(currency, fee, "Bank transfer fee: " + from.name() + " -> " + to.name());
+            module.transactionLogger().recordSuccess(TransactionType.BANK_TRANSFER,
+                    from.id(), from.name(), to.id(), to.name(),
+                    currency, amount, fee, BigDecimal.ZERO, net,
+                    "Bank transfer by " + actorName);
+            return EconomyResult.ok(TransactionType.BANK_TRANSFER, to.id(), to.name(), currency, amount, fee,
+                    BigDecimal.ZERO, net);
+        });
     }
 
     public boolean disbandBank(final BankAccount bank) {
@@ -854,7 +866,7 @@ public class BankService {
         return null;
     }
 
-    public synchronized EconomyResultAdminTransfer adminGive(
+    public EconomyResultAdminTransfer adminGive(
             final BankAccount bank, final Currency currency, final BigDecimal amount, final String reason) {
         if (bank == null) {
             return EconomyResultAdminTransfer.failed(
@@ -897,7 +909,7 @@ public class BankService {
                 .withTransactionId(txId);
     }
 
-    public synchronized EconomyResultAdminTransfer adminTake(
+    public EconomyResultAdminTransfer adminTake(
             final BankAccount bank, final Currency currency, final BigDecimal amount, final String reason) {
         if (bank == null) {
             return EconomyResultAdminTransfer.failed(
@@ -941,7 +953,7 @@ public class BankService {
                 .withTransactionId(txId);
     }
 
-    public synchronized EconomyResultAdminTransfer adminSet(
+    public EconomyResultAdminTransfer adminSet(
             final BankAccount bank, final Currency currency, final BigDecimal amount, final String reason) {
         if (bank == null) {
             return EconomyResultAdminTransfer.failed(
