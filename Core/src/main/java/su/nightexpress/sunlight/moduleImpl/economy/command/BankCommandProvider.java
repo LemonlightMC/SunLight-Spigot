@@ -124,7 +124,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withOptionalArguments(bankArg(module, false))
                                 .executesPlayer(this::disband),
                         new CommandAPICommand("transferowner")
-                                .withPermission(EconomyPerms.COMMAND_BANK_DISBAND)
+                                .withPermission(EconomyPerms.COMMAND_BANK_TRANSFER_OWNER)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(memberArg())
                                 .withOptionalArguments(bankArg(module, false))
@@ -150,13 +150,13 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withRequirement(s -> s instanceof Player)
                                 .executesPlayer(this::invites),
                         new CommandAPICommand("deposit")
-                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                .withPermission(EconomyPerms.COMMAND_BANK_DEPOSIT)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
                                 .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::bankDeposit),
                         new CommandAPICommand("withdraw")
-                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                .withPermission(EconomyPerms.COMMAND_BANK_WITHDRAW)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(new DoubleArgument(ARG_AMOUNT, 0.01D))
                                 .withOptionalArguments(currencyArg(module), bankArg(module, false))
@@ -172,7 +172,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::withdrawAll),
                         new CommandAPICommand("transfer")
-                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                .withPermission(EconomyPerms.COMMAND_BANK_TRANSFER)
                                 .withRequirement(s -> s instanceof Player)
                                 .withArguments(bankArg(module, false), new DoubleArgument(ARG_AMOUNT, 0.01D))
                                 .withOptionalArguments(currencyArg(module))
@@ -453,15 +453,20 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (targetId == null) {
             return 0;
         }
+        final BankMember member = bank.getMember(targetId);
+        if (member == null) {
+            module.sendPrefixed(EconomyLang.ERROR_TARGET_NOT_FOUND, player, b -> b.with("%target%", () -> memberName));
+            return 0;
+        }
         final Object amtObj = args.get(ARG_AMOUNT);
         if (!(amtObj instanceof final Double amountRaw)) {
-            final BigDecimal cur = bank.dailyWithdrawLimit();
+            final BigDecimal cur = member.dailyWithdrawLimit();
             module.sendPrefixed(EconomyLang.BANK_MEMBER_LIMIT_INFO, player, b -> b.with("%bank%", () -> bank.name())
                     .with("%target%", () -> memberName).with("%value%", () -> formatLimit(cur)));
             return 1;
         }
         final BigDecimal amount = BigDecimal.valueOf(amountRaw);
-        bank.setDailyWithdrawLimit(amount);
+        bank.setDailyWithdrawLimit(targetId, amount);
         bank.addAudit(player.getName() + " set member limit for " + memberName
                 + " to " + amount);
         module.dataManager().saveBank(bank);

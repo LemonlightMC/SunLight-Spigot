@@ -72,6 +72,19 @@ public class BankAccount extends EconomyAccount {
     private volatile BigDecimal approvalThreshold = BigDecimal.valueOf(-1);
     private int memberLimit = -1;
 
+    // daily tracking (runtime reset by day; totals persisted in balances snapshot maps)
+    private volatile long dailyDay = java.time.LocalDate.now().toEpochDay();
+
+    private synchronized void ensureDailyDay() {
+        final long today = java.time.LocalDate.now().toEpochDay();
+        if (this.dailyDay != today) {
+            this.dailyDay = today;
+            this.dailyWithdrawTotals.clear();
+            this.dailyDepositTotals.clear();
+            this.markDirty();
+        }
+    }
+
     // per-bank economy overrides: -1 inherits the global value
     private volatile BigDecimal upkeepPercent = BigDecimal.valueOf(-1);
     private volatile BigDecimal upkeepCap = BigDecimal.valueOf(-1);
@@ -301,9 +314,9 @@ public class BankAccount extends EconomyAccount {
         }
         final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         if (total == null) {
-            return amount.compareTo(dailyWithdrawLimit) < 0;
+            return amount.compareTo(dailyWithdrawLimit) <= 0;
         }
-        return total.add(amount).compareTo(dailyWithdrawLimit) < 0;
+        return total.add(amount).compareTo(dailyWithdrawLimit) <= 0;
     }
 
     public boolean canWithdrawAmount(final String currencyId, final BigDecimal amount) {
@@ -318,9 +331,9 @@ public class BankAccount extends EconomyAccount {
         }
         final BigDecimal total = this.dailyWithdrawTotals.get(currencyId);
         if (total == null) {
-            return amount.compareTo(dailyWithdrawLimit) < 0;
+            return amount.compareTo(dailyWithdrawLimit) <= 0;
         }
-        return total.add(amount).compareTo(dailyWithdrawLimit) < 0;
+        return total.add(amount).compareTo(dailyWithdrawLimit) <= 0;
     }
 
     public boolean canDepositAmount(final UUID uuid, final String currencyId, final BigDecimal amount) {
@@ -339,9 +352,9 @@ public class BankAccount extends EconomyAccount {
         }
         final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         if (total == null) {
-            return amount.compareTo(dailyDepositLimit) < 0;
+            return amount.compareTo(dailyDepositLimit) <= 0;
         }
-        return total.add(amount).compareTo(dailyDepositLimit) < 0;
+        return total.add(amount).compareTo(dailyDepositLimit) <= 0;
     }
 
     public boolean canDepositAmount(final String currencyId, final BigDecimal amount) {
@@ -356,9 +369,9 @@ public class BankAccount extends EconomyAccount {
         }
         final BigDecimal total = this.dailyDepositTotals.get(currencyId);
         if (total == null) {
-            return amount.compareTo(dailyDepositLimit) < 0;
+            return amount.compareTo(dailyDepositLimit) <= 0;
         }
-        return total.add(amount).compareTo(dailyDepositLimit) < 0;
+        return total.add(amount).compareTo(dailyDepositLimit) <= 0;
     }
 
     public synchronized void processInterest(final EconomyModule module) {
@@ -448,6 +461,7 @@ public class BankAccount extends EconomyAccount {
         if (amount == null) {
             return;
         }
+        this.ensureDailyDay();
         final BankMember member = members.get(uuid);
         if (member != null) {
             member.recordWithdraw(currencyId, amount);
@@ -461,6 +475,7 @@ public class BankAccount extends EconomyAccount {
         if (amount == null) {
             return;
         }
+        this.ensureDailyDay();
         final BankMember member = members.get(uuid);
         if (member != null) {
             member.recordDeposit(currencyId, amount);
@@ -818,12 +833,8 @@ public class BankAccount extends EconomyAccount {
         if (newOwnerId.equals(this.ownerId)) {
             return;
         }
+        this.ownerName = newOwner.getName() == null ? this.ownerName : newOwner.getName();
         setOwner(newOwnerId);
-        final BankMember member = this.members.get(newOwnerId);
-        if (member != null && (member.name() == null || member.name().isBlank())) {
-            this.members.put(newOwnerId, new BankMember(newOwnerId, newOwner.getName(), Role.OWNER));
-        }
-        this.markDirty();
     }
 
     public Type type() {

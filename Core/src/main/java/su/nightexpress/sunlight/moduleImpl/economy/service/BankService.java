@@ -163,6 +163,10 @@ public class BankService {
             return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_EXCHANGE_DISABLED, account.id(),
                     account.name(), bank, currency, gross);
         }
+        if (account != null && account.isFrozen()) {
+            return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_FROZEN, account.id(),
+                    account.name(), bank, currency, gross);
+        }
         if (bank.isFrozen()) {
             return EconomyResultBankPlayerTransfer.failedWithdraw(EconomyLang.ERROR_BANK_FROZEN, account.id(),
                     account.name(), bank, currency, gross);
@@ -286,32 +290,80 @@ public class BankService {
             final BigDecimal gross, final BigDecimal feeAmt, final BigDecimal net) {
         final PlayerAccount account = module.service().getAccount(actor);
         return EconomyLocks.withLocks(actor, bank.id(), () -> {
-            final BigDecimal debit = Utils.round2(gross.add(feeAmt));
+            if (currency == null || !currency.isUsable()) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_UNKNOWN_CURRENCY, actor, actorName,
+                        bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (!currency.isBankDepositAllowed()) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_EXCHANGE_DISABLED, actor, actorName,
+                        bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (account.isFrozen()) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_FROZEN, actor, actorName, bank,
+                        currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (bank.isFrozen()) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_BANK_FROZEN, actor, actorName, bank,
+                        currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (gross == null || gross.signum() <= 0) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_INVALID_AMOUNT, actor, actorName,
+                        bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (!bank.canDeposit(actor)) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_NO_PERMISSION, actor, actorName,
+                        bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            if (!bank.canDepositAmount(currency.id(), gross)) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_DAILY_LIMIT, actor, actorName, bank,
+                        currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            final BigDecimal minDeposit = currency.minDepositAmount();
+            if (minDeposit != null && minDeposit.signum() >= 0 && gross.compareTo(minDeposit) < 0) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_INVALID_AMOUNT, actor, actorName,
+                        bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            final BigDecimal maxDeposit = currency.maxDepositAmount();
+            if (maxDeposit != null && maxDeposit.signum() >= 0 && gross.compareTo(maxDeposit) > 0) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_LIMIT_EXCEEDED, actor, actorName,
+                        bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+            }
+            final BigDecimal safeFee = feeAmt == null ? BigDecimal.ZERO : feeAmt;
+            final BigDecimal safeNet = net == null ? gross : net;
+            final BigDecimal debit = Utils.round2(gross.add(safeFee));
+            if (account.getBalance(currency).compareTo(debit) < 0) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
+                        bank, currency, gross, safeFee, BigDecimal.ZERO, safeNet);
+            }
+            if (bank.getBalance(currency).add(safeNet).compareTo(currency.maxBalance()) > 0) {
+                return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_MAX_BALANCE, actor, actorName, bank,
+                        currency, gross, safeFee, BigDecimal.ZERO, safeNet);
+            }
 
             if (!callEvent(new EconomyBankDepositEvent(
-                    account.id(), account.name(), bank, currency, gross, feeAmt, net))) {
+                    account.id(), account.name(), bank, currency, gross, safeFee, safeNet))) {
                 return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_TRANSACTION_CANCELLED, actor,
-                        actorName, bank, currency, gross, feeAmt, BigDecimal.ZERO, net);
+                        actorName, bank, currency, gross, safeFee, BigDecimal.ZERO, safeNet);
             }
             if (!account.withdraw(currency, debit, true).success) {
                 return EconomyResultBankPlayerTransfer.failedDeposit(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
                         bank,
-                        currency, gross, feeAmt, BigDecimal.ZERO, net);
+                        currency, gross, safeFee, BigDecimal.ZERO, safeNet);
             }
-            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(net)));
+            bank.setBalance(currency, Utils.round2(bank.getBalance(currency).add(safeNet)));
             bank.recordDeposit(actor, currency.id(), gross);
-            bank.addAudit(account.name() + " deposited " + currency.format(net), settings.bankAuditCap());
+            bank.addAudit(account.name() + " deposited " + currency.format(safeNet), settings.bankAuditCap());
             bank.markDirty();
-            module.service().routeToTreasury(currency, feeAmt, "bank_deposit:" + bank.id());
+            module.service().routeToTreasury(currency, safeFee, "bank_deposit:" + bank.id());
             final UUID txId = module.transactionLogger().recordSuccess(TransactionType.BANK_DEPOSIT, account, bank,
-                    currency, gross, feeAmt, BigDecimal.ZERO, net, "");
+                    currency, gross, safeFee, BigDecimal.ZERO, safeNet, "");
             module.service().persistAccount(account);
             persistBank(bank);
             return EconomyResultBankPlayerTransfer.successDeposit(
-                    EconomyLang.BANK_WITHDRAW_ALL,
+                    EconomyLang.BANK_DEPOSITED,
                     account,
                     bank, currency, gross,
-                    feeAmt, BigDecimal.ZERO, net).withTransactionId(txId);
+                    safeFee, BigDecimal.ZERO, safeNet).withTransactionId(txId);
         });
     }
 
@@ -750,10 +802,17 @@ public class BankService {
         if (currency == null || !currency.isUsable()) {
             return EconomyResult.fail(EconomyLang.ERROR_CURRENCY_DISABLED);
         }
+        if (!currency.isBankWithdrawAllowed() || !currency.isBankDepositAllowed()) {
+            return EconomyResult.fail(EconomyLang.ERROR_EXCHANGE_DISABLED);
+        }
         if (rawAmount == null || rawAmount.signum() <= 0) {
             return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
         }
         return EconomyLocks.withLocks(from.id(), to.id(), () -> {
+            final PlayerAccount actorAccount = module.service().getAccount(actorId);
+            if (actorAccount != null && actorAccount.isFrozen()) {
+                return EconomyResult.fail(EconomyLang.ERROR_FROZEN);
+            }
             if (from.isFrozen() || to.isFrozen()) {
                 return EconomyResult.fail(EconomyLang.ERROR_FROZEN);
             }
@@ -766,6 +825,28 @@ public class BankService {
             final BigDecimal amount = currency.normalize(rawAmount);
             if (amount.signum() <= 0) {
                 return EconomyResult.fail(EconomyLang.ERROR_AMOUNT_TOO_SMALL);
+            }
+            final BigDecimal minWithdraw = currency.minWithdrawAmount();
+            if (minWithdraw != null && minWithdraw.signum() >= 0 && amount.compareTo(minWithdraw) < 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
+            }
+            final BigDecimal maxWithdraw = currency.maxWithdrawAmount();
+            if (maxWithdraw != null && maxWithdraw.signum() >= 0 && amount.compareTo(maxWithdraw) > 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_LIMIT_EXCEEDED);
+            }
+            final BigDecimal minDeposit = currency.minDepositAmount();
+            if (minDeposit != null && minDeposit.signum() >= 0 && amount.compareTo(minDeposit) < 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_INVALID_AMOUNT);
+            }
+            final BigDecimal maxDeposit = currency.maxDepositAmount();
+            if (maxDeposit != null && maxDeposit.signum() >= 0 && amount.compareTo(maxDeposit) > 0) {
+                return EconomyResult.fail(EconomyLang.ERROR_LIMIT_EXCEEDED);
+            }
+            if (!from.canWithdrawAmount(actorId, currency.id(), amount)) {
+                return EconomyResult.fail(EconomyLang.ERROR_DAILY_LIMIT);
+            }
+            if (!to.canDepositAmount(actorId, currency.id(), amount)) {
+                return EconomyResult.fail(EconomyLang.ERROR_DAILY_LIMIT);
             }
 
             final BigDecimal fee = module.service().fee(amount, currency.withdrawBankFeePercent(), BigDecimal.ZERO);

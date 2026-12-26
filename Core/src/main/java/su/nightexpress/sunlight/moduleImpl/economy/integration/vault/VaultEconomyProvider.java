@@ -258,7 +258,7 @@ public class VaultEconomyProvider implements Economy {
     @Override
     @Deprecated
     public EconomyResponse createBank(final String name, final String player) {
-        return this.createBank(name, Bukkit.getOfflinePlayer(player));
+        return this.createBank(name, this.resolvePlayer(player));
     }
 
     @Override
@@ -389,11 +389,11 @@ public class VaultEconomyProvider implements Economy {
 
     @Override
     public List<String> getBanks() {
-        final List<String> ids = new ArrayList<>();
-        for (final UUID id : this.module.dataManager().getBanks().keySet()) {
-            ids.add(id.toString());
+        final List<String> names = new ArrayList<>();
+        for (final BankAccount bank : this.module.dataManager().getBanks().values()) {
+            names.add(bank.name());
         }
-        return ids;
+        return names;
     }
 
     @Override

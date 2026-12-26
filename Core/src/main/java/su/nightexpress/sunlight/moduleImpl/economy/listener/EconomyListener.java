@@ -18,6 +18,7 @@ import su.nightexpress.nightcore.manager.AbstractListener;
 import su.nightexpress.sunlight.SunLightPlugin;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
+import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
@@ -63,13 +64,19 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
         }
 
         final Player player = event.getPlayer();
+        if (!player.hasPermission(EconomyPerms.COMMAND_ITEM_REDEEM)) {
+            return;
+        }
+        final int count = player.isSneaking() ? itemStack.getAmount() : 1;
+        final BigDecimal total = amount.multiply(BigDecimal.valueOf(count));
+
         final EconomyResult<?> result = module.service().externalDeposit(player.getUniqueId(), player.getName(),
-                currency, amount, TransactionType.ITEM_REDEEM, "Redeem Item");
+                currency, total, TransactionType.ITEM_REDEEM, "Redeem Item");
         if (result.isSuccess()) {
-            if (player.isSneaking()) {
+            if (count >= itemStack.getAmount()) {
                 player.getInventory().removeItem(itemStack);
             } else {
-                itemStack.setAmount(itemStack.getAmount() - 1);
+                itemStack.setAmount(itemStack.getAmount() - count);
             }
             result.sendMessage(module, EconomyLang.ITEM_REDEEM, player, null);
         } else {

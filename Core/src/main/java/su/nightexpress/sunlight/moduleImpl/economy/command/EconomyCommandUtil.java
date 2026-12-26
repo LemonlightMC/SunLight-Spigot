@@ -92,16 +92,28 @@ public final class EconomyCommandUtil {
 
     public static Currency resolveCurrency(final EconomyModule module, final CommandSender sender,
             final CommandArguments args) {
-        final Object rawObj = args.get("target");
+        final Object rawObj = args.get(ARG_CURRENCY);
         if (rawObj == null || !(rawObj instanceof final String raw) || raw.isBlank()) {
             return module.service().resolveCurrency(null);
         }
         final Currency currency = module.service().resolveCurrency(raw);
         if (currency == null) {
             module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender,
-                    b -> b.with(GENERIC_INPUT, () -> raw == null ? "default" : raw));
+                    b -> b.with(GENERIC_INPUT, () -> raw));
         }
         return currency;
+    }
+
+    public static String note(final CommandArguments args) {
+        final Object rawObj = args.get(ARG_NOTE);
+        if (rawObj == null) {
+            return null;
+        }
+        if (rawObj instanceof final String raw) {
+            final String trimmed = raw.trim();
+            return trimmed.isEmpty() ? null : trimmed;
+        }
+        return String.valueOf(rawObj);
     }
 
     public static Currency resolveCurrency(final EconomyModule module, final CommandSender sender, final String id) {

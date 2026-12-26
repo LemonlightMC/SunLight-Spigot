@@ -162,7 +162,11 @@ public class WalletMenu extends AbstractMenu {
                                 .defaultState(NightItem.fromType(Material.EMERALD)
                                                 .setDisplayName(GREEN.wrap("Exchange"))
                                                 .setLore(List.of(GRAY.wrap("Open exchange menu"))),
-                                                e -> module.openExchange(player))
+                                                e -> {
+                                                    if (player.hasPermission(su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms.COMMAND_EXCHANGE)) {
+                                                        module.openExchange(player);
+                                                    }
+                                                })
                                 .slots(39).build());
                 list.add(
                                 MenuItem.builder()
@@ -190,9 +194,13 @@ public class WalletMenu extends AbstractMenu {
                                                                 .setLore(List.of(
                                                                                 GRAY.wrap("Open transaction history"),
                                                                                 DARK_GRAY.wrap("Shows your recent transactions"))),
-                                                e -> module.openHistory(player,
+                                                e -> {
+                                                    if (player.hasPermission(su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms.COMMAND_HISTORY)) {
+                                                        module.openHistory(player,
                                                                 su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter.forOwner(player.getUniqueId()),
-                                                                1))
+                                                                1);
+                                                    }
+                                                })
                                 .slots(43).build());
         }
 

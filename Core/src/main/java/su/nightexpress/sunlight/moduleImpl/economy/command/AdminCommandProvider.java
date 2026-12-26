@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.moduleImpl.economy.command;
 import java.math.BigDecimal;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.DoubleArgument;
+import dev.jorel.commandapi.arguments.GreedyStringArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -71,7 +72,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(
                                                                 CommandArgumentConstants.string(ARG_CURRENCY,
-                                                                                info -> currencyIds(module)))
+                                                                                info -> currencyIds(module)),
+                                                                new GreedyStringArgument(ARG_NOTE))
                                                 .executes(this::giveCmd),
                                 new CommandAPICommand("take")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_TAKE)
@@ -81,7 +83,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(
                                                                 CommandArgumentConstants.string(ARG_CURRENCY,
-                                                                                info -> currencyIds(module)))
+                                                                                info -> currencyIds(module)),
+                                                                new GreedyStringArgument(ARG_NOTE))
                                                 .executes(this::takeCmd),
                                 new CommandAPICommand("set")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_SET)
@@ -91,7 +94,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                 new DoubleArgument(ARG_AMOUNT, 0D))
                                                 .withOptionalArguments(
                                                                 CommandArgumentConstants.string(ARG_CURRENCY,
-                                                                                info -> currencyIds(module)))
+                                                                                info -> currencyIds(module)),
+                                                                new GreedyStringArgument(ARG_NOTE))
                                                 .executes(this::setCmd),
                                 new CommandAPICommand("reset")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_RESET)
@@ -100,7 +104,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                 info -> CommandArgumentConstants.onlinePlayerNames()))
                                                 .withOptionalArguments(
                                                                 CommandArgumentConstants.string(ARG_CURRENCY,
-                                                                                info -> currencyIds(module)))
+                                                                                info -> currencyIds(module)),
+                                                                new GreedyStringArgument(ARG_NOTE))
                                                 .executes(this::resetCmd),
                                 new CommandAPICommand("freeze")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_ACCOUNT)
@@ -210,14 +215,15 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                         return 1;
                                                 }),
                                 new CommandAPICommand("item")
-                                                .withPermission(EconomyPerms.COMMAND)
+                                                .withPermission(EconomyPerms.COMMAND_ECO_ITEM)
                                                 .withArguments(CommandArgumentConstants.string(
                                                                 CommandArgumentConstants.PLAYER,
                                                                 info -> CommandArgumentConstants.onlinePlayerNames()),
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(
                                                                 CommandArgumentConstants.string(ARG_CURRENCY,
-                                                                                info -> currencyIds(module)))
+                                                                                info -> currencyIds(module)),
+                                                                new GreedyStringArgument(ARG_NOTE))
                                                 .executes(this::giveItem),
                                 new CommandAPICommand("currency")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_CURRENCY)
@@ -370,7 +376,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         private int giveCmd(final CommandSender sender, final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -383,7 +390,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 target.targetId(), target.targetName(),
                                 currency,
                                 BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
-                                (String) args.get(ARG_NOTE));
+                                EconomyCommandUtil.note(args));
                 if (handleResult(module, sender, result)) {
                         return 1;
                 }
@@ -392,7 +399,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         private int takeCmd(final CommandSender sender, final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -405,7 +413,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 target.targetId(), target.targetName(),
                                 currency,
                                 BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
-                                (String) args.get(ARG_NOTE));
+                                EconomyCommandUtil.note(args));
                 if (handleResult(module, sender, result)) {
                         return 1;
                 }
@@ -414,7 +422,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         private int setCmd(final CommandSender sender, final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -427,7 +436,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 target.targetId(), target.targetName(),
                                 currency,
                                 BigDecimal.valueOf((Double) args.get(ARG_AMOUNT)),
-                                (String) args.get(ARG_NOTE));
+                                EconomyCommandUtil.note(args));
                 if (handleResult(module, sender, result)) {
                         return 1;
                 }
@@ -436,7 +445,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         private int toggleFreeze(final CommandSender sender, final CommandArguments args, final boolean freeze) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -448,7 +458,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         private int giveItem(final CommandSender sender, final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -484,7 +495,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         }
 
         private int resetCmd(final CommandSender sender, final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -492,10 +504,10 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 EconomyResultAdminTransfer result = null;
                 if (currency == null) {
                         result = service.adminResetAll(target.targetId(), target.targetName(),
-                                        (String) args.get(ARG_NOTE));
+                                        EconomyCommandUtil.note(args));
                 } else {
                         result = service.adminReset(target.targetId(), target.targetName(),
-                                        currency, (String) args.get(ARG_NOTE));
+                                        currency, EconomyCommandUtil.note(args));
                 }
                 if (handleResult(module, sender, result)) {
                         return 1;

@@ -40,7 +40,6 @@ import static su.nightexpress.sunlight.command.CommandArgumentConstants.targetAr
 
 public class AdminBankCommands {
 
-        private static final String ARG_OWNER = "owner";
         private static final String ARG_REASON = "reason";
 
         public static List<CommandAPICommand> buildCommands(final EconomyModule module) {
@@ -58,6 +57,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> bankBalance(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("list")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_MEMBERS)
                                                 .withArguments(playerArgument())
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksList(
@@ -74,6 +74,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> baltopBanks(
                                                                                 module, player, args)),
                                 new CommandAPICommand("create")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_CREATE)
                                                 .withArguments(playerArgument(),
                                                                 new StringArgument(ARG_NAME))
                                                 .withOptionalArguments(new StringArgument(ARG_TYPE)
@@ -83,12 +84,14 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> createBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("rename")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_RENAME)
                                                 .withArguments(bankArg(module, true),
                                                                 new GreedyStringArgument(ARG_NAME))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> renameBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("type")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_TYPE)
                                                 .withArguments(bankArg(module, true),
                                                                 new StringArgument(ARG_TYPE).replaceSuggestions(
                                                                                 ArgumentSuggestions.strings(
@@ -97,34 +100,40 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> setType(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("owner")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_OWNER)
                                                 .withArguments(bankArg(module, true), playerArgument())
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> setOwner(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("freeze")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_FREEZE)
                                                 .withArguments(targetArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksFreeze(
                                                                                 module, player, args, true)),
                                 new CommandAPICommand("unfreeze")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_FREEZE)
                                                 .withArguments(targetArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksFreeze(
                                                                                 module, player, args, false)),
                                 new CommandAPICommand("disband")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_DISBAND)
                                                 .withArguments(targetArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksDisband(
                                                                                 module, player, args)),
                                 new CommandAPICommand("delete")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_DELETE)
                                                 .withArguments(bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> deleteBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("give")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_GIVE)
                                                 .withArguments(bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(currencyArg(module),
@@ -133,6 +142,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> giveBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("take")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_TAKE)
                                                 .withArguments(bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(currencyArg(module),
@@ -141,6 +151,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> takeBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("set")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_SET)
                                                 .withArguments(bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, 0D))
                                                 .withOptionalArguments(currencyArg(module),
@@ -154,6 +165,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> members(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("member")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_MEMBER)
                                                 .withSubcommands(
                                                                 new CommandAPICommand("add")
                                                                                 .withArguments(bankArg(module, true),
@@ -172,6 +184,7 @@ public class AdminBankCommands {
                                                                                                                 sender,
                                                                                                                 args))),
                                 new CommandAPICommand("role")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_ROLE)
                                                 .withArguments(bankArg(module, true), memberArg(),
                                                                 new StringArgument(ARG_ROLE)
                                                                                 .replaceSuggestions(ArgumentSuggestions
@@ -180,6 +193,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> roleSet(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("perm")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_PERM)
                                                 .withArguments(bankArg(module, true), memberArg(),
                                                                 new StringArgument(ARG_PERM)
                                                                                 .replaceSuggestions(ArgumentSuggestions
@@ -195,6 +209,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> permSet(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("memberlimit")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_LIMITS)
                                                 .withArguments(bankArg(module, true), new IntegerArgument("limit", -1))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> memberLimit(
@@ -206,6 +221,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> approval(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("limits")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_LIMITS)
                                                 .withArguments(bankArg(module, true),
                                                                 new StringArgument(ARG_LIMIT_TYPE)
                                                                                 .replaceSuggestions(ArgumentSuggestions
@@ -217,33 +233,39 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> limits(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("resetdaily")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_RESET_DAILY)
                                                 .withArguments(bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> resetDaily(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("requests")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_REQUESTS)
                                                 .withArguments(bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> requests(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("approve")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_APPROVE)
                                                 .withArguments(bankArg(module, true), new StringArgument("requestId"))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> approve(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("deny")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_DENY)
                                                 .withArguments(bankArg(module, true), new StringArgument("requestId"))
                                                 .withOptionalArguments(new GreedyStringArgument(ARG_NOTE))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> deny(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("audit")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_AUDIT)
                                                 .withArguments(bankArg(module, true))
                                                 .withOptionalArguments(new GreedyStringArgument(ARG_FILTERS))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> audit(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("auditclear")
+                                                .withPermission(EconomyPerms.COMMAND_ECO_BANK_AUDIT_CLEAR)
                                                 .withArguments(bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> auditClear(
@@ -325,7 +347,7 @@ public class AdminBankCommands {
 
         private static int createBank(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final String ownerName = (String) args.get(ARG_OWNER);
+                final String ownerName = (String) args.get(CommandArgumentConstants.PLAYER);
                 final UUID ownerId = resolveAdminPlayerId(module, sender, ownerName);
                 if (ownerId == null) {
                         return 0;

@@ -84,6 +84,14 @@ public class EconomyDataManager {
     }
 
     public void shutdown() {
+        try {
+            this.saveAccounts(true).join();
+        } catch (Throwable ignored) {
+        }
+        try {
+            this.saveBanks(true).join();
+        } catch (Throwable ignored) {
+        }
         this.active = false;
         this.flushQueryCache();
         this.db.shutdown();

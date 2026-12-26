@@ -60,9 +60,9 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         register(new CommandAPICommand("wallet")
                 .withFullDescription(EconomyLang.COMMAND_WALLET_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_WALLET)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, args) -> {
-                    module.openWallet((Player) sender);
+                .withRequirement(s -> s instanceof Player)
+                .executesPlayer((player, args) -> {
+                    module.openWallet(player);
                     return 1;
                 }));
 
@@ -79,24 +79,24 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
         register(new CommandAPICommand("paytoggle")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, args) -> {
-                    final Player p = (Player) sender;
+                .withRequirement(s -> s instanceof Player)
+                .executesPlayer((p, args) -> {
                     final PlayerAccount acc = service.getAccount(p.getUniqueId());
                     acc.setPayEnabled(!acc.isPayEnabled());
                     acc.markDirty();
+                    module.dataManager().saveAccount(acc);
                     module.sendPrefixed(acc.isPayEnabled() ? EconomyLang.PAY_TOGGLE_ON : EconomyLang.PAY_TOGGLE_OFF, p);
                     return 1;
                 }));
 
         register(new CommandAPICommand("baltoptoggle")
                 .withPermission(EconomyPerms.COMMAND_BALTOP_TOGGLE)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, args) -> {
-                    final Player p = (Player) sender;
+                .withRequirement(s -> s instanceof Player)
+                .executesPlayer((p, args) -> {
                     final PlayerAccount acc = service.getAccount(p.getUniqueId());
                     acc.setBaltopHidden(!acc.isBaltopHidden());
                     acc.markDirty();
+                    module.dataManager().saveAccount(acc);
                     service.rebuildBaltop();
                     module.sendPrefixed(
                             acc.isBaltopHidden() ? EconomyLang.BALTOP_TOGGLE_ON : EconomyLang.BALTOP_TOGGLE_OFF, p);
@@ -129,11 +129,12 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
         register(new CommandAPICommand("trustedmode")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
-                .executes((sender, args) -> {
-                    final Player p = (Player) sender;
+                .withRequirement(s -> s instanceof Player)
+                .executesPlayer((p, args) -> {
                     final PlayerAccount acc = service.getAccount(p.getUniqueId());
                     acc.setTrustedOnly(!acc.isTrustedOnly());
+                    acc.markDirty();
+                    module.dataManager().saveAccount(acc);
                     module.sendPrefixed(EconomyLang.TRUSTED_MODE, p,
                             b -> b.with("%state%", () -> acc.isTrustedOnly() ? "ON" : "OFF"));
                     return 1;
@@ -157,11 +158,13 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 .executes(this::exchange));
 
         register(new CommandAPICommand("confirm")
+                .withPermission(EconomyPerms.COMMAND_CONFIRM)
                 .withRequirement(s -> s instanceof Player)
-                .executes((sender, args) -> {
-                    final boolean ok = module.confirmationService().confirm(((Player) sender).getUniqueId());
-                    if (!ok)
-                        module.sendPrefixed(EconomyLang.ERROR_OPERATION_FAILED, sender);
+                .executesPlayer((player, args) -> {
+                    final boolean ok = module.confirmationService().confirm(player.getUniqueId());
+                    if (!ok) {
+                        module.sendPrefixed(EconomyLang.ERROR_OPERATION_FAILED, player);
+                    }
                     return ok ? 1 : 0;
                 }));
 
@@ -245,9 +248,14 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
     }
 
     private int pay(final Player player, final CommandArguments args) {
-        final Target target = CommandArgumentConstants.target(module, player, args, null);
+        final Target target = CommandArgumentConstants.target(module, player,
+                (String) args.get(CommandArgumentConstants.PLAYER), null);
         if (target == null) {
             return 1;
+        }
+        if (target.isSameAsSender()) {
+            module.sendPrefixed(EconomyLang.ERROR_OPERATION_FAILED, player);
+            return 0;
         }
 
         final Currency currency = resolveCurrency(module, player, args);

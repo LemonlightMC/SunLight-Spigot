@@ -99,15 +99,15 @@ public class EconomyService {
             final Currency currency, final BigDecimal amount) {
         final PayRequest req = new PayRequest(from, fromName, to, toName, currency, amount, 15 * 60 * 1000L);
         payRequests.compute(to, (u, requests) -> {
-            if (requests == null) {
-                requests = Collections.synchronizedList(new ArrayList<>());
-            } else if (requests.isEmpty()) {
-                return null;
-            } else {
-                requests.removeIf(PayRequest::isExpired);
+            List<PayRequest> list = requests;
+            if (list == null) {
+                list = Collections.synchronizedList(new ArrayList<>());
             }
-            requests.add(req);
-            return requests;
+            synchronized (list) {
+                list.removeIf(PayRequest::isExpired);
+                list.add(req);
+            }
+            return list;
         });
         return req;
     }
@@ -117,9 +117,11 @@ public class EconomyService {
         if (requests == null || requests.isEmpty()) {
             return null;
         }
-        for (final PayRequest req : requests) {
-            if (req.from().equals(from)) {
-                return req;
+        synchronized (requests) {
+            for (final PayRequest req : requests) {
+                if (req != null && req.from().equals(from) && !req.isExpired()) {
+                    return req;
+                }
             }
         }
         return null;
@@ -170,16 +172,27 @@ public class EconomyService {
         module.bankService().persistBank(treasury);
     }
 
-    public BankAccount getOrCreateTreasury() {
-        if (treasuryBank != null) {
-            return treasuryBank;
+    public synchronized BankAccount getOrCreateTreasury() {
+        if (this.treasuryBank != null) {
+            return this.treasuryBank;
         }
-        treasuryBank = new BankAccount(TREASURY_BANK_ID, settings.treasuryBankName(), TREASURY_BANK_ID, "Treasury",
+        final BankAccount existing = this.dataManager.getBanks().get(TREASURY_BANK_ID);
+        if (existing != null) {
+            this.treasuryBank = existing;
+            if (existing.name() == null || existing.name().isBlank()) {
+                existing.setName(this.settings.treasuryBankName());
+                existing.markDirty();
+                this.dataManager.saveBank(existing);
+            }
+            return existing;
+        }
+        final BankAccount created = new BankAccount(TREASURY_BANK_ID, this.settings.treasuryBankName(), TREASURY_BANK_ID, "Treasury",
                 BankAccount.Type.GOVERNMENT);
-        treasuryBank.markDirty();
-        dataManager.getBanks().put(TREASURY_BANK_ID, treasuryBank);
-        dataManager.saveBank(treasuryBank);
-        return treasuryBank;
+        created.markDirty();
+        this.dataManager.getBanks().put(TREASURY_BANK_ID, created);
+        this.dataManager.saveBank(created);
+        this.treasuryBank = created;
+        return created;
     }
 
     public EconomyResultTransferPlayer pay(final UUID actor,
@@ -734,6 +747,14 @@ public class EconomyService {
         }
         final PlayerAccount account = getAccount(actor);
         return EconomyLocks.withLock(actor, () -> {
+            if (currency == null || !currency.isUsable()) {
+                return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, actor, actorName,
+                        currency, amount, feeAmt, BigDecimal.ZERO, amount);
+            }
+            if (account.isFrozen()) {
+                return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_FROZEN, actor, actorName,
+                        currency, amount, feeAmt, BigDecimal.ZERO, amount);
+            }
             final BigDecimal total = amount.add(feeAmt).setScale(2, RoundingMode.HALF_UP);
 
             if (!callEvent(
@@ -746,7 +767,14 @@ public class EconomyService {
                 return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
                         currency, amount, feeAmt, BigDecimal.ZERO, amount);
             }
-            player.getInventory().addItem(currency.toItemStack(amount));
+            final org.bukkit.inventory.ItemStack item = currency.toItemStack(amount);
+            final java.util.Map<Integer, org.bukkit.inventory.ItemStack> leftover = player.getInventory().addItem(item);
+            if (!leftover.isEmpty()) {
+                account.deposit(currency, total);
+                persistAccount(account);
+                return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_OPERATION_FAILED, actor, actorName,
+                        currency, amount, feeAmt, BigDecimal.ZERO, amount);
+            }
             persistAccount(account);
 
             routeToTreasury(currency, feeAmt, "item_withdraw:" + account.name());

@@ -258,15 +258,14 @@ public class VaultUnlockedEconomyProvider implements Economy {
 
     @Override
     public boolean deleteAccount(@NotNull final String pluginName, @NotNull final UUID accountID) {
-        final PlayerAccount account = this.module.dataManager().getAccounts().remove(accountID);
+        final PlayerAccount account = this.module.dataManager().getAccounts().get(accountID);
         if (account != null) {
             this.module.dataManager().deleteAccount(account);
             return true;
         }
         final BankAccount bank = this.shared(accountID);
         if (bank != null) {
-            this.module.dataManager().getBanks().remove(bank.id());
-            this.module.dataManager().deleteBank(bank);
+            this.module.bankService().disbandBank(bank);
             return true;
         }
         return false;

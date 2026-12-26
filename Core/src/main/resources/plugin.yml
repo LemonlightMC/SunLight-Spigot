@@ -1,10 +1,10 @@
 name: SunLight
 api-version: 1.21
 main: su.nightexpress.sunlight.SunLightPlugin
-version: '@version@'
+version: "@version@"
 description: Advanced, light & modern all-in-one server management plugin.
 author: NightExpress
-depend: [ nightcore ]
+depend: [nightcore]
 libraries:
   - org.apache.commons:commons-text:1.10.0
 softdepend:
@@ -18,3 +18,567 @@ softdepend:
   - DiscordSRV
   - WorldGuard
   - GriefPrevention
+permissions:
+  sunlight.economy.*:
+    description: All SunLight economy permissions.
+    default: op
+    children:
+      sunlight.economy: true
+      sunlight.economy.command: true
+      sunlight.economy.bypass: true
+      sunlight.economy.command.balance: true
+      sunlight.economy.command.balance.others: true
+      sunlight.economy.command.wallet: true
+      sunlight.economy.command.pay: true
+      sunlight.economy.command.pay.toggle: true
+      sunlight.economy.command.exchange: true
+      sunlight.economy.command.exchange.others: true
+      sunlight.economy.command.baltop: true
+      sunlight.economy.command.baltop.toggle: true
+      sunlight.economy.command.history: true
+      sunlight.economy.command.history.others: true
+      sunlight.economy.command.payrequest: true
+      sunlight.economy.command.payrequest.others: true
+      sunlight.economy.command.fees: true
+      sunlight.economy.command.limits: true
+      sunlight.economy.command.item.withdraw: true
+      sunlight.economy.command.item.withdraw.others: true
+      sunlight.economy.command.item.redeem: true
+      sunlight.economy.command.item.redeem.others: true
+      sunlight.economy.command.confirm: true
+      sunlight.economy.command.bank: true
+      sunlight.economy.command.bank.admin: true
+      sunlight.economy.command.bank.info: true
+      sunlight.economy.command.bank.balance: true
+      sunlight.economy.command.bank.list: true
+      sunlight.economy.command.bank.select: true
+      sunlight.economy.command.bank.create: true
+      sunlight.economy.command.bank.rename: true
+      sunlight.economy.command.bank.type: true
+      sunlight.economy.command.bank.approval: true
+      sunlight.economy.command.bank.memberlimit: true
+      sunlight.economy.command.bank.audit: true
+      sunlight.economy.command.bank.leave: true
+      sunlight.economy.command.bank.disband: true
+      sunlight.economy.command.bank.invite: true
+      sunlight.economy.command.bank.deposit: true
+      sunlight.economy.command.bank.withdraw: true
+      sunlight.economy.command.bank.depositall: true
+      sunlight.economy.command.bank.withdrawall: true
+      sunlight.economy.command.bank.transfer: true
+      sunlight.economy.command.bank.transferowner: true
+      sunlight.economy.command.bank.settings: true
+      sunlight.economy.command.bank.menu: true
+      sunlight.economy.command.bank.members: true
+      sunlight.economy.command.bank.role: true
+      sunlight.economy.command.bank.limits: true
+      sunlight.economy.command.bank.perm: true
+      sunlight.economy.command.admin: true
+      sunlight.economy.command.admin.currency: true
+      sunlight.economy.command.admin.give: true
+      sunlight.economy.command.admin.take: true
+      sunlight.economy.command.admin.set: true
+      sunlight.economy.command.admin.reset: true
+      sunlight.economy.command.admin.report: true
+      sunlight.economy.command.admin.export: true
+      sunlight.economy.command.admin.integrity: true
+      sunlight.economy.command.admin.account: true
+      sunlight.economy.command.admin.eco.bank: true
+      sunlight.economy.command.admin.bank.create: true
+      sunlight.economy.command.admin.bank.rename: true
+      sunlight.economy.command.admin.bank.type: true
+      sunlight.economy.command.admin.bank.owner: true
+      sunlight.economy.command.admin.bank.freeze: true
+      sunlight.economy.command.admin.bank.disband: true
+      sunlight.economy.command.admin.bank.delete: true
+      sunlight.economy.command.admin.bank.give: true
+      sunlight.economy.command.admin.bank.take: true
+      sunlight.economy.command.admin.bank.set: true
+      sunlight.economy.command.admin.bank.members: true
+      sunlight.economy.command.admin.bank.member: true
+      sunlight.economy.command.admin.bank.role: true
+      sunlight.economy.command.admin.bank.perm: true
+      sunlight.economy.command.admin.bank.limits: true
+      sunlight.economy.command.admin.bank.resetdaily: true
+      sunlight.economy.command.admin.bank.requests: true
+      sunlight.economy.command.admin.bank.approve: true
+      sunlight.economy.command.admin.bank.deny: true
+      sunlight.economy.command.admin.bank.audit: true
+      sunlight.economy.command.admin.bank.auditclear: true
+      sunlight.economy.command.admin.baltop.banks: true
+      sunlight.economy.command.admin.item: true
+      sunlight.economy.command.admin.salary: true
+      sunlight.economy.bypass.tax: true
+      sunlight.economy.bypass.fee: true
+      sunlight.economy.bypass.confirm: true
+      sunlight.economy.bypass.limits: true
+      sunlight.economy.bypass.paytoggle: true
+      sunlight.economy.bypass.baltop.hide: true
+      sunlight.economy.bypass.salary: true
+  sunlight.economy.command.*:
+    description: All SunLight economy command permissions.
+    default: op
+    children:
+      sunlight.economy.command: true
+      sunlight.economy.command.balance: true
+      sunlight.economy.command.balance.others: true
+      sunlight.economy.command.wallet: true
+      sunlight.economy.command.pay: true
+      sunlight.economy.command.pay.toggle: true
+      sunlight.economy.command.exchange: true
+      sunlight.economy.command.exchange.others: true
+      sunlight.economy.command.baltop: true
+      sunlight.economy.command.baltop.toggle: true
+      sunlight.economy.command.history: true
+      sunlight.economy.command.history.others: true
+      sunlight.economy.command.payrequest: true
+      sunlight.economy.command.payrequest.others: true
+      sunlight.economy.command.fees: true
+      sunlight.economy.command.limits: true
+      sunlight.economy.command.item.withdraw: true
+      sunlight.economy.command.item.withdraw.others: true
+      sunlight.economy.command.item.redeem: true
+      sunlight.economy.command.item.redeem.others: true
+      sunlight.economy.command.confirm: true
+      sunlight.economy.command.bank: true
+      sunlight.economy.command.bank.admin: true
+      sunlight.economy.command.bank.info: true
+      sunlight.economy.command.bank.balance: true
+      sunlight.economy.command.bank.list: true
+      sunlight.economy.command.bank.select: true
+      sunlight.economy.command.bank.create: true
+      sunlight.economy.command.bank.rename: true
+      sunlight.economy.command.bank.type: true
+      sunlight.economy.command.bank.approval: true
+      sunlight.economy.command.bank.memberlimit: true
+      sunlight.economy.command.bank.audit: true
+      sunlight.economy.command.bank.leave: true
+      sunlight.economy.command.bank.disband: true
+      sunlight.economy.command.bank.invite: true
+      sunlight.economy.command.bank.deposit: true
+      sunlight.economy.command.bank.withdraw: true
+      sunlight.economy.command.bank.depositall: true
+      sunlight.economy.command.bank.withdrawall: true
+      sunlight.economy.command.bank.transfer: true
+      sunlight.economy.command.bank.transferowner: true
+      sunlight.economy.command.bank.settings: true
+      sunlight.economy.command.bank.menu: true
+      sunlight.economy.command.bank.members: true
+      sunlight.economy.command.bank.role: true
+      sunlight.economy.command.bank.limits: true
+      sunlight.economy.command.bank.perm: true
+      sunlight.economy.command.admin: true
+      sunlight.economy.command.admin.currency: true
+      sunlight.economy.command.admin.give: true
+      sunlight.economy.command.admin.take: true
+      sunlight.economy.command.admin.set: true
+      sunlight.economy.command.admin.reset: true
+      sunlight.economy.command.admin.report: true
+      sunlight.economy.command.admin.export: true
+      sunlight.economy.command.admin.integrity: true
+      sunlight.economy.command.admin.account: true
+      sunlight.economy.command.admin.eco.bank: true
+      sunlight.economy.command.admin.bank.create: true
+      sunlight.economy.command.admin.bank.rename: true
+      sunlight.economy.command.admin.bank.type: true
+      sunlight.economy.command.admin.bank.owner: true
+      sunlight.economy.command.admin.bank.freeze: true
+      sunlight.economy.command.admin.bank.disband: true
+      sunlight.economy.command.admin.bank.delete: true
+      sunlight.economy.command.admin.bank.give: true
+      sunlight.economy.command.admin.bank.take: true
+      sunlight.economy.command.admin.bank.set: true
+      sunlight.economy.command.admin.bank.members: true
+      sunlight.economy.command.admin.bank.member: true
+      sunlight.economy.command.admin.bank.role: true
+      sunlight.economy.command.admin.bank.perm: true
+      sunlight.economy.command.admin.bank.limits: true
+      sunlight.economy.command.admin.bank.resetdaily: true
+      sunlight.economy.command.admin.bank.requests: true
+      sunlight.economy.command.admin.bank.approve: true
+      sunlight.economy.command.admin.bank.deny: true
+      sunlight.economy.command.admin.bank.audit: true
+      sunlight.economy.command.admin.bank.auditclear: true
+      sunlight.economy.command.admin.baltop.banks: true
+      sunlight.economy.command.admin.item: true
+      sunlight.economy.command.admin.salary: true
+  sunlight.economy.command.admin.*:
+    description: All SunLight economy admin command permissions.
+    default: op
+    children:
+      sunlight.economy.command.admin.currency: true
+      sunlight.economy.command.admin.give: true
+      sunlight.economy.command.admin.take: true
+      sunlight.economy.command.admin.set: true
+      sunlight.economy.command.admin.reset: true
+      sunlight.economy.command.admin.report: true
+      sunlight.economy.command.admin.export: true
+      sunlight.economy.command.admin.integrity: true
+      sunlight.economy.command.admin.account: true
+      sunlight.economy.command.admin.eco.bank: true
+      sunlight.economy.command.admin.bank.create: true
+      sunlight.economy.command.admin.bank.rename: true
+      sunlight.economy.command.admin.bank.type: true
+      sunlight.economy.command.admin.bank.owner: true
+      sunlight.economy.command.admin.bank.freeze: true
+      sunlight.economy.command.admin.bank.disband: true
+      sunlight.economy.command.admin.bank.delete: true
+      sunlight.economy.command.admin.bank.give: true
+      sunlight.economy.command.admin.bank.take: true
+      sunlight.economy.command.admin.bank.set: true
+      sunlight.economy.command.admin.bank.members: true
+      sunlight.economy.command.admin.bank.member: true
+      sunlight.economy.command.admin.bank.role: true
+      sunlight.economy.command.admin.bank.perm: true
+      sunlight.economy.command.admin.bank.limits: true
+      sunlight.economy.command.admin.bank.resetdaily: true
+      sunlight.economy.command.admin.bank.requests: true
+      sunlight.economy.command.admin.bank.approve: true
+      sunlight.economy.command.admin.bank.deny: true
+      sunlight.economy.command.admin.bank.audit: true
+      sunlight.economy.command.admin.bank.auditclear: true
+      sunlight.economy.command.admin.baltop.banks: true
+      sunlight.economy.command.admin.item: true
+      sunlight.economy.command.admin.salary: true
+  sunlight.economy.command.admin.bank.*:
+    description: All SunLight economy admin bank command permissions.
+    default: op
+    children:
+      sunlight.economy.command.admin.bank.create: true
+      sunlight.economy.command.admin.bank.rename: true
+      sunlight.economy.command.admin.bank.type: true
+      sunlight.economy.command.admin.bank.owner: true
+      sunlight.economy.command.admin.bank.freeze: true
+      sunlight.economy.command.admin.bank.disband: true
+      sunlight.economy.command.admin.bank.delete: true
+      sunlight.economy.command.admin.bank.give: true
+      sunlight.economy.command.admin.bank.take: true
+      sunlight.economy.command.admin.bank.set: true
+      sunlight.economy.command.admin.bank.members: true
+      sunlight.economy.command.admin.bank.member: true
+      sunlight.economy.command.admin.bank.role: true
+      sunlight.economy.command.admin.bank.perm: true
+      sunlight.economy.command.admin.bank.limits: true
+      sunlight.economy.command.admin.bank.resetdaily: true
+      sunlight.economy.command.admin.bank.requests: true
+      sunlight.economy.command.admin.bank.approve: true
+      sunlight.economy.command.admin.bank.deny: true
+      sunlight.economy.command.admin.bank.audit: true
+      sunlight.economy.command.admin.bank.auditclear: true
+  sunlight.economy.command.bank.*:
+    description: All SunLight economy bank command permissions.
+    default: op
+    children:
+      sunlight.economy.command.bank.admin: true
+      sunlight.economy.command.bank.info: true
+      sunlight.economy.command.bank.balance: true
+      sunlight.economy.command.bank.list: true
+      sunlight.economy.command.bank.select: true
+      sunlight.economy.command.bank.create: true
+      sunlight.economy.command.bank.rename: true
+      sunlight.economy.command.bank.type: true
+      sunlight.economy.command.bank.approval: true
+      sunlight.economy.command.bank.memberlimit: true
+      sunlight.economy.command.bank.audit: true
+      sunlight.economy.command.bank.leave: true
+      sunlight.economy.command.bank.disband: true
+      sunlight.economy.command.bank.invite: true
+      sunlight.economy.command.bank.deposit: true
+      sunlight.economy.command.bank.withdraw: true
+      sunlight.economy.command.bank.depositall: true
+      sunlight.economy.command.bank.withdrawall: true
+      sunlight.economy.command.bank.transfer: true
+      sunlight.economy.command.bank.transferowner: true
+      sunlight.economy.command.bank.settings: true
+      sunlight.economy.command.bank.menu: true
+      sunlight.economy.command.bank.members: true
+      sunlight.economy.command.bank.role: true
+      sunlight.economy.command.bank.limits: true
+      sunlight.economy.command.bank.perm: true
+  sunlight.economy.bypass.*:
+    description: All SunLight economy bypass permissions.
+    default: op
+    children:
+      sunlight.economy.bypass.tax: true
+      sunlight.economy.bypass.fee: true
+      sunlight.economy.bypass.confirm: true
+      sunlight.economy.bypass.limits: true
+      sunlight.economy.bypass.paytoggle: true
+      sunlight.economy.bypass.baltop.hide: true
+      sunlight.economy.bypass.salary: true
+  sunlight.economy:
+    description: Module.
+    default: op
+  sunlight.economy.command:
+    description: Command.
+    default: op
+  sunlight.economy.bypass:
+    description: Bypass.
+    default: op
+  sunlight.economy.command.balance:
+    description: Command Balance.
+    default: true
+  sunlight.economy.command.balance.others:
+    description: Command Balance Others.
+    default: op
+  sunlight.economy.command.wallet:
+    description: Command Wallet.
+    default: true
+  sunlight.economy.command.pay:
+    description: Command Pay.
+    default: true
+  sunlight.economy.command.pay.toggle:
+    description: Command Pay Toggle.
+    default: true
+  sunlight.economy.command.exchange:
+    description: Command Exchange.
+    default: true
+  sunlight.economy.command.exchange.others:
+    description: Command Exchange Other.
+    default: op
+  sunlight.economy.command.baltop:
+    description: Command Baltop.
+    default: true
+  sunlight.economy.command.baltop.toggle:
+    description: Command Baltop Toggle.
+    default: true
+  sunlight.economy.command.history:
+    description: Command History.
+    default: true
+  sunlight.economy.command.history.others:
+    description: Command History Others.
+    default: op
+  sunlight.economy.command.payrequest:
+    description: Command Payrequest.
+    default: true
+  sunlight.economy.command.payrequest.others:
+    description: Command Payrequest Others.
+    default: op
+  sunlight.economy.command.fees:
+    description: Command Fees.
+    default: true
+  sunlight.economy.command.limits:
+    description: Command Limits.
+    default: true
+  sunlight.economy.command.item.withdraw:
+    description: Command Item Withdraw.
+    default: true
+  sunlight.economy.command.item.withdraw.others:
+    description: Command Item Withdraw Others.
+    default: op
+  sunlight.economy.command.item.redeem:
+    description: Command Item Redeem.
+    default: true
+  sunlight.economy.command.item.redeem.others:
+    description: Command Item Redeem Others.
+    default: op
+  sunlight.economy.command.confirm:
+    description: Command Confirm.
+    default: true
+  sunlight.economy.command.bank:
+    description: Command Bank.
+    default: true
+  sunlight.economy.command.bank.admin:
+    description: Command Bank Admin.
+    default: op
+  sunlight.economy.command.bank.info:
+    description: Command Bank Info.
+    default: true
+  sunlight.economy.command.bank.balance:
+    description: Command Bank Balance.
+    default: true
+  sunlight.economy.command.bank.list:
+    description: Command Bank List.
+    default: true
+  sunlight.economy.command.bank.select:
+    description: Command Bank Select.
+    default: true
+  sunlight.economy.command.bank.create:
+    description: Command Bank Create.
+    default: true
+  sunlight.economy.command.bank.rename:
+    description: Command Bank Rename.
+    default: true
+  sunlight.economy.command.bank.type:
+    description: Command Bank Type.
+    default: true
+  sunlight.economy.command.bank.approval:
+    description: Command Bank Approval.
+    default: true
+  sunlight.economy.command.bank.memberlimit:
+    description: Command Bank Memberlimit.
+    default: true
+  sunlight.economy.command.bank.audit:
+    description: Command Bank Audit.
+    default: true
+  sunlight.economy.command.bank.leave:
+    description: Command Bank Leave.
+    default: true
+  sunlight.economy.command.bank.disband:
+    description: Command Bank Disband.
+    default: true
+  sunlight.economy.command.bank.invite:
+    description: Command Bank Invite.
+    default: true
+  sunlight.economy.command.bank.deposit:
+    description: Command Bank Deposit.
+    default: true
+  sunlight.economy.command.bank.withdraw:
+    description: Command Bank Withdraw.
+    default: true
+  sunlight.economy.command.bank.depositall:
+    description: Command Bank Deposit All.
+    default: true
+  sunlight.economy.command.bank.withdrawall:
+    description: Command Bank Withdraw All.
+    default: true
+  sunlight.economy.command.bank.transfer:
+    description: Command Bank Transfer.
+    default: true
+  sunlight.economy.command.bank.transferowner:
+    description: Command Bank Transfer Owner.
+    default: true
+  sunlight.economy.command.bank.settings:
+    description: Command Bank Settings.
+    default: true
+  sunlight.economy.command.bank.menu:
+    description: Command Bank Menu.
+    default: true
+  sunlight.economy.command.bank.members:
+    description: Command Bank Members.
+    default: true
+  sunlight.economy.command.bank.role:
+    description: Command Bank Role.
+    default: true
+  sunlight.economy.command.bank.limits:
+    description: Command Bank Limits.
+    default: true
+  sunlight.economy.command.bank.perm:
+    description: Command Bank Perm.
+    default: true
+  sunlight.economy.command.admin:
+    description: Command Admin Admin.
+    default: op
+  sunlight.economy.command.admin.currency:
+    description: Command Admin Currency.
+    default: op
+  sunlight.economy.command.admin.give:
+    description: Command Admin Give.
+    default: op
+  sunlight.economy.command.admin.take:
+    description: Command Admin Take.
+    default: op
+  sunlight.economy.command.admin.set:
+    description: Command Admin Set.
+    default: op
+  sunlight.economy.command.admin.reset:
+    description: Command Admin Reset.
+    default: op
+  sunlight.economy.command.admin.report:
+    description: Command Admin Report.
+    default: op
+  sunlight.economy.command.admin.export:
+    description: Command Admin Export.
+    default: op
+  sunlight.economy.command.admin.integrity:
+    description: Command Admin Integrity.
+    default: op
+  sunlight.economy.command.admin.account:
+    description: Command Admin Account.
+    default: op
+  sunlight.economy.command.admin.eco.bank:
+    description: Command Admin Bank.
+    default: op
+  sunlight.economy.command.admin.bank.create:
+    description: Command Admin Bank Create.
+    default: op
+  sunlight.economy.command.admin.bank.rename:
+    description: Command Admin Bank Rename.
+    default: op
+  sunlight.economy.command.admin.bank.type:
+    description: Command Admin Bank Type.
+    default: op
+  sunlight.economy.command.admin.bank.owner:
+    description: Command Admin Bank Owner.
+    default: op
+  sunlight.economy.command.admin.bank.freeze:
+    description: Command Admin Bank Freeze.
+    default: op
+  sunlight.economy.command.admin.bank.disband:
+    description: Command Admin Bank Disband.
+    default: op
+  sunlight.economy.command.admin.bank.delete:
+    description: Command Admin Bank Delete.
+    default: op
+  sunlight.economy.command.admin.bank.give:
+    description: Command Admin Bank Give.
+    default: op
+  sunlight.economy.command.admin.bank.take:
+    description: Command Admin Bank Take.
+    default: op
+  sunlight.economy.command.admin.bank.set:
+    description: Command Admin Bank Set.
+    default: op
+  sunlight.economy.command.admin.bank.members:
+    description: Command Admin Bank Members.
+    default: op
+  sunlight.economy.command.admin.bank.member:
+    description: Command Admin Bank Member.
+    default: op
+  sunlight.economy.command.admin.bank.role:
+    description: Command Admin Bank Role.
+    default: op
+  sunlight.economy.command.admin.bank.perm:
+    description: Command Admin Bank Perm.
+    default: op
+  sunlight.economy.command.admin.bank.limits:
+    description: Command Admin Bank Limits.
+    default: op
+  sunlight.economy.command.admin.bank.resetdaily:
+    description: Command Admin Bank Reset Daily.
+    default: op
+  sunlight.economy.command.admin.bank.requests:
+    description: Command Admin Bank Requests.
+    default: op
+  sunlight.economy.command.admin.bank.approve:
+    description: Command Admin Bank Approve.
+    default: op
+  sunlight.economy.command.admin.bank.deny:
+    description: Command Admin Bank Deny.
+    default: op
+  sunlight.economy.command.admin.bank.audit:
+    description: Command Admin Bank Audit.
+    default: op
+  sunlight.economy.command.admin.bank.auditclear:
+    description: Command Admin Bank Audit Clear.
+    default: op
+  sunlight.economy.command.admin.baltop.banks:
+    description: Command Admin Baltop Banks.
+    default: op
+  sunlight.economy.command.admin.item:
+    description: Command Admin Item.
+    default: op
+  sunlight.economy.command.admin.salary:
+    description: Command Admin Salary.
+    default: op
+  sunlight.economy.bypass.tax:
+    description: Bypass Tax.
+    default: op
+  sunlight.economy.bypass.fee:
+    description: Bypass Fee.
+    default: op
+  sunlight.economy.bypass.confirm:
+    description: Bypass Confirm.
+    default: op
+  sunlight.economy.bypass.limits:
+    description: Bypass Limits.
+    default: op
+  sunlight.economy.bypass.paytoggle:
+    description: Bypass Pay Toggle.
+    default: op
+  sunlight.economy.bypass.baltop.hide:
+    description: Bypass Baltop Hide.
+    default: op
+  sunlight.economy.bypass.salary:
+    description: Bypass Salary.
+    default: op

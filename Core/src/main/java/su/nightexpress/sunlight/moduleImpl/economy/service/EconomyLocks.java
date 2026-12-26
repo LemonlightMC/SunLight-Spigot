@@ -20,8 +20,10 @@ final class EconomyLocks {
     }
 
     static Object forId(final UUID id) {
-        final UUID key = id == null ? new UUID(0L, 0L) : id;
-        return LOCKS[Math.floorMod(key.hashCode(), LOCKS.length)];
+        if (id == null) {
+            return LOCKS[0]; // simplified from below for UUID(0, 0)
+        }
+        return LOCKS[Math.floorMod(id.hashCode(), LOCKS.length)];
     }
 
     private static long order(final UUID id) {
