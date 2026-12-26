@@ -166,10 +166,12 @@ public class EconomyService {
             return;
         }
         final BankAccount treasury = getOrCreateTreasury();
-        treasury.setBalance(currency, treasury.getBalance(currency).add(amount).setScale(2, RoundingMode.HALF_UP));
-        treasury.addAudit("treasury +" + currency.format(amount) + " reason=" + reason, settings.bankAuditCap());
-        treasury.markDirty();
-        module.bankService().persistBank(treasury);
+        EconomyLocks.withLock(treasury.id(), () -> {
+            treasury.setBalance(currency, treasury.getBalance(currency).add(amount).setScale(2, RoundingMode.HALF_UP));
+            treasury.addAudit("treasury +" + currency.format(amount) + " reason=" + reason, settings.bankAuditCap());
+            treasury.markDirty();
+            module.bankService().persistBank(treasury);
+        });
     }
 
     public synchronized BankAccount getOrCreateTreasury() {
@@ -321,39 +323,42 @@ public class EconomyService {
             final BigDecimal totalDebit, final Currency currency,
             final BigDecimal gross,
             final BigDecimal fees, final BigDecimal tax, final BigDecimal net) {
-        return EconomyLocks.withLocks(from.id(), to.id(), () -> {
+        final EconomyResultTransferPlayer result = EconomyLocks.withLocks(from.id(), to.id(), () -> {
             if (!callEvent(
                     new EconomyPayEvent(from.id(), from.name(), to.id(), to.name(), currency, gross, fees, tax, net))) {
                 return EconomyResultTransferPlayer.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, from, to, currency,
                         gross, fees, tax, net);
             }
-            EconomyResult<?> result = from.withdraw(currency, totalDebit, true);
-            if (!result.success) {
-                return EconomyResultTransferPlayer.failed(result.messageKey, from, to, currency,
+            EconomyResult<?> withdrawResult = from.withdraw(currency, totalDebit, true);
+            if (!withdrawResult.success) {
+                return EconomyResultTransferPlayer.failed(withdrawResult.messageKey, from, to, currency,
                         gross, fees, tax, net);
             }
-            result = to.deposit(currency, net);
-            if (!result.success) {
+            final EconomyResult<?> depositResult = to.deposit(currency, net);
+            if (!depositResult.success) {
                 final EconomyResult<?> rollback = from.deposit(currency, totalDebit);
                 if (!rollback.success) {
                     module.plugin().warn("[Economy] Pay rollback failed for " + from.name() + " amount " + totalDebit
                             + " currency " + currency.id() + ": " + rollback.messageKey);
                 }
-                return EconomyResultTransferPlayer.failed(result.messageKey, from, to, currency,
+                return EconomyResultTransferPlayer.failed(depositResult.messageKey, from, to, currency,
                         gross, fees, tax, net);
             }
             from.recordDaily(TransactionType.PAY, currency.id(), gross);
             persistAccount(from);
             persistAccount(to);
 
-            routeToTreasury(currency, fees.add(tax).setScale(2, RoundingMode.HALF_UP),
-                    "pay:" + from.name() + "->" + to.name());
             final UUID txId = module.transactionLogger().recordSuccess(TransactionType.PAY, from, to, currency, gross,
                     fees, tax, net, "pay");
             return EconomyResultTransferPlayer.success(EconomyLang.PAY_SENT, from, to,
                     currency, gross, fees, tax,
                     net).withTransactionId(txId);
         });
+        if (result.success) {
+            routeToTreasury(currency, fees.add(tax).setScale(2, RoundingMode.HALF_UP),
+                    "pay:" + from.name() + "->" + to.name());
+        }
+        return result;
     }
 
     public EconomyResultAdminTransfer adminGive(final UUID target, final String targetName,
@@ -633,7 +638,7 @@ public class EconomyService {
             final Currency toCurrency,
             final BigDecimal gross,
             final BigDecimal feeAmt, final BigDecimal spreadAmount, final BigDecimal netTo, final BigDecimal rate) {
-        return EconomyLocks.withLock(account.id(), () -> {
+        final EconomyResultExchange result = EconomyLocks.withLock(account.id(), () -> {
             final BigDecimal debit = gross.add(feeAmt).setScale(2, RoundingMode.HALF_UP);
 
             if (!callEvent(new EconomyExchangeEvent(account.id(), account.name(),
@@ -642,15 +647,15 @@ public class EconomyService {
                         account,
                         fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
             }
-            EconomyResult<?> result = account.withdraw(fromCurrency, debit, true);
-            if (!result.success) {
+            EconomyResult<?> withdrawResult = account.withdraw(fromCurrency, debit, true);
+            if (!withdrawResult.success) {
                 return EconomyResultExchange.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
                         account,
                         fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate);
             }
-            result = account.deposit(toCurrency, netTo);
-            if (!result.success) {
-                final var failureKey = result.messageKey;
+            final EconomyResult<?> depositResult = account.deposit(toCurrency, netTo);
+            if (!depositResult.success) {
+                final var failureKey = depositResult.messageKey;
                 final EconomyResult<?> rollback = account.deposit(fromCurrency, debit);
                 if (!rollback.success) {
                     module.plugin().warn("[Economy] Exchange rollback failed for " + account.name()
@@ -665,10 +670,6 @@ public class EconomyService {
             persistAccount(account);
 
             account.recordDaily(TransactionType.EXCHANGE, fromCurrency.id(), gross);
-            routeToTreasury(fromCurrency, feeAmt, "exchange_fee:" + account.name());
-            if (spreadAmount.signum() > 0) {
-                routeToTreasury(toCurrency, spreadAmount, "exchange_spread:" + account.name());
-            }
             final String details = "to=" + toCurrency.id() + ";rate=" + String.format(Locale.US, "%.6f", rate)
                     + ";spread=" + spreadAmount + ";net=" + netTo + ";debit=" + debit;
             final UUID txId = module.transactionLogger().recordSuccess(TransactionType.EXCHANGE, account,
@@ -678,6 +679,13 @@ public class EconomyService {
                     fromCurrency, toCurrency, gross, feeAmt, BigDecimal.ZERO, netTo, spreadAmount, rate)
                     .withTransactionId(txId);
         });
+        if (result.success) {
+            routeToTreasury(fromCurrency, feeAmt, "exchange_fee:" + account.name());
+            if (spreadAmount != null && spreadAmount.signum() > 0) {
+                routeToTreasury(toCurrency, spreadAmount, "exchange_spread:" + account.name());
+            }
+        }
+        return result;
     }
 
     public EconomyResultItemWithdraw withdrawToItem(final UUID actor, final String actorName,
@@ -746,7 +754,7 @@ public class EconomyService {
                     currency, amount, feeAmt, BigDecimal.ZERO, amount);
         }
         final PlayerAccount account = getAccount(actor);
-        return EconomyLocks.withLock(actor, () -> {
+        final EconomyResultItemWithdraw result = EconomyLocks.withLock(actor, () -> {
             if (currency == null || !currency.isUsable()) {
                 return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_UNKNOWN_CURRENCY, actor, actorName,
                         currency, amount, feeAmt, BigDecimal.ZERO, amount);
@@ -762,8 +770,8 @@ public class EconomyService {
                 return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_TRANSACTION_CANCELLED, actor, actorName,
                         currency, amount, feeAmt, BigDecimal.ZERO, amount);
             }
-            final EconomyResult<?> result = account.withdraw(currency, total, true);
-            if (!result.success) {
+            final EconomyResult<?> withdrawResult = account.withdraw(currency, total, true);
+            if (!withdrawResult.success) {
                 return EconomyResultItemWithdraw.failed(EconomyLang.ERROR_INSUFFICIENT_FUNDS, actor, actorName,
                         currency, amount, feeAmt, BigDecimal.ZERO, amount);
             }
@@ -777,7 +785,6 @@ public class EconomyService {
             }
             persistAccount(account);
 
-            routeToTreasury(currency, feeAmt, "item_withdraw:" + account.name());
             final UUID txId = module.transactionLogger().recordSuccess(TransactionType.ITEM_WITHDRAW, account,
                     (PlayerAccount) null,
                     currency, amount, feeAmt, BigDecimal.ZERO,
@@ -787,6 +794,10 @@ public class EconomyService {
                     currency, amount,
                     feeAmt, BigDecimal.ZERO, amount).withTransactionId(txId);
         });
+        if (result.success && feeAmt != null && feeAmt.signum() > 0) {
+            routeToTreasury(currency, feeAmt, "item_withdraw:" + account.name());
+        }
+        return result;
     }
 
     /**

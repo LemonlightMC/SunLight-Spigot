@@ -19,18 +19,18 @@ final class EconomyLocks {
         return locks;
     }
 
-    static Object forId(final UUID id) {
+    private static int index(final UUID id) {
         if (id == null) {
-            return LOCKS[0]; // simplified from below for UUID(0, 0)
+            return 0;
         }
-        return LOCKS[Math.floorMod(id.hashCode(), LOCKS.length)];
+        return Math.floorMod(id.hashCode(), LOCKS.length);
     }
 
-    private static long order(final UUID id) {
+    static Object forId(final UUID id) {
         if (id == null) {
-            return Long.MIN_VALUE;
+            return LOCKS[0];
         }
-        return id.getMostSignificantBits() ^ id.getLeastSignificantBits();
+        return LOCKS[Math.floorMod(id.hashCode(), LOCKS.length)];
     }
 
     static <T> T withLock(final UUID id, final Supplier<T> action) {
@@ -46,31 +46,32 @@ final class EconomyLocks {
     }
 
     static <T> T withLocks(final UUID first, final UUID second, final Supplier<T> action) {
-        if (first == null || second == null || first.equals(second)) {
-            return withLock(first != null ? first : second, action);
+        if (first == null && second == null) {
+            return withLock(null, action);
+        }
+        if (first == null) {
+            return withLock(second, action);
+        }
+        if (second == null || first.equals(second)) {
+            return withLock(first, action);
         }
 
-        UUID a = first;
-        UUID b = second;
-        final long oa = order(a);
-        final long ob = order(b);
-        if (oa > ob) {
-            a = second;
-            b = first;
-        } else if (oa == ob) {
-            if (a.compareTo(b) > 0) {
-                a = second;
-                b = first;
-            }
-        }
-
-        final Object lockA = forId(a);
-        final Object lockB = forId(b);
-        if (lockA == lockB) {
-            // Same stripe: one monitor is enough.
-            synchronized (lockA) {
+        final int indexA = index(first);
+        final int indexB = index(second);
+        if (indexA == indexB) {
+            synchronized (LOCKS[indexA]) {
                 return action.get();
             }
+        }
+
+        final Object lockA;
+        final Object lockB;
+        if (indexA < indexB) {
+            lockA = LOCKS[indexA];
+            lockB = LOCKS[indexB];
+        } else {
+            lockA = LOCKS[indexB];
+            lockB = LOCKS[indexA];
         }
 
         synchronized (lockA) {
