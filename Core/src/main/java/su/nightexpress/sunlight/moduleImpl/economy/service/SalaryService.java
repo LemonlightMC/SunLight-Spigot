@@ -60,6 +60,25 @@ public class SalaryService {
         return this.lastScheduledRun;
     }
 
+    private int accrualIntervals(final PlayerAccount account, final long now, final boolean forced) {
+        if (!this.settings.isSalaryOfflineAccrualEnabled()) {
+            return 1;
+        }
+        final long last = account.lastSalaryPaidAt();
+        if (last <= 0L) {
+            account.setLastSalaryPaidAt(now);
+            this.service.persistAccount(account);
+            return 0;
+        }
+        final long elapsed = now - last;
+        if (elapsed < this.intervalMs) {
+            return forced ? 1 : 0;
+        }
+        final int max = Math.max(1, this.settings.salaryOfflineAccrualMaxIntervals());
+        final int intervals = (int) Math.min(max, elapsed / this.intervalMs);
+        return Math.max(forced ? 1 : 0, intervals);
+    }
+
     public void processScheduled() {
         if (!this.settings.isSalaryEnabled()) {
             return;
@@ -78,15 +97,26 @@ public class SalaryService {
         int skipped = 0;
         int failed = 0;
         BigDecimal total = BigDecimal.ZERO;
+        final long now = System.currentTimeMillis();
 
         for (final PlayerAccount account : targets) {
-            final SalaryPayout payout = this.resolvePayout(account, forced);
+            final int intervals = this.accrualIntervals(account, now, forced);
+            if (intervals <= 0) {
+                skipped++;
+                continue;
+            }
+            final SalaryPayout payout = this.resolvePayout(account, forced, intervals);
             if (!payout.payable()) {
+                // Don't advance lastSalaryPaidAt when there's nothing configured; just baseline it.
+                if (this.settings.isSalaryOfflineAccrualEnabled() && account.lastSalaryPaidAt() <= 0L) {
+                    account.setLastSalaryPaidAt(now);
+                    this.service.persistAccount(account);
+                }
                 skipped++;
                 continue;
             }
 
-            final SalaryPaymentResult result = this.payResolved(account, payout, forced);
+            final SalaryPaymentResult result = this.payResolved(account, payout, forced, intervals, now);
             if (result.success()) {
                 paid++;
                 total = total.add(result.amount() == null ? BigDecimal.ZERO : result.amount());
@@ -135,15 +165,24 @@ public class SalaryService {
     }
 
     private SalaryPayout resolvePayout(final PlayerAccount account, final boolean ignoreOnlineChecks) {
+        return this.resolvePayout(account, ignoreOnlineChecks, 1);
+    }
+
+    private SalaryPayout resolvePayout(final PlayerAccount account, final boolean ignoreOnlineChecks, final int intervals) {
         final List<String> skippedSources = new ArrayList<>();
-        final List<SalarySource> bankSources = this.resolveBankSources(account, skippedSources);
+        final List<SalarySource> bankSources = this.resolveBankSources(account, skippedSources, intervals);
         final List<SalarySource> applied = new ArrayList<>(bankSources);
 
         // Bank salaries always pay from every configured bank. The mode only
         // decides how the individual override combines with that payroll:
         // STACK pays both, HIGHEST_ONLY pays the larger of payroll vs override
         // (when they share a currency; incomparable currencies pay both).
-        final SalarySource individualSource = this.resolveIndividualSource(account);
+        SalarySource individualSource = this.resolveIndividualSource(account);
+        if (individualSource != null && intervals > 1 && individualSource.amount() != null) {
+            individualSource = new SalarySource(individualSource.label() + " x" + intervals,
+                    individualSource.amount().multiply(BigDecimal.valueOf(intervals)),
+                    individualSource.currency(), individualSource.bank());
+        }
         if (individualSource != null && individualSource.amount() != null && individualSource.amount().signum() > 0) {
             final BigDecimal payrollTotal = this.payrollTotal(individualSource, bankSources);
             if (mode == EconomySettings.SalaryMode.HIGHEST_ONLY && payrollTotal != null && payrollTotal.signum() >= 0) {
@@ -194,7 +233,7 @@ public class SalaryService {
         return total;
     }
 
-    private List<SalarySource> resolveBankSources(final PlayerAccount account, final List<String> skippedSources) {
+    private List<SalarySource> resolveBankSources(final PlayerAccount account, final List<String> skippedSources, final int intervals) {
         final List<SalarySource> sources = new ArrayList<>();
         for (final BankAccount bank : this.module.bankService().banksOf(account.id())) {
             final BankMember member = bank.getMember(account.id());
@@ -210,11 +249,11 @@ public class SalaryService {
                 skippedSources.add(bank.name() + ": invalid salary currency");
                 continue;
             }
-            final BigDecimal amount = defaultCurrency.normalize(configured);
+            final BigDecimal amount = defaultCurrency.normalize(configured.multiply(BigDecimal.valueOf(Math.max(1, intervals))));
             if (amount.signum() <= 0) {
                 continue;
             }
-            final String label = bank.name() + " (" + role.displayName() + ")";
+            final String label = bank.name() + " (" + role.displayName() + ")" + (intervals > 1 ? " x" + intervals : "");
             if (bank.isFrozen()) {
                 skippedSources.add(label + ": bank frozen");
                 continue;
@@ -241,7 +280,7 @@ public class SalaryService {
     }
 
     private SalaryPaymentResult payResolved(final PlayerAccount account, final SalaryPayout payout,
-            final boolean forced) {
+            final boolean forced, final int intervals, final long now) {
         final List<SalarySource> paidSources = new ArrayList<>();
         final List<String> failedSources = new ArrayList<>();
         BigDecimal paidInPrimary = BigDecimal.ZERO;
@@ -266,13 +305,24 @@ public class SalaryService {
                     : "Salary failed for: " + String.join(", ", failedSources));
         }
 
+        // Advance accrual baseline only on successful payout.
+        if (this.settings.isSalaryOfflineAccrualEnabled()) {
+            final long last = account.lastSalaryPaidAt();
+            if (last <= 0L) {
+                account.setLastSalaryPaidAt(now);
+            } else {
+                account.setLastSalaryPaidAt(last + (long) Math.max(1, intervals) * this.intervalMs);
+            }
+            this.service.persistAccount(account);
+        }
+
         return SalaryPaymentResult.success(account, payout.currency(), Utils.round2(paidInPrimary),
                 formatSources(paidSources));
     }
 
     private boolean payServerSource(final PlayerAccount account, final SalarySource source) {
         if (!AbstractEconomyTransactionEvent.callPre(new EconomySalaryEvent(
-                EconomyModule.TREASURY_BANK, "SERVER", account.id(), account.name(),
+                EconomyService.TREASURY_BANK_ID, "SERVER", account.id(), account.name(),
                 source.currency(), source.amount(), "Salary: " + source.label()))) {
             return false;
         }
@@ -282,7 +332,7 @@ public class SalaryService {
         this.service.persistAccount(account);
         this.module.transactionLogger().recordSuccess(
                 TransactionType.SALARY,
-                EconomyModule.TREASURY_BANK, "SERVER",
+                EconomyService.TREASURY_BANK_ID, "SERVER",
                 account.id(), account.name(),
                 source.currency(), source.amount(), BigDecimal.ZERO, BigDecimal.ZERO, source.amount(),
                 "Salary: " + source.label());
@@ -320,15 +370,46 @@ public class SalaryService {
         if (account == null) {
             return SalaryPaymentResult.failed("Player has no Account.");
         }
-        final SalaryPayout payout = this.resolvePayout(account, forced);
+        final long now = System.currentTimeMillis();
+        final int intervals = this.accrualIntervals(account, now, forced);
+        if (intervals <= 0) {
+            return SalaryPaymentResult.failed("No accrued salary intervals.");
+        }
+        final SalaryPayout payout = this.resolvePayout(account, forced, intervals);
         if (!payout.payable()) {
             return SalaryPaymentResult.failed(payout.skipReason());
         }
-        final SalaryPaymentResult result = this.payResolved(account, payout, forced);
+        final SalaryPaymentResult result = this.payResolved(account, payout, forced, intervals, now);
         if (result.success()) {
             this.notifyPlayer(targetId, result);
         }
         return result;
+    }
+
+    public void payAccruedOnJoin(final Player player) {
+        if (player == null || !this.settings.isSalaryEnabled() || !this.settings.isSalaryOfflineAccrualEnabled() || !this.settings.isSalaryOfflineAccrualPayOnJoin()) {
+            return;
+        }
+        if (player.hasPermission(EconomyPerms.BYPASS_SALARY)) {
+            return;
+        }
+        final PlayerAccount account = this.service.getAccount(player.getUniqueId());
+        if (account == null || account.isFrozen()) {
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        final int intervals = this.accrualIntervals(account, now, false);
+        if (intervals <= 0) {
+            return;
+        }
+        final SalaryPayout payout = this.resolvePayout(account, false, intervals);
+        if (!payout.payable()) {
+            return;
+        }
+        final SalaryPaymentResult result = this.payResolved(account, payout, false, intervals, now);
+        if (result.success()) {
+            this.notifyPlayer(account.id(), result);
+        }
     }
 
     public SalaryPayout preview(final UUID targetId) {

@@ -119,6 +119,8 @@ public class EconomyDataManager {
             }
         }
         this.primaryCurrency = primary;
+        this.remapLoadedAccountCurrencies();
+        this.remapLoadedBankCurrencies();
         this.flushQueryCache();
     }
 
@@ -140,6 +142,8 @@ public class EconomyDataManager {
             }
             this.primaryCurrency = currency;
         }
+        this.remapLoadedAccountCurrencies();
+        this.remapLoadedBankCurrencies();
         this.flushQueryCache();
         final String payload = toJson(currency);
         final long now = System.currentTimeMillis();
@@ -855,6 +859,63 @@ public class EconomyDataManager {
                 continue;
             }
             account.balances().put(currency, decimalOrZero(e.getValue()));
+        }
+    }
+
+    private void remapLoadedAccountCurrencies() {
+        if (this.accounts.isEmpty()) {
+            return;
+        }
+        for (final PlayerAccount account : this.accounts.values()) {
+            if (account != null) {
+                this.remapBalancesToCanonical(account);
+            }
+        }
+    }
+
+    private void remapLoadedBankCurrencies() {
+        if (this.banks.isEmpty()) {
+            return;
+        }
+        for (final BankAccount bank : this.banks.values()) {
+            if (bank != null) {
+                this.remapBalancesToCanonical(bank);
+            }
+        }
+    }
+
+    private void remapBalancesToCanonical(final su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount account) {
+        final Map<Currency, BigDecimal> source = new java.util.HashMap<>(account.balances());
+        final Map<String, BigDecimal> unknown = new java.util.HashMap<>(account.unknownCurrencyBalances());
+        account.balances().clear();
+        account.unknownCurrencyBalances().clear();
+
+        // Re-apply known entries by canonical currency instance.
+        for (final Map.Entry<Currency, BigDecimal> e : source.entrySet()) {
+            final Currency key = e.getKey();
+            final String currencyId = key == null ? null : key.id();
+            final Currency canonical = currencyId == null ? null : this.currencies.get(currencyId);
+            if (canonical == null) {
+                if (currencyId != null && !currencyId.isBlank()) {
+                    unknown.merge(currencyId, decimalOrZero(e.getValue()), BigDecimal::add);
+                }
+                continue;
+            }
+            account.balances().merge(canonical, decimalOrZero(e.getValue()), BigDecimal::add);
+        }
+
+        // Preserve previously unknown balances (and also rebind if currency now exists).
+        for (final Map.Entry<String, BigDecimal> e : unknown.entrySet()) {
+            final String currencyId = e.getKey();
+            if (currencyId == null || currencyId.isBlank()) {
+                continue;
+            }
+            final Currency canonical = this.currencies.get(currencyId);
+            if (canonical == null) {
+                account.unknownCurrencyBalances().put(currencyId, decimalOrZero(e.getValue()));
+            } else {
+                account.balances().merge(canonical, decimalOrZero(e.getValue()), BigDecimal::add);
+            }
         }
     }
 

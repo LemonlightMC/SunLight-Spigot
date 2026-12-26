@@ -18,6 +18,7 @@ import org.bukkit.entity.Player;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm.Role;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest.BankWithdrawalStatus;
+import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
 import su.nightexpress.sunlight.utils.Utils;
 
 public class BankAccount extends EconomyAccount {
@@ -366,7 +367,7 @@ public class BankAccount extends EconomyAccount {
         }
         // Interest is paid out of the treasury bank, never minted: the payout is
         // capped at the treasury's available balance for the currency.
-        if (id.equals(EconomyModule.TREASURY_BANK)) {
+        if (id.equals(EconomyService.TREASURY_BANK_ID)) {
             return;
         }
         final BankAccount treasury = module.service().getOrCreateTreasury();

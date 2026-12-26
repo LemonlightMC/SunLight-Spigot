@@ -27,6 +27,7 @@ public class PlayerAccount extends EconomyAccount {
     // Persisted (serialized with the account) so the daily reward survives
     // restarts.
     private volatile long lastDailyRewardAt = 0L;
+    private volatile long lastSalaryPaidAt = 0L;
 
     private volatile BigDecimal salaryOverrideAmount = null;
     private volatile Currency salaryOverrideCurrency = null;
@@ -101,26 +102,38 @@ public class PlayerAccount extends EconomyAccount {
         if (target == null) {
             return EconomyResult.fail(EconomyLang.ERROR_TARGET_NOT_FOUND);
         }
-        synchronized (target) {
-            final BigDecimal targetCurrent = target.balances.getOrDefault(currency, BigDecimal.ZERO);
-            final BigDecimal targetNext = currency.normalize(targetCurrent.add(amount));
+        final PlayerAccount first;
+        final PlayerAccount second;
+        final int cmp = this.id.compareTo(target.id);
+        if (cmp <= 0) {
+            first = this;
+            second = target;
+        } else {
+            first = target;
+            second = this;
+        }
+        synchronized (first) {
+            synchronized (second) {
+                final BigDecimal targetCurrent = target.balances.getOrDefault(currency, BigDecimal.ZERO);
+                final BigDecimal targetNext = currency.normalize(targetCurrent.add(amount));
 
-            BigDecimal currentNext = this.balances.getOrDefault(currency, BigDecimal.ZERO);
-            currentNext = currentNext.subtract(targetNext.subtract(targetCurrent));
-            if (currentNext.compareTo(currency.minBalance()) < 0) {
-                return EconomyResult.fail(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
-                        TransactionType.PAY, this.id, name, currency,
-                        amount, BigDecimal.ZERO, BigDecimal.ZERO, currentNext);
+                BigDecimal currentNext = this.balances.getOrDefault(currency, BigDecimal.ZERO);
+                currentNext = currentNext.subtract(targetNext.subtract(targetCurrent));
+                if (currentNext.compareTo(currency.minBalance()) < 0) {
+                    return EconomyResult.fail(EconomyLang.ERROR_INSUFFICIENT_FUNDS,
+                            TransactionType.PAY, this.id, name, currency,
+                            amount, BigDecimal.ZERO, BigDecimal.ZERO, currentNext);
+                }
+                currentNext = currency.normalize(currentNext);
+                this.balances.put(currency, currentNext);
+                this.markDirty();
+
+                target.balances.put(currency, targetNext);
+                target.markDirty();
+                return EconomyResult.ok(TransactionType.PAY, this.id, name, currency, amount, BigDecimal.ZERO,
+                        BigDecimal.ZERO,
+                        currentNext);
             }
-            currentNext = currency.normalize(currentNext);
-            this.balances.put(currency, currentNext);
-            this.markDirty();
-
-            target.balances.put(currency, targetNext);
-            target.dirty = true;
-            return EconomyResult.ok(TransactionType.PAY, this.id, name, currency, amount, BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    currentNext);
         }
     }
 
@@ -184,6 +197,15 @@ public class PlayerAccount extends EconomyAccount {
 
     public void setLastDailyRewardAt(final long lastDailyRewardAt) {
         this.lastDailyRewardAt = lastDailyRewardAt;
+        this.markDirty();
+    }
+
+    public long lastSalaryPaidAt() {
+        return this.lastSalaryPaidAt;
+    }
+
+    public void setLastSalaryPaidAt(final long lastSalaryPaidAt) {
+        this.lastSalaryPaidAt = lastSalaryPaidAt;
         this.markDirty();
     }
 

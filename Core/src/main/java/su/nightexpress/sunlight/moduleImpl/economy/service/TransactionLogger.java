@@ -65,9 +65,6 @@ public class TransactionLogger {
 
     private synchronized void openWriter() {
         closeWriterQuietly();
-        if (this.file == null) {
-            return;
-        }
         try {
             if (this.file.getParent() != null) {
                 Files.createDirectories(this.file.getParent());
@@ -86,10 +83,6 @@ public class TransactionLogger {
     private synchronized void closeWriterQuietly() {
         if (this.writer == null) {
             return;
-        }
-        try {
-            this.writer.flush();
-        } catch (final Exception ignored) {
         }
         try {
             this.writer.close();
@@ -166,14 +159,8 @@ public class TransactionLogger {
     }
 
     private synchronized void writeRecord(final TransactionRecord record) {
-        if (this.file == null) {
-            return;
-        }
         if (this.writer == null) {
-            this.openWriter();
-            if (this.writer == null) {
-                return;
-            }
+            return;
         }
         final String line = String.format(
                 "%s | %s | %s | %s | currency=%s | from=%s(%s) | to=%s(%s) | gross=%s | fee=%s | tax=%s | net=%s | note=%s%n",

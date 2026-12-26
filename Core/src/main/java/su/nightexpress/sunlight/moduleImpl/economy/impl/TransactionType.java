@@ -12,6 +12,7 @@ public enum TransactionType {
     WITHDRAW(true),
     BANK_DEPOSIT(true),
     BANK_WITHDRAW(true),
+    BANK_TRANSFER(true),
     ITEM_WITHDRAW(false),
     ITEM_REDEEM(true),
     INTEREST(false),
@@ -31,6 +32,6 @@ public enum TransactionType {
     }
 
     public boolean isBank() {
-        return this == BANK_DEPOSIT || this == BANK_WITHDRAW;
+        return this == BANK_DEPOSIT || this == BANK_WITHDRAW || this == BANK_TRANSFER;
     }
 }

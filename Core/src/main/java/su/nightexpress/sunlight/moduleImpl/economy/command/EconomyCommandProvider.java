@@ -157,7 +157,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 .executes(this::exchange));
 
         register(new CommandAPICommand("confirm")
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
+                .withRequirement(s -> s instanceof Player)
                 .executes((sender, args) -> {
                     final boolean ok = module.confirmationService().confirm(((Player) sender).getUniqueId());
                     if (!ok)
@@ -391,13 +391,26 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             currencyId = resolved.id();
         }
 
+        final Long fromTs = parseHistoryDate(parsed.fromDate, false);
+        if (parsed.fromDate != null && !parsed.fromDate.isBlank() && fromTs == null) {
+            this.module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, sender, b -> b.with("%value%", () -> parsed.fromDate));
+            return 0;
+        }
+        final Long toTs = parseHistoryDate(parsed.toDate, true);
+        if (parsed.toDate != null && !parsed.toDate.isBlank() && toTs == null) {
+            this.module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, sender, b -> b.with("%value%", () -> parsed.toDate));
+            return 0;
+        }
+
         final HistoryService.Filter filter = new HistoryService.Filter(
                 target.targetId(),
                 currencyId,
                 fromId,
                 toId,
                 type,
-                parsed.bankOnly ? Boolean.TRUE : null);
+                parsed.bankOnly,
+                fromTs,
+                toTs);
 
         this.module.openHistory(sender, filter, Math.max(1, parsed.page));
         return 1;
@@ -410,6 +423,8 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         private String to;
         private String type;
         private boolean bankOnly;
+        private String fromDate;
+        private String toDate;
     }
 
     private static HistoryFilters parseHistoryFilters(final String raw) {
@@ -470,6 +485,8 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             case "to", "receiver", "target" -> result.to = value;
             case "type", "t" -> result.type = value;
             case "bank", "bankonly" -> result.bankOnly = value == null || value.isBlank() || Boolean.parseBoolean(value) || "1".equals(value) || "yes".equalsIgnoreCase(value);
+            case "fromdate", "since", "after", "datefrom" -> result.fromDate = value;
+            case "todate", "until", "before", "dateto" -> result.toDate = value;
             default -> {
             }
         }
@@ -528,6 +545,39 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             }
         }
         return true;
+    }
+
+    private static Long parseHistoryDate(final String value, final boolean endOfDay) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        final String raw = value.trim();
+        if (isInteger(raw)) {
+            try {
+                return Long.parseLong(raw);
+            } catch (final NumberFormatException ignored) {
+                return null;
+            }
+        }
+        final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        final String[] patterns = {"yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"};
+        for (final String pattern : patterns) {
+            try {
+                final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(pattern);
+                final java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(raw, fmt);
+                return ldt.atZone(zone).toInstant().toEpochMilli();
+            } catch (final Exception ignored) {
+            }
+        }
+        try {
+            final java.time.LocalDate date = java.time.LocalDate.parse(raw, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+            if (endOfDay) {
+                return date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+            }
+            return date.atStartOfDay(zone).toInstant().toEpochMilli();
+        } catch (final Exception ignored) {
+        }
+        return null;
     }
 
     private int itemWithdraw(final CommandSender sender, final CommandArguments args) {

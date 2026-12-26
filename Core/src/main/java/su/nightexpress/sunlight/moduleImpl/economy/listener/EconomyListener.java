@@ -33,15 +33,15 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRedeem(final PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
         final Action action = event.getAction();
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
         final ItemStack itemStack = event.getItem();
-        if (itemStack == null || !itemStack.hasItemMeta()) {
+        if (itemStack == null || itemStack.getType().isAir() || !itemStack.hasItemMeta()) {
             return;
         }
         final ItemMeta meta = itemStack.getItemMeta();
@@ -49,8 +49,11 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
             return;
         }
         final PersistentDataContainer pdc = meta.getPersistentDataContainer();
-        final Currency currency = module.service()
-                .resolveCurrency(pdc.get(Currency.KEY_CURRENCY, PersistentDataType.STRING));
+        final String currencyId = pdc.get(Currency.KEY_CURRENCY, PersistentDataType.STRING);
+        if (currencyId == null || currencyId.isBlank()) {
+            return;
+        }
+        final Currency currency = module.service().resolveCurrency(currencyId);
         if (currency == null) {
             return;
         }
@@ -94,6 +97,17 @@ public class EconomyListener extends AbstractListener<SunLightPlugin> {
 
     @EventHandler
     public void onJoin(final PlayerJoinEvent event) {
-        module.service().tryDailyReward(event.getPlayer());
+        final Player player = event.getPlayer();
+        // Preload off the main thread to avoid DB/cache-miss stalls, then run join logic on main thread.
+        this.module.plugin().runTaskAsync(() -> {
+            this.module.service().getAccount(player.getUniqueId());
+            this.module.plugin().runTask(() -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                this.module.service().tryDailyReward(player);
+                this.module.salaryService().payAccruedOnJoin(player);
+            });
+        });
     }
 }

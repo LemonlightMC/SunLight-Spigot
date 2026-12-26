@@ -20,6 +20,12 @@ dependencies {
 
     // JDBC pool for the economy module's standalone storage.
     implementation("com.zaxxer:HikariCP:6.3.0")
+    // Caches for economy DB read endpoints.
+    implementation("com.github.ben-manes.caffeine:caffeine:3.2.2")
+    // JDBC driver for PostgreSQL storage (MySQL/SQLite drivers are provided by server/runtime).
+    runtimeOnly("org.postgresql:postgresql:42.7.8")
+    // Proper in-memory caching for economy read/query hot paths.
+    implementation("com.github.ben-manes.caffeine:caffeine:3.2.2")
 }
 
 // Captured at configuration time on purpose. Reading `project` inside a
@@ -45,6 +51,8 @@ tasks.named('shadowJar') {
     destinationDirectory.set(rootProject.layout.projectDirectory.dir("target"))
     relocate("dev.jorel.commandapi", "su.nightexpress.sunlight.libs.commandapi")
     relocate("com.zaxxer.hikari", "su.nightexpress.sunlight.libs.hikari")
+    relocate("com.github.benmanes.caffeine", "su.nightexpress.sunlight.libs.caffeine")
+    mergeServiceFiles()
 
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
     exclude 'META-INF/maven/**'

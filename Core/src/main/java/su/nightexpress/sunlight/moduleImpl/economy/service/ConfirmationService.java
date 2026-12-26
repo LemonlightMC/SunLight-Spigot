@@ -224,6 +224,16 @@ public class ConfirmationService {
         return p;
     }
 
+    public ConfirmationPending createGeneric(final TransactionType type, final EconomyAccount actor,
+            final Currency currency,
+            final BigDecimal gross, final BigDecimal fee, final BigDecimal tax, final BigDecimal net,
+            final Runnable action) {
+        final ConfirmationPending pending = new ConfirmationPending(type, actor, currency, gross, fee, tax, net,
+                action, System.currentTimeMillis() + timeoutMs);
+        this.pendingByActor.put(actor.id(), pending);
+        return pending;
+    }
+
     public boolean confirm(final UUID actorId) {
         if (actorId == null) {
             return false;
@@ -277,6 +287,13 @@ public class ConfirmationService {
         } else if (pending instanceof final ConfirmationTransferPlayerPending transfer) {
             module.dialogRegistry().show(player, EconomyPayConfirmDialog.KEY, transfer, null);
         } else {
+            // Generic fallback (e.g. bank-to-bank transfer): chat confirmation only.
+            this.module.sendPrefixed(EconomyLang.CONFIRM_SUMMARY, player, b -> b
+                    .with("%operation%", () -> String.valueOf(pending.type))
+                    .with("%gross%", () -> this.formatConfirmAmount(pending, pending.gross))
+                    .with("%fee%", () -> this.formatConfirmAmount(pending, pending.fee))
+                    .with("%tax%", () -> this.formatConfirmAmount(pending, pending.tax))
+                    .with("%net%", () -> this.formatConfirmAmount(pending, pending.net)));
             return;
         }
 
@@ -302,7 +319,7 @@ public class ConfirmationService {
         } else if (pending instanceof ConfirmationTransferPlayerPending) {
             this.payConfirmMenu.open(player);
         } else {
-            return;
+            // Generic fallback.
         }
 
         this.module.sendPrefixed(EconomyLang.CONFIRM_SUMMARY, player, b -> b

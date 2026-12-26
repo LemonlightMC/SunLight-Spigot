@@ -171,6 +171,12 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                                 .withRequirement(s -> s instanceof Player)
                                 .withOptionalArguments(currencyArg(module), bankArg(module, false))
                                 .executesPlayer(this::withdrawAll),
+                        new CommandAPICommand("transfer")
+                                .withPermission(EconomyPerms.COMMAND_BANK)
+                                .withRequirement(s -> s instanceof Player)
+                                .withArguments(bankArg(module, false), new DoubleArgument(ARG_AMOUNT, 0.01D))
+                                .withOptionalArguments(currencyArg(module))
+                                .executesPlayer(this::bankTransfer),
                         new CommandAPICommand("settings")
                                 .withPermission(EconomyPerms.COMMAND_BANK_SETTINGS)
                                 .withRequirement(s -> s instanceof Player)
@@ -483,6 +489,20 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         int page = Math.max(1, parseIntFlag(flags, "page", 1));
         final String memberFilter = flag(flags, "member");
         final String roleFilter = flag(flags, "role");
+        final String since = flag(flags, "since");
+        final String until = flag(flags, "until");
+        final String export = flag(flags, "export");
+        final Long sinceTs = parseDateArg(since, false);
+        final Long untilTs = parseDateArg(until, true);
+        if (since != null && !since.isBlank() && sinceTs == null) {
+            module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, player, b -> b.with("%value%", () -> since));
+            return 0;
+        }
+        if (until != null && !until.isBlank() && untilTs == null) {
+            module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, player, b -> b.with("%value%", () -> until));
+            return 0;
+        }
+
         final List<String> entries = new ArrayList<>(bank.auditLog());
         Collections.reverse(entries);
         if (memberFilter != null) {
@@ -493,6 +513,27 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
             final String rf = roleFilter.toLowerCase(Locale.ROOT);
             entries.removeIf(e -> !e.toLowerCase(Locale.ROOT).contains(rf));
         }
+        if (sinceTs != null || untilTs != null) {
+            entries.removeIf(e -> {
+                final Long ts = parseAuditTimestamp(e);
+                if (ts == null) return false;
+                if (sinceTs != null && ts < sinceTs) return true;
+                if (untilTs != null && ts > untilTs) return true;
+                return false;
+            });
+        }
+
+        if (export != null && !export.isBlank()) {
+            try {
+                final String file = exportBankAudit(bank, entries, export);
+                module.sendPrefixed(EconomyLang.EXPORT_DONE, player, b -> b.with("%file%", () -> file));
+                return 1;
+            } catch (final Exception e) {
+                module.sendPrefixed(EconomyLang.ADMIN_EXPORT_FAILED, player, b -> b.with("%error%", () -> String.valueOf(e.getMessage())));
+                return 0;
+            }
+        }
+
         final int pageSize = 10;
         final int max = Math.max(1, (entries.size() + pageSize - 1) / pageSize);
         page = Math.min(page, max);
@@ -511,6 +552,117 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (entries.isEmpty())
             module.sendPrefixed(EconomyLang.BANK_AUDIT_EMPTY, player);
         return 1;
+    }
+
+    private static Long parseDateArg(final String value, final boolean endOfDay) {
+        if (value == null || value.isBlank()) return null;
+        final String raw = value.trim();
+        boolean numeric = !raw.isEmpty();
+        for (int i = 0; i < raw.length(); i++) {
+            if (!Character.isDigit(raw.charAt(i))) { numeric = false; break; }
+        }
+        if (numeric) {
+            try { return Long.parseLong(raw); } catch (final NumberFormatException ignored) { return null; }
+        }
+        final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        final String[] patterns = {"yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"};
+        for (final String pattern : patterns) {
+            try {
+                final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(pattern);
+                final java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(raw, fmt);
+                return ldt.atZone(zone).toInstant().toEpochMilli();
+            } catch (final Exception ignored) {}
+        }
+        try {
+            final java.time.LocalDate date = java.time.LocalDate.parse(raw, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+            if (endOfDay) return date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+            return date.atStartOfDay(zone).toInstant().toEpochMilli();
+        } catch (final Exception ignored) {}
+        return null;
+    }
+
+    private static Long parseAuditTimestamp(final String entry) {
+        if (entry == null || entry.length() < 19) return null;
+        // format: [dd-MM-yy HH:mm:ss] action
+        final int end = entry.indexOf(']');
+        if (!entry.startsWith("[") || end <= 1) return null;
+        final String ts = entry.substring(1, end).trim();
+        try {
+            final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd-MM-yy HH:mm:ss");
+            final java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(ts, fmt);
+            return ldt.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        } catch (final Exception ignored) {
+            return null;
+        }
+    }
+
+    private String exportBankAudit(final BankAccount bank, final List<String> entries, final String format) throws Exception {
+        final boolean json = "json".equalsIgnoreCase(format) || "json".equalsIgnoreCase(format.trim());
+        final java.nio.file.Path out = this.module.plugin().getDataFolder().toPath().resolve("modules").resolve("economy").resolve("exports");
+        java.nio.file.Files.createDirectories(out);
+        final String name = "bank-audit-" + sanitizeFile(bank.name()) + "-"
+                + java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.now())
+                + (json ? ".json" : ".csv");
+        final java.nio.file.Path file = out.resolve(name);
+        try (java.io.BufferedWriter writer = java.nio.file.Files.newBufferedWriter(file, java.nio.charset.StandardCharsets.UTF_8)) {
+            if (json) {
+                writer.write("[\n");
+                for (int i = 0; i < entries.size(); i++) {
+                    if (i > 0) writer.write(",\n");
+                    final String entry = entries.get(i);
+                    final Long ts = parseAuditTimestamp(entry);
+                    final String action = BankAccount.formatAudit(entry);
+                    writer.write("  {\"timestamp\":" + (ts == null ? 0L : ts) + ",\"action\":\"" + escapeJson(action) + "\",\"raw\":\"" + escapeJson(entry) + "\"}");
+                }
+                writer.write("\n]\n");
+            } else {
+                writer.write("timestamp,action,raw\n");
+                for (final String entry : entries) {
+                    final Long ts = parseAuditTimestamp(entry);
+                    writer.write(String.valueOf(ts == null ? 0L : ts));
+                    writer.write(',');
+                    writer.write(csv(BankAccount.formatAudit(entry)));
+                    writer.write(',');
+                    writer.write(csv(entry));
+                    writer.write('\n');
+                }
+            }
+        }
+        return file.toString();
+    }
+
+    private static String sanitizeFile(final String value) {
+        if (value == null || value.isBlank()) return "bank";
+        return value.replaceAll("[^a-zA-Z0-9._-]+", "_");
+    }
+
+    private static String csv(final String value) {
+        if (value == null || value.isEmpty()) return "";
+        final String escaped = value.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\n") || escaped.contains("\r") || escaped.contains("\"")) {
+            return '"' + escaped + '"';
+        }
+        return escaped;
+    }
+
+    private static String escapeJson(final String value) {
+        if (value == null || value.isEmpty()) return "";
+        final StringBuilder sb = new StringBuilder(value.length() + 8);
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+                    else sb.append(c);
+                }
+            }
+        }
+        return sb.toString();
     }
 
     private int leave(final Player player, final CommandArguments args) {
@@ -729,6 +881,39 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
                 .with("%net%", () -> currency.format(result.net))
                 .with("%bank%", bank::name)
                 .with("%fee%", () -> currency.format(result.fee)));
+        return 1;
+    }
+
+    private int bankTransfer(final Player player, final CommandArguments args) {
+        final BankAccount from = module.bankService().primaryBank(player.getUniqueId());
+        if (from == null) {
+            module.sendPrefixed(EconomyLang.ERROR_NO_BANK_SELECTED, player);
+            return 0;
+        }
+        final BankAccount to = resolveBank(module, player, player.getUniqueId(), args);
+        if (to == null) {
+            return 0;
+        }
+        final Currency currency = resolveCurrencyArg(player, args);
+        if (currency == null) {
+            return 0;
+        }
+        final BigDecimal amount = BigDecimal.valueOf((Double) args.get(ARG_AMOUNT));
+        final var result = module.bankService().transferToBank(player.getUniqueId(), player.getName(), from, to, currency, amount);
+        if (!result.isSuccess()) {
+            module.sendPrefixed(result.messageKey, player, b -> b
+                    .with("%currency_name%", currency::name)
+                    .with("%amount%", () -> currency.format(amount))
+                    .with("%balance%", () -> currency.format(from.getBalance(currency))));
+            return 0;
+        }
+        module.sendPrefixed(EconomyLang.BANK_TRANSFER_DONE, player, b -> b
+                .with("%from_bank%", from::name)
+                .with("%to_bank%", to::name)
+                .with("%gross%", () -> currency.format(result.gross))
+                .with("%fee%", () -> currency.format(result.fee))
+                .with("%net%", () -> currency.format(result.net))
+                .with("%currency_name%", currency::name));
         return 1;
     }
 
@@ -1089,21 +1274,34 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
     }
 
     private int denyRequest(final Player player, final CommandArguments args) {
-        final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
+        final String id = (String) args.get("requestId");
+        final String raw = (String) args.get(ARG_NOTE);
+        final Map<String, String> flags = parseFlags(raw);
+        BankAccount resolvedBank = module.bankService().primaryBank(player.getUniqueId());
+        final String bankArg = flag(flags, "bank");
+        if (bankArg != null) {
+            resolvedBank = module.bankService().resolveBank(player, bankArg);
+        }
+        final BankAccount bank = resolvedBank;
         if (bank == null) {
             module.sendPrefixed(EconomyLang.ERROR_NO_BANK_SELECTED, player);
             return 0;
         }
-        final String id = (String) args.get("requestId");
+        // Note is raw text minus parsed flags; keep it simple.
+        String note = raw;
+        if (note != null) {
+            note = note.replaceAll("(?i)--bank\\s+\\S+", "").trim();
+            if (note.isBlank()) note = null;
+        }
         final EconomyResultBankPlayerTransfer result = module.bankService().denyBankWithdrawal(player.getUniqueId(),
                 player.getName(),
                 bank,
-                id, (String) args.get(ARG_NOTE));
+                id, note);
         if (handleResult(module, player, result)) {
             return 1;
         }
         module.sendPrefixed(EconomyLang.BANK_APPROVAL_DENIED, player,
-                b -> b.with("%request_id%", () -> id).with("%bank%", () -> bank.name()));
+                b -> b.with("%request_id%", () -> id).with("%bank%", bank::name));
         return 1;
     }
 

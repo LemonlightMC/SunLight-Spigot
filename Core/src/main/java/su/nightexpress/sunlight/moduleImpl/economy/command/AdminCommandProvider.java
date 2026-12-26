@@ -151,10 +151,44 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                 }),
                                 new CommandAPICommand("export")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_EXPORT)
+                                                .withOptionalArguments(new dev.jorel.commandapi.arguments.GreedyStringArgument("filters"))
                                                 .executes((s, a) -> {
                                                         try {
-                                                                final String file = module.historyService()
-                                                                                .exportHistoryCsv();
+                                                                final String raw = (String) a.getOptional("filters").orElse("");
+                                                                final String lower = raw.toLowerCase(java.util.Locale.ROOT);
+                                                                final boolean json = lower.contains("json");
+                                                                final String cleaned = raw.replaceAll("(?i)\\b(csv|json)\\b", "").trim();
+                                                                final java.util.Map<String, String> flags = EconomyCommandUtil.parseFlags(cleaned);
+                                                                String since = flags.getOrDefault("since", flags.getOrDefault("fromdate", flags.get("from")));
+                                                                String until = flags.getOrDefault("until", flags.getOrDefault("todate", flags.get("to")));
+                                                                if (since == null || until == null) {
+                                                                        for (final String token : cleaned.split("\\s+")) {
+                                                                                if (token.isBlank()) continue;
+                                                                                final int idx = token.indexOf(':') >= 0 ? token.indexOf(':') : token.indexOf('=');
+                                                                                if (idx <= 0) continue;
+                                                                                final String k = token.substring(0, idx).toLowerCase(java.util.Locale.ROOT);
+                                                                                final String v = token.substring(idx + 1);
+                                                                                if (since == null && (k.equals("since") || k.equals("fromdate") || k.equals("after"))) since = v;
+                                                                                if (until == null && (k.equals("until") || k.equals("todate") || k.equals("before"))) until = v;
+                                                                        }
+                                                                }
+                                                                final Long fromTs = parseDateArg(since, false);
+                                                                final Long toTs = parseDateArg(until, true);
+                                                                final String sinceValue = since;
+                                                                final String untilValue = until;
+                                                                if (sinceValue != null && !sinceValue.isBlank() && fromTs == null) {
+                                                                        module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, s, b -> b.with("%value%", () -> sinceValue));
+                                                                        return 0;
+                                                                }
+                                                                if (untilValue != null && !untilValue.isBlank() && toTs == null) {
+                                                                        module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, s, b -> b.with("%value%", () -> untilValue));
+                                                                        return 0;
+                                                                }
+                                                                final su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter filter = (fromTs == null && toTs == null) ? null
+                                                                                : new su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter(null, null, null, null, null, false, fromTs, toTs);
+                                                                final String file = json
+                                                                                ? module.historyService().exportHistoryJson(filter)
+                                                                                : module.historyService().exportHistoryCsv(filter);
                                                                 module.sendPrefixed(EconomyLang.EXPORT_DONE, s,
                                                                                 b -> b.with("%file%", () -> file));
                                                                 return 1;
@@ -1010,6 +1044,46 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 module.sendPrefixed(EconomyLang.SALARY_INDIVIDUAL_REMOVED, sender,
                                 b -> b.with("%player%", account::name));
                 return 1;
+        }
+
+        private static Long parseDateArg(final String value, final boolean endOfDay) {
+                if (value == null || value.isBlank()) {
+                        return null;
+                }
+                final String raw = value.trim();
+                boolean numeric = !raw.isEmpty();
+                for (int i = 0; i < raw.length(); i++) {
+                        if (!Character.isDigit(raw.charAt(i))) {
+                                numeric = false;
+                                break;
+                        }
+                }
+                if (numeric) {
+                        try {
+                                return Long.parseLong(raw);
+                        } catch (final NumberFormatException ignored) {
+                                return null;
+                        }
+                }
+                final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+                final String[] patterns = {"yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"};
+                for (final String pattern : patterns) {
+                        try {
+                                final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(pattern);
+                                final java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(raw, fmt);
+                                return ldt.atZone(zone).toInstant().toEpochMilli();
+                        } catch (final Exception ignored) {
+                        }
+                }
+                try {
+                        final java.time.LocalDate date = java.time.LocalDate.parse(raw, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+                        if (endOfDay) {
+                                return date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+                        }
+                        return date.atStartOfDay(zone).toInstant().toEpochMilli();
+                } catch (final Exception ignored) {
+                }
+                return null;
         }
 
         private int salaryIndividualInfo(final CommandSender sender, final CommandArguments args) {

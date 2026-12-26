@@ -12,9 +12,12 @@ public class EconomyAccount {
     protected volatile boolean baltopHidden = false;
     protected volatile boolean frozen = false;
 
-    // Stored in normalized balance tables; kept transient to avoid double-serialization.
     protected transient Map<Currency, BigDecimal> balances = new ConcurrentHashMap<>();
+    // Preserve balances for currencies not currently loaded, to avoid dropping rows
+    // on save.
+    protected transient Map<String, BigDecimal> unknownCurrencyBalances = new ConcurrentHashMap<>();
 
+    private transient Object lock = new Object();
     protected transient volatile boolean dirty;
     protected transient volatile long storageVersion = 0L;
     protected transient volatile long mutationVersion = 0L;
@@ -29,6 +32,10 @@ public class EconomyAccount {
         }
         this.id = id;
         this.name = name == null ? "Unknown" : name.trim();
+    }
+
+    public Object getLock() {
+        return lock;
     }
 
     public UUID id() {
@@ -51,7 +58,7 @@ public class EconomyAccount {
         if (currency == null) {
             return BigDecimal.ZERO;
         }
-        final BigDecimal value = this.balances().get(currency);
+        final BigDecimal value = this.balances.get(currency);
         return value == null ? BigDecimal.ZERO : value;
     }
 
@@ -59,7 +66,7 @@ public class EconomyAccount {
         if (currency == null) {
             return def;
         }
-        final BigDecimal value = this.balances().get(currency);
+        final BigDecimal value = this.balances.get(currency);
         return value == null ? def : value;
     }
 
@@ -75,7 +82,17 @@ public class EconomyAccount {
         return balances;
     }
 
+    public Map<String, BigDecimal> unknownCurrencyBalances() {
+        if (this.unknownCurrencyBalances == null) {
+            this.unknownCurrencyBalances = new ConcurrentHashMap<>();
+        }
+        return this.unknownCurrencyBalances;
+    }
+
     public synchronized BigDecimal totalBalance() {
+        if (balances == null) {
+            return BigDecimal.ZERO;
+        }
         BigDecimal total = BigDecimal.ZERO;
         for (final BigDecimal value : balances().values()) {
             if (value != null) {
@@ -108,7 +125,7 @@ public class EconomyAccount {
     }
 
     public synchronized void markDirty() {
-        this.markDirty();
+        this.dirty = true;
         this.mutationVersion++;
     }
 

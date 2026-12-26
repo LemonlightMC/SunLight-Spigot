@@ -70,8 +70,6 @@ public class EconomyModule extends Module {
     private CurrencyListMenu currencyListMenu;
     private CurrencyItemMenu currencyItemMenu;
 
-    public static final UUID TREASURY_BANK = new UUID(0, 0);
-
     public EconomyModule(final ModuleDefinition<?> definition, final SunLightPlugin plugin) {
         super(definition, plugin);
         this.settings = new EconomySettings();
@@ -98,26 +96,8 @@ public class EconomyModule extends Module {
         }
         this.service.rebuildBaltop();
 
-        this.walletMenu = new WalletMenu(this.plugin, this);
-        this.bankMenu = new BankMenu(this.plugin, this);
-        this.bankListMenu = new BankListMenu(this.plugin, this);
-        this.historyMenu = new HistoryMenu(this.plugin, this);
-        this.exchangeMenu = new ExchangeMenu(this.plugin, this);
-        this.currencyListMenu = new CurrencyListMenu(this.plugin, this);
-        this.currencyItemMenu = new CurrencyItemMenu(this.plugin, this);
-
-        this.dialogRegistry.register(EconomyPayConfirmDialog.KEY, () -> new EconomyPayConfirmDialog(this));
-        this.dialogRegistry.register(EconomyBankDepositConfirmDialog.KEY,
-                () -> new EconomyBankDepositConfirmDialog(this));
-        this.dialogRegistry.register(EconomyBankWithdrawConfirmDialog.KEY,
-                () -> new EconomyBankWithdrawConfirmDialog(this));
-        this.dialogRegistry.register(EconomyExchangeConfirmDialog.KEY, () -> new EconomyExchangeConfirmDialog(this));
-        this.dialogRegistry.register(EconomyItemWithdrawConfirmDialog.KEY,
-                () -> new EconomyItemWithdrawConfirmDialog(this));
-        this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog());
-        this.dialogRegistry.register(BankSettingDialog.KEY, () -> new BankSettingDialog());
-        this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
-        this.dialogRegistry.register(CurrencyItemTextDialog.KEY, () -> new CurrencyItemTextDialog());
+        this.createMenus();
+        this.registerDialogs();
 
         this.commandRegistry.addProvider(new EconomyCommandProvider(this));
         this.commandRegistry.addProvider(new AdminCommandProvider(this));
@@ -127,10 +107,12 @@ public class EconomyModule extends Module {
         this.addAsyncTask(() -> this.service.saveDirty(), Math.max(30, this.settings.dataSaveInterval()));
         this.addAsyncTask(() -> this.service.rebuildBaltop(), Math.max(60, this.settings.baltopRefreshInterval()));
 
-        this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankInterest),
+        this.addAsyncTask(this.bankService::processBankInterest,
                 Math.max(300, this.settings.bankInterestInterval()));
-        this.addAsyncTask(() -> this.plugin.runTask(this.bankService::processBankUpkeep),
+        this.addAsyncTask(this.bankService::processBankUpkeep,
                 Math.max(300, this.settings.bankUpkeepInterval()));
+        // Salary touches Bukkit online-player/permission/AFK APIs; keep it on main
+        // thread.
         this.addAsyncTask(() -> this.plugin.runTask(this.salaryService::processScheduled),
                 Math.max(60, this.settings.salaryInterval()));
 
@@ -205,7 +187,41 @@ public class EconomyModule extends Module {
         if (this.salaryService != null) {
             this.salaryService.reload();
         }
+        if (this.settings.isTreasuryEnabled()) {
+            this.service.getOrCreateTreasury();
+        }
         this.service.rebuildBaltop();
+        this.createMenus();
+        this.registerDialogs();
+        if (this.vaultHook != null) {
+            this.vaultHook.unhook();
+            this.vaultHook.hook();
+        }
+    }
+
+    private void createMenus() {
+        this.walletMenu = new WalletMenu(this.plugin, this);
+        this.bankMenu = new BankMenu(this.plugin, this);
+        this.bankListMenu = new BankListMenu(this.plugin, this);
+        this.historyMenu = new HistoryMenu(this.plugin, this);
+        this.exchangeMenu = new ExchangeMenu(this.plugin, this);
+        this.currencyListMenu = new CurrencyListMenu(this.plugin, this);
+        this.currencyItemMenu = new CurrencyItemMenu(this.plugin, this);
+    }
+
+    private void registerDialogs() {
+        this.dialogRegistry.register(EconomyPayConfirmDialog.KEY, () -> new EconomyPayConfirmDialog(this));
+        this.dialogRegistry.register(EconomyBankDepositConfirmDialog.KEY,
+                () -> new EconomyBankDepositConfirmDialog(this));
+        this.dialogRegistry.register(EconomyBankWithdrawConfirmDialog.KEY,
+                () -> new EconomyBankWithdrawConfirmDialog(this));
+        this.dialogRegistry.register(EconomyExchangeConfirmDialog.KEY, () -> new EconomyExchangeConfirmDialog(this));
+        this.dialogRegistry.register(EconomyItemWithdrawConfirmDialog.KEY,
+                () -> new EconomyItemWithdrawConfirmDialog(this));
+        this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog());
+        this.dialogRegistry.register(BankSettingDialog.KEY, () -> new BankSettingDialog());
+        this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
+        this.dialogRegistry.register(CurrencyItemTextDialog.KEY, () -> new CurrencyItemTextDialog());
     }
 
     public void openWallet(final Player player) {
@@ -397,7 +413,7 @@ public class EconomyModule extends Module {
         this.sendPrefixed(EconomyLang.BANK_SETTING_PROMPT, player, b -> b
                 .with("%bank%", () -> bank.name())
                 .with("%field%", () -> label)
-                .with("%current%", () -> current .signum() < 0 ? "inherit" : String.valueOf(current)));
+                .with("%current%", () -> current.signum() < 0 ? "inherit" : String.valueOf(current)));
         this.dialogRegistry.show(player, BankSettingDialog.KEY,
                 new BankSettingDialog.Data(onValue), null);
     }

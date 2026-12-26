@@ -30,6 +30,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm.Role;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankWithdrawalRequest;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
+import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
 import su.nightexpress.sunlight.utils.Utils;
 
 import static su.nightexpress.nightcore.util.Placeholders.GENERIC_INPUT;
@@ -826,7 +827,7 @@ public class AdminBankCommands {
                 }
                 final String id = (String) args.get("requestId");
                 final UUID approverId = sender instanceof final Player player ? player.getUniqueId()
-                                : EconomyModule.TREASURY_BANK;
+                                : EconomyService.TREASURY_BANK_ID;
                 final var result = module.bankService().approveBankWithdrawal(approverId, sender.getName(), bank, id,
                                 true);
                 if (handleResult(module, sender, result)) {
@@ -849,7 +850,7 @@ public class AdminBankCommands {
                 }
                 final String id = (String) args.get("requestId");
                 final UUID approverId = sender instanceof final Player player ? player.getUniqueId()
-                                : EconomyModule.TREASURY_BANK;
+                                : EconomyService.TREASURY_BANK_ID;
                 final var result = module.bankService().denyBankWithdrawal(approverId, sender.getName(), bank, id,
                                 (String) args.get(ARG_NOTE), true);
                 if (handleResult(module, sender, result)) {
