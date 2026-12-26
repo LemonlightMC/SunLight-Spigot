@@ -20,11 +20,11 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPlaceholders;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
+import su.nightexpress.sunlight.moduleImpl.economy.service.SalaryService;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultAdminTransfer;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankPerm;
-import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
-import su.nightexpress.sunlight.moduleImpl.economy.service.SalaryService;
-
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -156,44 +156,90 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                 }),
                                 new CommandAPICommand("export")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_EXPORT)
-                                                .withOptionalArguments(new dev.jorel.commandapi.arguments.GreedyStringArgument("filters"))
+                                                .withOptionalArguments(
+                                                                new dev.jorel.commandapi.arguments.GreedyStringArgument(
+                                                                                "filters"))
                                                 .executes((s, a) -> {
                                                         try {
-                                                                final String raw = (String) a.getOptional("filters").orElse("");
-                                                                final String lower = raw.toLowerCase(java.util.Locale.ROOT);
+                                                                final String raw = (String) a.getOptional("filters")
+                                                                                .orElse("");
+                                                                final String lower = raw
+                                                                                .toLowerCase(java.util.Locale.ROOT);
                                                                 final boolean json = lower.contains("json");
-                                                                final String cleaned = raw.replaceAll("(?i)\\b(csv|json)\\b", "").trim();
-                                                                final java.util.Map<String, String> flags = EconomyCommandUtil.parseFlags(cleaned);
-                                                                String since = flags.getOrDefault("since", flags.getOrDefault("fromdate", flags.get("from")));
-                                                                String until = flags.getOrDefault("until", flags.getOrDefault("todate", flags.get("to")));
+                                                                final String cleaned = raw
+                                                                                .replaceAll("(?i)\\b(csv|json)\\b", "")
+                                                                                .trim();
+                                                                final java.util.Map<String, String> flags = EconomyCommandUtil
+                                                                                .parseFlags(cleaned);
+                                                                String since = flags.getOrDefault("since",
+                                                                                flags.getOrDefault("fromdate",
+                                                                                                flags.get("from")));
+                                                                String until = flags.getOrDefault("until",
+                                                                                flags.getOrDefault("todate",
+                                                                                                flags.get("to")));
                                                                 if (since == null || until == null) {
-                                                                        for (final String token : cleaned.split("\\s+")) {
-                                                                                if (token.isBlank()) continue;
-                                                                                final int idx = token.indexOf(':') >= 0 ? token.indexOf(':') : token.indexOf('=');
-                                                                                if (idx <= 0) continue;
-                                                                                final String k = token.substring(0, idx).toLowerCase(java.util.Locale.ROOT);
-                                                                                final String v = token.substring(idx + 1);
-                                                                                if (since == null && (k.equals("since") || k.equals("fromdate") || k.equals("after"))) since = v;
-                                                                                if (until == null && (k.equals("until") || k.equals("todate") || k.equals("before"))) until = v;
+                                                                        for (final String token : cleaned
+                                                                                        .split("\\s+")) {
+                                                                                if (token.isBlank())
+                                                                                        continue;
+                                                                                final int idx = token.indexOf(':') >= 0
+                                                                                                ? token.indexOf(':')
+                                                                                                : token.indexOf('=');
+                                                                                if (idx <= 0)
+                                                                                        continue;
+                                                                                final String k = token.substring(0, idx)
+                                                                                                .toLowerCase(java.util.Locale.ROOT);
+                                                                                final String v = token
+                                                                                                .substring(idx + 1);
+                                                                                if (since == null && (k.equals("since")
+                                                                                                || k.equals("fromdate")
+                                                                                                || k.equals("after")))
+                                                                                        since = v;
+                                                                                if (until == null && (k.equals("until")
+                                                                                                || k.equals("todate")
+                                                                                                || k.equals("before")))
+                                                                                        until = v;
                                                                         }
                                                                 }
                                                                 final Long fromTs = parseDateArg(since, false);
                                                                 final Long toTs = parseDateArg(until, true);
                                                                 final String sinceValue = since;
                                                                 final String untilValue = until;
-                                                                if (sinceValue != null && !sinceValue.isBlank() && fromTs == null) {
-                                                                        module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, s, b -> b.with("%value%", () -> sinceValue));
+                                                                if (sinceValue != null && !sinceValue.isBlank()
+                                                                                && fromTs == null) {
+                                                                        module.sendPrefixed(
+                                                                                        EconomyLang.HISTORY_INVALID_DATE,
+                                                                                        s, b -> b.with("%value%",
+                                                                                                        () -> sinceValue));
                                                                         return 0;
                                                                 }
-                                                                if (untilValue != null && !untilValue.isBlank() && toTs == null) {
-                                                                        module.sendPrefixed(EconomyLang.HISTORY_INVALID_DATE, s, b -> b.with("%value%", () -> untilValue));
+                                                                if (untilValue != null && !untilValue.isBlank()
+                                                                                && toTs == null) {
+                                                                        module.sendPrefixed(
+                                                                                        EconomyLang.HISTORY_INVALID_DATE,
+                                                                                        s, b -> b.with("%value%",
+                                                                                                        () -> untilValue));
                                                                         return 0;
                                                                 }
-                                                                final su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter filter = (fromTs == null && toTs == null) ? null
-                                                                                : new su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService.Filter(null, null, null, null, null, false, fromTs, toTs);
+                                                                final HistoryService.Filter filter = (fromTs == null
+                                                                                && toTs == null) ? null
+                                                                                                : new HistoryService.Filter(
+                                                                                                                1,
+                                                                                                                null,
+                                                                                                                null,
+                                                                                                                null,
+                                                                                                                null,
+                                                                                                                null,
+                                                                                                                false,
+                                                                                                                fromTs,
+                                                                                                                toTs);
                                                                 final String file = json
-                                                                                ? module.historyService().exportHistoryJson(filter)
-                                                                                : module.historyService().exportHistoryCsv(filter);
+                                                                                ? module.historyService()
+                                                                                                .exportHistoryJson(
+                                                                                                                filter)
+                                                                                : module.historyService()
+                                                                                                .exportHistoryCsv(
+                                                                                                                filter);
                                                                 module.sendPrefixed(EconomyLang.EXPORT_DONE, s,
                                                                                 b -> b.with("%file%", () -> file));
                                                                 return 1;
@@ -345,17 +391,28 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                 info -> currencyIds(
                                                                                                                                 module)))
                                                                                 .executes(this::currencyPrimary),
-                                                                 new CommandAPICommand("item")
-                                                                                 .withOptionalArguments(
-                                                                                                 CommandArgumentConstants.string(ARG_CURRENCY,
-                                                                                                                 info -> currencyIds(module)),
-                                                                                                 CommandArgumentConstants.string("field",
-                                                                                                                 info -> List.of("material", "name", "lore",
-                                                                                                                                 "model", "custom_model_data", "glint",
-                                                                                                                                 "reset")),
-                                                                                                 CommandArgumentConstants.string(ARG_VALUE,
-                                                                                                                 info -> List.of("none", "true", "false", "1")))
-                                                                                 .executes(this::currencyItemMenu))
+                                                                new CommandAPICommand("item")
+                                                                                .withOptionalArguments(
+                                                                                                CommandArgumentConstants
+                                                                                                                .string(ARG_CURRENCY,
+                                                                                                                                info -> currencyIds(
+                                                                                                                                                module)),
+                                                                                                CommandArgumentConstants
+                                                                                                                .string("field",
+                                                                                                                                info -> List.of("material",
+                                                                                                                                                "name",
+                                                                                                                                                "lore",
+                                                                                                                                                "model",
+                                                                                                                                                "custom_model_data",
+                                                                                                                                                "glint",
+                                                                                                                                                "reset")),
+                                                                                                CommandArgumentConstants
+                                                                                                                .string(ARG_VALUE,
+                                                                                                                                info -> List.of("none",
+                                                                                                                                                "true",
+                                                                                                                                                "false",
+                                                                                                                                                "1")))
+                                                                                .executes(this::currencyItemMenu))
                                                 .executes((s, a) -> {
                                                         module.sendPrefixed(EconomyLang.ADMIN_CURRENCIES, s,
                                                                         b -> b.with("%list%", () -> String.join(", ",
@@ -615,7 +672,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                         } else {
                                                 final Material material = Material.matchMaterial(value);
                                                 if (material == null || !material.isItem()) {
-                                                        throw new IllegalArgumentException("Unknown item material: " + value);
+                                                        throw new IllegalArgumentException(
+                                                                        "Unknown item material: " + value);
                                                 }
                                                 currency.setItemMaterial(material);
                                         }
@@ -630,7 +688,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                 final NamespacedKey model = NamespacedKey
                                                                 .fromString(value.toLowerCase(Locale.ROOT));
                                                 if (model == null) {
-                                                        throw new IllegalArgumentException("Invalid item model: " + value);
+                                                        throw new IllegalArgumentException(
+                                                                        "Invalid item model: " + value);
                                                 }
                                                 currency.setItemModel(model.toString());
                                         }
@@ -960,8 +1019,9 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                         b -> b.with(GENERIC_INPUT, () -> roleName));
                         return 0;
                 }
-                final BigDecimal amount = BigDecimal.valueOf(args.getOptionalByClass(ARG_AMOUNT, Double.class).orElse(0D));
-                if (amount .signum() < 0) {
+                final BigDecimal amount = BigDecimal
+                                .valueOf(args.getOptionalByClass(ARG_AMOUNT, Double.class).orElse(0D));
+                if (amount.signum() < 0) {
                         module.sendPrefixed(EconomyLang.ERROR_INVALID_AMOUNT, sender,
                                         b -> b.with(GENERIC_INPUT, () -> String.valueOf(amount)));
                         return 0;
@@ -1016,8 +1076,9 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                         b -> b.with(GENERIC_INPUT, () -> playerName));
                         return 0;
                 }
-                final BigDecimal amount = BigDecimal.valueOf(args.getOptionalByClass(ARG_AMOUNT, Double.class).orElse(0D));
-                if (amount .signum() < 0) {
+                final BigDecimal amount = BigDecimal
+                                .valueOf(args.getOptionalByClass(ARG_AMOUNT, Double.class).orElse(0D));
+                if (amount.signum() < 0) {
                         module.sendPrefixed(EconomyLang.ERROR_INVALID_AMOUNT, sender,
                                         b -> b.with(GENERIC_INPUT, () -> String.valueOf(amount)));
                         return 0;
@@ -1078,17 +1139,20 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                         }
                 }
                 final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
-                final String[] patterns = {"yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"};
+                final String[] patterns = { "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss",
+                                "yyyy-MM-dd'T'HH:mm" };
                 for (final String pattern : patterns) {
                         try {
-                                final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(pattern);
+                                final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter
+                                                .ofPattern(pattern);
                                 final java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(raw, fmt);
                                 return ldt.atZone(zone).toInstant().toEpochMilli();
                         } catch (final Exception ignored) {
                         }
                 }
                 try {
-                        final java.time.LocalDate date = java.time.LocalDate.parse(raw, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+                        final java.time.LocalDate date = java.time.LocalDate.parse(raw,
+                                        java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
                         if (endOfDay) {
                                 return date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
                         }

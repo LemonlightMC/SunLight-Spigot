@@ -36,6 +36,7 @@ public class HistoryService {
     }
 
     public record Filter(
+            int page,
             UUID owner,
             String currencyId,
             UUID fromId,
@@ -72,36 +73,47 @@ public class HistoryService {
         }
 
         public static Filter forOwner(final UUID owner) {
-            return new Filter(owner, null, null, null, null, false, null, null);
+            return new Filter(1, owner, null, null, null, null, false, null, null);
+        }
+
+        public Filter withPage(final int page) {
+            return new Filter(page, this.owner, this.currencyId, this.fromId, this.toId, this.type, this.bankOnly,
+                    this.fromTs,
+                    this.toTs);
         }
 
         public Filter withCurrency(final String currencyId) {
-            return new Filter(this.owner, currencyId, this.fromId, this.toId, this.type, this.bankOnly, this.fromTs,
+            return new Filter(this.page, this.owner, currencyId, this.fromId, this.toId, this.type, this.bankOnly,
+                    this.fromTs,
                     this.toTs);
         }
 
         public Filter withFrom(final UUID fromId) {
-            return new Filter(this.owner, this.currencyId, fromId, this.toId, this.type, this.bankOnly, this.fromTs,
+            return new Filter(this.page,
+                    this.owner, this.currencyId, fromId, this.toId, this.type, this.bankOnly, this.fromTs,
                     this.toTs);
         }
 
         public Filter withTo(final UUID toId) {
-            return new Filter(this.owner, this.currencyId, this.fromId, toId, this.type, this.bankOnly, this.fromTs,
+            return new Filter(this.page,
+                    this.owner, this.currencyId, this.fromId, toId, this.type, this.bankOnly, this.fromTs,
                     this.toTs);
         }
 
         public Filter withType(final TransactionType type) {
-            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, type, this.bankOnly, this.fromTs,
+            return new Filter(this.page, this.owner, this.currencyId, this.fromId, this.toId, type, this.bankOnly,
+                    this.fromTs,
                     this.toTs);
         }
 
         public Filter withBankOnly(final Boolean bankOnly) {
-            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, this.type,
+            return new Filter(this.page, this.owner, this.currencyId, this.fromId, this.toId, this.type,
                     bankOnly != null && bankOnly, this.fromTs, this.toTs);
         }
 
         public Filter withDateRange(final Long fromTs, final Long toTs) {
-            return new Filter(this.owner, this.currencyId, this.fromId, this.toId, this.type, this.bankOnly, fromTs,
+            return new Filter(this.page,
+                    this.owner, this.currencyId, this.fromId, this.toId, this.type, this.bankOnly, fromTs,
                     toTs);
         }
 

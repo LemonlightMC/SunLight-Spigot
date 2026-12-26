@@ -36,7 +36,6 @@ import su.nightexpress.sunlight.utils.Utils;
 import static su.nightexpress.nightcore.util.Placeholders.GENERIC_INPUT;
 import static su.nightexpress.sunlight.moduleImpl.economy.command.EconomyCommandUtil.*;
 import static su.nightexpress.sunlight.command.CommandArgumentConstants.playerArgument;
-import static su.nightexpress.sunlight.command.CommandArgumentConstants.targetArgument;
 
 public class AdminBankCommands {
 
@@ -45,13 +44,13 @@ public class AdminBankCommands {
         public static List<CommandAPICommand> buildCommands(final EconomyModule module) {
                 return List.of(
                                 new CommandAPICommand("info")
-                                                .withArguments(targetArgument())
+                                                .withArguments(playerArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksInfo(
                                                                                 module, player, args)),
                                 new CommandAPICommand("balance")
-                                                .withArguments(bankArg(module, true))
+                                                .withArguments(playerArgument(), bankArg(module, true))
                                                 .withOptionalArguments(currencyArg(module))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> bankBalance(
@@ -85,14 +84,14 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("rename")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_RENAME)
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new GreedyStringArgument(ARG_NAME))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> renameBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("type")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_TYPE)
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new StringArgument(ARG_TYPE).replaceSuggestions(
                                                                                 ArgumentSuggestions.strings(
                                                                                                 BankAccount.Type.displayNames())))
@@ -101,40 +100,40 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("owner")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_OWNER)
-                                                .withArguments(bankArg(module, true), playerArgument())
+                                                .withArguments(playerArgument(), bankArg(module, true), memberArg())
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> setOwner(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("freeze")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_FREEZE)
-                                                .withArguments(targetArgument())
+                                                .withArguments(playerArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksFreeze(
                                                                                 module, player, args, true)),
                                 new CommandAPICommand("unfreeze")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_FREEZE)
-                                                .withArguments(targetArgument())
+                                                .withArguments(playerArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksFreeze(
                                                                                 module, player, args, false)),
                                 new CommandAPICommand("disband")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_DISBAND)
-                                                .withArguments(targetArgument())
+                                                .withArguments(playerArgument())
                                                 .withOptionalArguments(bankArg(module, true))
                                                 .executes((final CommandSender player,
                                                                 final CommandArguments args) -> banksDisband(
                                                                                 module, player, args)),
                                 new CommandAPICommand("delete")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_DELETE)
-                                                .withArguments(bankArg(module, true))
+                                                .withArguments(playerArgument(), bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> deleteBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("give")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_GIVE)
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(currencyArg(module),
                                                                 new GreedyStringArgument(ARG_REASON))
@@ -143,7 +142,7 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("take")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_TAKE)
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, 0.01D))
                                                 .withOptionalArguments(currencyArg(module),
                                                                 new GreedyStringArgument(ARG_REASON))
@@ -152,7 +151,7 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("set")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_SET)
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, 0D))
                                                 .withOptionalArguments(currencyArg(module),
                                                                 new GreedyStringArgument(ARG_REASON))
@@ -160,7 +159,7 @@ public class AdminBankCommands {
                                                                 final CommandArguments args) -> setBank(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("members")
-                                                .withArguments(bankArg(module, true))
+                                                .withArguments(playerArgument(), bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> members(
                                                                                 module, sender, args)),
@@ -168,7 +167,7 @@ public class AdminBankCommands {
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_MEMBER)
                                                 .withSubcommands(
                                                                 new CommandAPICommand("add")
-                                                                                .withArguments(bankArg(module, true),
+                                                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                                                 memberArg())
                                                                                 .executes((final CommandSender sender,
                                                                                                 final CommandArguments args) -> memberAdd(
@@ -176,7 +175,7 @@ public class AdminBankCommands {
                                                                                                                 sender,
                                                                                                                 args)),
                                                                 new CommandAPICommand("remove")
-                                                                                .withArguments(bankArg(module, true),
+                                                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                                                 memberArg())
                                                                                 .executes((final CommandSender sender,
                                                                                                 final CommandArguments args) -> memberRemove(
@@ -185,7 +184,7 @@ public class AdminBankCommands {
                                                                                                                 args))),
                                 new CommandAPICommand("role")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_ROLE)
-                                                .withArguments(bankArg(module, true), memberArg(),
+                                                .withArguments(playerArgument(), bankArg(module, true), memberArg(),
                                                                 new StringArgument(ARG_ROLE)
                                                                                 .replaceSuggestions(ArgumentSuggestions
                                                                                                 .strings(Role.displayNames())))
@@ -194,7 +193,7 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("perm")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_PERM)
-                                                .withArguments(bankArg(module, true), memberArg(),
+                                                .withArguments(playerArgument(), bankArg(module, true), memberArg(),
                                                                 new StringArgument(ARG_PERM)
                                                                                 .replaceSuggestions(ArgumentSuggestions
                                                                                                 .strings(BankPerm
@@ -210,19 +209,19 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("memberlimit")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_LIMITS)
-                                                .withArguments(bankArg(module, true), new IntegerArgument("limit", -1))
+                                                .withArguments(playerArgument(), bankArg(module, true), new IntegerArgument("limit", -1))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> memberLimit(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("approval")
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new DoubleArgument(ARG_AMOUNT, -1D))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> approval(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("limits")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_LIMITS)
-                                                .withArguments(bankArg(module, true),
+                                                .withArguments(playerArgument(), bankArg(module, true),
                                                                 new StringArgument(ARG_LIMIT_TYPE)
                                                                                 .replaceSuggestions(ArgumentSuggestions
                                                                                                 .strings(
@@ -234,25 +233,25 @@ public class AdminBankCommands {
                                                                                 module, sender, args)),
                                 new CommandAPICommand("resetdaily")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_RESET_DAILY)
-                                                .withArguments(bankArg(module, true))
+                                                .withArguments(playerArgument(), bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> resetDaily(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("requests")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_REQUESTS)
-                                                .withArguments(bankArg(module, true))
+                                                .withArguments(playerArgument(), bankArg(module, true))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> requests(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("approve")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_APPROVE)
-                                                .withArguments(bankArg(module, true), new StringArgument("requestId"))
+                                                .withArguments(playerArgument(), bankArg(module, true), new StringArgument("requestId"))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> approve(
                                                                                 module, sender, args)),
                                 new CommandAPICommand("deny")
                                                 .withPermission(EconomyPerms.COMMAND_ECO_BANK_DENY)
-                                                .withArguments(bankArg(module, true), new StringArgument("requestId"))
+                                                .withArguments(playerArgument(), bankArg(module, true), new StringArgument("requestId"))
                                                 .withOptionalArguments(new GreedyStringArgument(ARG_NOTE))
                                                 .executes((final CommandSender sender,
                                                                 final CommandArguments args) -> deny(
@@ -289,7 +288,8 @@ public class AdminBankCommands {
 
         private static int banksInfo(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -326,7 +326,8 @@ public class AdminBankCommands {
 
         private static int bankBalance(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -376,7 +377,8 @@ public class AdminBankCommands {
 
         private static int renameBank(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -394,7 +396,8 @@ public class AdminBankCommands {
 
         private static int setType(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -418,7 +421,8 @@ public class AdminBankCommands {
 
         private static int setOwner(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -426,7 +430,7 @@ public class AdminBankCommands {
                 if (bank == null) {
                         return 0;
                 }
-                final String targetName = (String) args.get(CommandArgumentConstants.PLAYER);
+                final String targetName = (String) args.get(ARG_MEMBER);
                 final UUID targetId = resolveAdminPlayerId(module, sender, targetName);
                 if (targetId == null) {
                         return 0;
@@ -442,7 +446,8 @@ public class AdminBankCommands {
 
         private static int banksFreeze(final EconomyModule module,
                         final CommandSender sender, final CommandArguments args, final boolean freeze) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -460,7 +465,8 @@ public class AdminBankCommands {
 
         private static int banksDisband(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -475,7 +481,8 @@ public class AdminBankCommands {
 
         private static int deleteBank(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -490,7 +497,8 @@ public class AdminBankCommands {
 
         private static int giveBank(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -514,7 +522,8 @@ public class AdminBankCommands {
 
         private static int takeBank(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -538,7 +547,8 @@ public class AdminBankCommands {
 
         private static int setBank(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -562,7 +572,8 @@ public class AdminBankCommands {
 
         private static int members(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -588,7 +599,8 @@ public class AdminBankCommands {
 
         private static int memberAdd(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -616,7 +628,8 @@ public class AdminBankCommands {
 
         private static int memberRemove(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -648,7 +661,8 @@ public class AdminBankCommands {
 
         private static int roleSet(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -681,7 +695,8 @@ public class AdminBankCommands {
 
         private static int permSet(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -726,7 +741,8 @@ public class AdminBankCommands {
 
         private static int memberLimit(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -746,7 +762,8 @@ public class AdminBankCommands {
 
         private static int approval(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -766,7 +783,8 @@ public class AdminBankCommands {
 
         private static int limits(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -795,7 +813,8 @@ public class AdminBankCommands {
 
         private static int resetDaily(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -812,7 +831,8 @@ public class AdminBankCommands {
 
         private static int requests(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -839,7 +859,8 @@ public class AdminBankCommands {
 
         private static int approve(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -862,7 +883,8 @@ public class AdminBankCommands {
 
         private static int deny(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -885,7 +907,8 @@ public class AdminBankCommands {
 
         private static int audit(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -927,7 +950,8 @@ public class AdminBankCommands {
 
         private static int auditClear(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }
@@ -944,7 +968,8 @@ public class AdminBankCommands {
 
         private static int banksList(final EconomyModule module, final CommandSender sender,
                         final CommandArguments args) {
-                final Target target = CommandArgumentConstants.target(module, sender, args, null);
+                final Target target = CommandArgumentConstants.target(module, sender,
+                                (String) args.get(CommandArgumentConstants.PLAYER), null);
                 if (target == null) {
                         return 1;
                 }

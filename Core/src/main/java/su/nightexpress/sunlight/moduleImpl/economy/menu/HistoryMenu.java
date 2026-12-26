@@ -43,6 +43,7 @@ public class HistoryMenu extends AbstractMenu {
     private final SunLightPlugin plugin;
     private final EconomyModule module;
 
+    private final Map<UUID, Integer> pageByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> ownerByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, String> currencyByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, TransactionType> typeByViewer = new ConcurrentHashMap<>();
@@ -62,6 +63,7 @@ public class HistoryMenu extends AbstractMenu {
         final UUID viewerId = viewer.getUniqueId();
         final UUID owner = filter == null || filter.owner() == null ? viewerId : filter.owner();
         this.ownerByViewer.put(viewerId, owner);
+        setOrRemove(this.pageByViewer, viewerId, filter == null ? null : filter.page());
         setOrRemove(this.currencyByViewer, viewerId, filter == null ? null : filter.currencyId());
         setOrRemove(this.typeByViewer, viewerId, filter == null ? null : filter.type());
         setOrRemove(this.fromByViewer, viewerId, filter == null ? null : filter.fromId());
@@ -135,6 +137,7 @@ public class HistoryMenu extends AbstractMenu {
         final UUID viewerId = player.getUniqueId();
         final UUID ownerId = this.ownerByViewer.getOrDefault(viewerId, viewerId);
 
+        final int pageId = this.pageByViewer.get(viewerId);
         final String currencyFilter = this.currencyByViewer.get(viewerId);
         final TransactionType typeFilter = this.typeByViewer.get(viewerId);
         final UUID fromFilter = this.fromByViewer.get(viewerId);
@@ -143,7 +146,7 @@ public class HistoryMenu extends AbstractMenu {
         final Long fromTs = this.fromTsByViewer.get(viewerId);
         final Long toTs = this.toTsByViewer.get(viewerId);
 
-        final HistoryService.Filter filter = new HistoryService.Filter(
+        final HistoryService.Filter filter = new HistoryService.Filter(pageId,
                 ownerId, currencyFilter, fromFilter, toFilter, typeFilter, bankOnly, fromTs, toTs);
 
         final MenuViewer viewer = context.getViewer();
@@ -173,13 +176,15 @@ public class HistoryMenu extends AbstractMenu {
                     }).slots(22).build());
         }
 
-        list.add(this.buildInfoItem(ownerId, page, currencyFilter, typeFilter, fromFilter, toFilter, bankOnly, fromTs, toTs));
+        list.add(this.buildInfoItem(ownerId, page, currencyFilter, typeFilter, fromFilter, toFilter, bankOnly, fromTs,
+                toTs));
         list.add(this.buildCurrencyFilterItem(viewer, viewerId, currencyFilter));
         list.add(this.buildTypeFilterItem(viewer, viewerId, typeFilter));
         list.add(this.buildBankFilterItem(viewer, viewerId, bankOnly));
         list.add(this.buildDateFilterItem(viewer, viewerId, fromTs, toTs));
 
-        if (currencyFilter != null || typeFilter != null || fromFilter != null || toFilter != null || bankOnly || fromTs != null || toTs != null) {
+        if (currencyFilter != null || typeFilter != null || fromFilter != null || toFilter != null || bankOnly
+                || fromTs != null || toTs != null) {
             list.add(MenuItem.builder()
                     .defaultState(NightItem.fromType(Material.WATER_BUCKET)
                             .setDisplayName(YELLOW.wrap("Clear Filters"))
@@ -229,7 +234,8 @@ public class HistoryMenu extends AbstractMenu {
         final List<String> lore = new ArrayList<>();
         lore.add(GRAY.wrap("Direction: ") + direction);
         lore.add(GRAY.wrap("Type: ") + WHITE.wrap(record.type() == null ? "OTHER" : record.type().name()));
-        lore.add(GRAY.wrap("Time: ") + WHITE.wrap(record.timestamp() == null ? "unknown" : TIME_FORMAT.format(record.timestamp())));
+        lore.add(GRAY.wrap("Time: ")
+                + WHITE.wrap(record.timestamp() == null ? "unknown" : TIME_FORMAT.format(record.timestamp())));
         lore.add(GRAY.wrap("From: ") + WHITE.wrap(blankToDash(record.fromName())));
         lore.add(GRAY.wrap("To: ") + WHITE.wrap(blankToDash(record.toName())));
         lore.add("");
@@ -241,7 +247,8 @@ public class HistoryMenu extends AbstractMenu {
             lore.add(GRAY.wrap("Note: ") + DARK_GRAY.wrap(record.note()));
         }
 
-        final String title = (incoming ? GREEN : outgoing ? ORANGE : YELLOW).wrap(record.type() == null ? "Transaction" : prettify(record.type().name()));
+        final String title = (incoming ? GREEN : outgoing ? ORANGE : YELLOW)
+                .wrap(record.type() == null ? "Transaction" : prettify(record.type().name()));
         final NightItem item = NightItem.fromType(material)
                 .setDisplayName(title)
                 .setLore(lore);
@@ -251,7 +258,8 @@ public class HistoryMenu extends AbstractMenu {
     }
 
     private MenuItem buildInfoItem(final UUID ownerId, final HistoryService.Page page,
-            final String currency, final TransactionType type, final UUID fromId, final UUID toId, final boolean bankOnly,
+            final String currency, final TransactionType type, final UUID fromId, final UUID toId,
+            final boolean bankOnly,
             final Long fromTs, final Long toTs) {
         final List<String> lore = new ArrayList<>();
         lore.add(GRAY.wrap("Owner: ") + WHITE.wrap(Utils.nameOf(ownerId)));
@@ -274,7 +282,8 @@ public class HistoryMenu extends AbstractMenu {
                 }).slots(4).build();
     }
 
-    private MenuItem buildDateFilterItem(final MenuViewer viewer, final UUID viewerId, final Long fromTs, final Long toTs) {
+    private MenuItem buildDateFilterItem(final MenuViewer viewer, final UUID viewerId, final Long fromTs,
+            final Long toTs) {
         final String current = formatDateRange(fromTs, toTs);
         return MenuItem.builder().defaultState(
                 NightItem.fromType(Material.CLOCK)
@@ -304,17 +313,23 @@ public class HistoryMenu extends AbstractMenu {
         final Long currentDuration = (fromTs == null || toTs == null) ? null : (toTs - fromTs);
         // Determine next preset
         final int next;
-        if (fromTs == null && toTs == null) next = 1; // -> today
-        else if (isSameDayRange(fromTs, toTs, now)) next = 2; // today -> 7d
-        else if (isApproxDuration(fromTs, toTs, now, 7L * day)) next = 3; // 7d -> 30d
-        else if (isApproxDuration(fromTs, toTs, now, 30L * day)) next = 4; // 30d -> 90d
-        else next = 0; // -> all
+        if (fromTs == null && toTs == null)
+            next = 1; // -> today
+        else if (isSameDayRange(fromTs, toTs, now))
+            next = 2; // today -> 7d
+        else if (isApproxDuration(fromTs, toTs, now, 7L * day))
+            next = 3; // 7d -> 30d
+        else if (isApproxDuration(fromTs, toTs, now, 30L * day))
+            next = 4; // 30d -> 90d
+        else
+            next = 0; // -> all
 
         switch (next) {
             case 1 -> {
                 final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
                 final long start = java.time.LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli();
-                final long end = java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+                final long end = java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                        - 1L;
                 this.fromTsByViewer.put(viewerId, start);
                 this.toTsByViewer.put(viewerId, end);
             }
@@ -338,7 +353,8 @@ public class HistoryMenu extends AbstractMenu {
     }
 
     private static boolean isSameDayRange(final Long fromTs, final Long toTs, final long now) {
-        if (fromTs == null || toTs == null) return false;
+        if (fromTs == null || toTs == null)
+            return false;
         final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
         final long start = java.time.LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli();
         final long end = java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
@@ -346,12 +362,14 @@ public class HistoryMenu extends AbstractMenu {
     }
 
     private static boolean isApproxDuration(final Long fromTs, final Long toTs, final long now, final long duration) {
-        if (fromTs == null || toTs == null) return false;
+        if (fromTs == null || toTs == null)
+            return false;
         return Math.abs((toTs - fromTs) - duration) < 60_000L && Math.abs(toTs - now) < 120_000L;
     }
 
     private static String formatDateRange(final Long fromTs, final Long toTs) {
-        if (fromTs == null && toTs == null) return "Any";
+        if (fromTs == null && toTs == null)
+            return "Any";
         final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
                 .withZone(java.time.ZoneId.systemDefault());
         final String from = fromTs == null ? "..." : fmt.format(java.time.Instant.ofEpochMilli(fromTs));

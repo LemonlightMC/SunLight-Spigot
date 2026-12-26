@@ -51,7 +51,6 @@ public final class EconomyCommandUtil {
     private EconomyCommandUtil() {
     }
 
-
     public static Set<String> currencyIds(final EconomyModule module) {
         return module.dataManager().getCurrencies().keySet();
     }
@@ -204,7 +203,7 @@ public final class EconomyCommandUtil {
     }
 
     private static List<String> tokenize(final String raw) {
-        final List<String> out = new ArrayList<>();
+        final List<String> tokens = new ArrayList<>();
         final StringBuilder current = new StringBuilder();
         boolean quoted = false;
         char quoteChar = 0;
@@ -225,7 +224,7 @@ public final class EconomyCommandUtil {
             }
             if (Character.isWhitespace(c)) {
                 if (current.length() > 0) {
-                    out.add(current.toString());
+                    tokens.add(current.toString());
                     current.setLength(0);
                 }
                 continue;
@@ -233,9 +232,9 @@ public final class EconomyCommandUtil {
             current.append(c);
         }
         if (current.length() > 0) {
-            out.add(current.toString());
+            tokens.add(current.toString());
         }
-        return out;
+        return tokens;
     }
 
     public static int parseIntFlag(final Map<String, String> flags, final String key, final int def) {
@@ -256,6 +255,141 @@ public final class EconomyCommandUtil {
             if (value != null && !value.isBlank()) {
                 return value;
             }
+        }
+        return null;
+    }
+
+    public static final class HistoryFilters {
+        public int page = 1;
+        public String currency;
+        public String from;
+        public String to;
+        public String type;
+        public boolean bankOnly;
+        public String fromDate;
+        public String toDate;
+    }
+
+    public static HistoryFilters parseHistoryFilters(final String raw) {
+        final HistoryFilters result = new HistoryFilters();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+
+        final List<String> tokens = tokenize(raw.trim());
+        for (int i = 0; i < tokens.size(); i++) {
+            final String token = tokens.get(i);
+            final String lower = token.toLowerCase(Locale.ROOT);
+
+            if (lower.startsWith("--")) {
+                final String key = lower.substring(2);
+                final String inline = valueAfter(token, '=');
+                final String value = inline != null ? inline : (i + 1 < tokens.size() ? tokens.get(++i) : null);
+                applyHistoryFilter(result, key, value);
+                continue;
+            }
+
+            final String inline = valueAfter(token, ':');
+            final String eq = valueAfter(token, '=');
+            final String sepValue = inline != null ? inline : eq;
+            if (sepValue != null) {
+                // final String key = lower.substring(0,
+                // lower.indexOf(sepValue.startsWith(token) ? ':' : (token.indexOf('=') >= 0 ?
+                // '=' : ':')));
+                final int sep = token.indexOf(':') >= 0 ? token.indexOf(':') : token.indexOf('=');
+                applyHistoryFilter(result, token.substring(0, sep).toLowerCase(Locale.ROOT), sepValue);
+                continue;
+            }
+
+            if (isInteger(token)) {
+                result.page = Integer.parseInt(token);
+                continue;
+            }
+
+            // Back-compat-friendly shorthand: lone value -> page or currency
+            if (result.currency == null) {
+                result.to = token;
+            }
+        }
+
+        return result;
+    }
+
+    private static void applyHistoryFilter(final HistoryFilters result, final String key, String value) {
+        if (key == null || key.isBlank()) {
+            return;
+        }
+        value = value != null && value.isBlank() ? null : value;
+        switch (key) {
+            case "page", "p" -> {
+                if (value != null && isInteger(value)) {
+                    result.page = Integer.parseInt(value);
+                }
+            }
+            case "currency", "cur", "c" -> result.currency = value;
+            case "from", "payer", "sender" -> result.from = value;
+            case "to", "receiver", "target" -> result.to = value;
+            case "type", "t" -> result.type = value;
+            case "bank", "bankonly" -> result.bankOnly = value == null || value.isBlank() || Boolean.parseBoolean(value)
+                    || "1".equals(value) || "yes".equalsIgnoreCase(value);
+            case "fromdate", "since", "after", "datefrom" -> result.fromDate = value;
+            case "todate", "until", "before", "dateto" -> result.toDate = value;
+            default -> {
+            }
+        }
+    }
+
+    private static String valueAfter(final String token, final char separator) {
+        final int index = token.indexOf(separator);
+        if (index < 0 || index + 1 >= token.length()) {
+            return null;
+        }
+        return token.substring(index + 1);
+    }
+
+    private static boolean isInteger(final String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (!Character.isDigit(value.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static Long parseHistoryDate(final String value, final boolean endOfDay) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        final String raw = value.trim();
+        if (isInteger(raw)) {
+            try {
+                return Long.parseLong(raw);
+            } catch (final NumberFormatException ignored) {
+                return null;
+            }
+        }
+        final java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        final String[] patterns = { "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd'T'HH:mm" };
+        for (final String pattern : patterns) {
+            try {
+                final java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern(pattern);
+                final java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(raw, fmt);
+                return ldt.atZone(zone).toInstant().toEpochMilli();
+            } catch (final Exception ignored) {
+            }
+        }
+        try {
+            final java.time.LocalDate date = java.time.LocalDate.parse(raw,
+                    java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+            if (endOfDay) {
+                return date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+            }
+            return date.atStartOfDay(zone).toInstant().toEpochMilli();
+        } catch (final Exception ignored) {
         }
         return null;
     }
