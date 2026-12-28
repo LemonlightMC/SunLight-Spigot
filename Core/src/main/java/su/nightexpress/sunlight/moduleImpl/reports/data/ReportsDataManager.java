@@ -74,7 +74,7 @@ public class ReportsDataManager {
         this.module = module;
     }
 
-    public void init(String tablePrefix) {
+    public CompletableFuture<Void> init(String tablePrefix) {
         this.tableReports = Table.builder(tablePrefix + "_reports")
                 .withColumn(
                         COLUMN_REPORT_ID,
@@ -124,15 +124,15 @@ public class ReportsDataManager {
                         COLUMN_CASE_OUTCOME)
                 .build();
 
-        this.dataHandler.createTable(this.tableReports);
-        this.dataHandler.createTable(this.tableNotes);
-        this.dataHandler.createTable(this.tableCases);
-
-        this.purgeOldEntries();
-
-        this.dataHandler.addTableSync(this.tableReports, this::syncReport);
-        this.dataHandler.addTableSync(this.tableNotes, this::syncNote);
-        this.dataHandler.addTableSync(this.tableCases, this::syncCase);
+        return this.dataHandler.createTable(this.tableReports)
+                .thenCompose(ignored -> this.dataHandler.createTable(this.tableNotes))
+                .thenCompose(ignored -> this.dataHandler.createTable(this.tableCases))
+                .thenCompose(ignored -> this.purgeOldEntries())
+                .thenAccept(ignored -> {
+                    this.dataHandler.addTableSync(this.tableReports, this::syncReport);
+                    this.dataHandler.addTableSync(this.tableNotes, this::syncNote);
+                    this.dataHandler.addTableSync(this.tableCases, this::syncCase);
+                });
     }
 
     private void syncReport(ResultSet resultSet) {
@@ -181,7 +181,7 @@ public class ReportsDataManager {
      */
     public CompletableFuture<Void> purgeOldEntries() {
         LocalDateTime deadline = TimeUtil.getCurrentDateTime()
-                .minusDays(this.dataHandler.getConfig().getPurgePeriod());
+                .minusDays(this.dataHandler.config().getPurgePeriod());
         long deadlineMs = TimeUtil.toEpochMillis(deadline);
 
         return this.dataHandler.runDb(() -> {
@@ -201,15 +201,15 @@ public class ReportsDataManager {
         });
     }
 
-    public List<Report> getReports() {
+    public CompletableFuture<List<Report>> getReports() {
         return this.dataHandler.selectAny(this.tableReports, ReportsQueries.SELECT_REPORT);
     }
 
-    public List<ReportNote> getNotes() {
+    public CompletableFuture<List<ReportNote>> getNotes() {
         return this.dataHandler.selectAny(this.tableNotes, ReportsQueries.SELECT_NOTE);
     }
 
-    public List<ReportNote> getNotes(UUID reportId) {
+    public CompletableFuture<List<ReportNote>> getNotes(UUID reportId) {
         return this.dataHandler.selectWhere(this.tableNotes, ReportsQueries.SELECT_NOTE,
                 Wheres.whereUUID(COLUMN_NOTE_REPORT_ID, o -> reportId));
     }
@@ -220,11 +220,11 @@ public class ReportsDataManager {
      * the reward guard: another server in the same sync window may already have
      * paid.
      */
-    public boolean isUnrewardedInDatabase(UUID reportId) {
+    public CompletableFuture<Boolean> isUnrewardedInDatabase(UUID reportId) {
         return this.dataHandler.selectFirst(this.tableReports, ReportsQueries.SELECT_REPORT,
                 Wheres.whereUUID(COLUMN_REPORT_ID, o -> reportId)
                         .and(COLUMN_REWARDED, Operator.EQUALS, o -> false))
-                .isPresent();
+                .thenApply(java.util.Optional::isPresent);
     }
 
     public CompletableFuture<Void> insertReport(Report report) {
@@ -247,7 +247,7 @@ public class ReportsDataManager {
         return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableNotes, ReportsQueries.INSERT_NOTE, note));
     }
 
-    public List<ReportCase> getCases() {
+    public CompletableFuture<List<ReportCase>> getCases() {
         return this.dataHandler.selectAny(this.tableCases, ReportsQueries.SELECT_CASE);
     }
 

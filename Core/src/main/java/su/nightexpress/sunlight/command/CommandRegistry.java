@@ -84,11 +84,8 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
         if (provider == null) {
             throw new IllegalArgumentException("Command Provider cant be null");
         }
-        for (final AbstractCommandProvider entry : this.providers) {
-            if (provider.id.equals(entry.id())) {
-                throw new IllegalStateException("Command Provider '" + provider.id + "' has already been registered");
-            }
-        }
+        // Replace on reload: modules re-add their providers when they are reloaded.
+        this.providers.removeIf(entry -> entry != null && provider.id.equals(entry.id()));
         this.providers.add(provider);
     }
 
@@ -385,7 +382,7 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
 
             if (this.settings.isCooldownsEnabled() && this.cooldown != 0
                     && !EconomyUtils.hasCooldownBypass(player, this.bypass("cooldown"))) {
-                final SunUser user = this.provider.userManager().getOrFetch(player);
+                final SunUser user = this.provider.userManager().getCachedOrCreate(player);
                 final Long expireDate = user.getCommandCooldown(this.key);
                 if (expireDate != null && !TimeUtil.isPassed(expireDate)) {
                     (expireDate < 0 ? Lang.COMMAND_COOLDOWN_ONE_TIME : Lang.COMMAND_COOLDOWN_DEFAULT).message()
@@ -428,8 +425,8 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             }
 
             if (this.settings.isCooldownsEnabled() && this.cooldown != 0) {
-                this.provider.userManager().getOrFetch(player)
-                        .setCommandCooldown(this.key, TimeUtil.createFutureTimestamp(this.cooldown));
+                this.provider.userManager().getOrFetch(player).thenAccept(user ->
+                        user.setCommandCooldown(this.key, TimeUtil.createFutureTimestamp(this.cooldown)));
             }
         }
 

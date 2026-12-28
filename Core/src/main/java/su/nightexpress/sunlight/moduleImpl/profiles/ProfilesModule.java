@@ -2,6 +2,7 @@ package su.nightexpress.sunlight.moduleImpl.profiles;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -54,13 +55,9 @@ public class ProfilesModule extends Module implements ProfilesProvider {
         this.settings = new ProfilesSettings();
         this.scopes = new ProfileScopeRegistry();
         this.combat = CombatTracker.withGlobalConfig();
-        this.luckPerms = new ProfileContextHook(player -> {
-            try {
-                return this.userManager.getOrFetch(player).getPropertyOr(ACTIVE_PROFILE, "");
-            } catch (Exception exception) {
-                return "";
-            }
-        });
+        this.luckPerms = new ProfileContextHook(player -> this.userManager.getCached(player.getUniqueId())
+                .map(user -> user.getPropertyOr(ACTIVE_PROFILE, ""))
+                .orElse(""));
     }
 
     @Override
@@ -107,12 +104,11 @@ public class ProfilesModule extends Module implements ProfilesProvider {
 
     @Override
     public void registerPlaceholders(PlaceholderRegistry registry) {
-        registry.register("profile_active", (player, payload) -> {
-            SunUser user = this.userManager.getOrFetch(player);
+        registry.register("profile_active", (player, payload) -> this.userManager.getCached(player.getUniqueId()).map(user -> {
             String activeId = this.manager.getActiveId(user);
             PlayerProfile profile = this.manager.getProfiles(player.getUniqueId()).get(activeId);
             return profile == null ? activeId : profile.getName();
-        });
+        }).orElse(ProfileManager.DEFAULT_PROFILE_NAME));
         registry.register("profile_count", (player, payload) -> {
             return String.valueOf(this.manager.getProfiles(player.getUniqueId()).size());
         });
@@ -122,10 +118,9 @@ public class ProfilesModule extends Module implements ProfilesProvider {
         registry.register("profile_in_combat", (player, payload) -> {
             return String.valueOf(this.combat.isInCombat(player));
         });
-        registry.register("profile_cooldown", (player, payload) -> {
-            SunUser cooldownUser = this.userManager.getOrFetch(player);
-            return String.valueOf(this.manager.cooldownLeftMs(cooldownUser) / 1000L);
-        });
+        registry.register("profile_cooldown", (player, payload) -> this.userManager.getCached(player.getUniqueId())
+                .map(user -> String.valueOf(this.manager.cooldownLeftMs(user) / 1000L))
+                .orElse("0"));
     }
 
     public ProfilesSettings getSettings() {
@@ -164,47 +159,55 @@ public class ProfilesModule extends Module implements ProfilesProvider {
      * Requests a profile switch: validates guards and affordability, then
      * either starts the warmup or executes immediately. Shared by the
      * command and the GUI so both behave identically.
-     *
-     * @return true when the switch started (or completed instantly).
      */
-    public boolean requestSwitch(Player player, String query) {
-        SunUser user = this.userManager.getOrFetch(player);
-        PlayerProfile target = this.manager.findByIdOrName(player.getUniqueId(), query);
-        if (target == null) {
-            this.sendPrefixed(ProfilesLang.NOT_FOUND, player,
-                builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> query));
-            return false;
-        }
-        if (this.manager.getActiveId(user).equals(target.getId())) {
-            this.sendPrefixed(ProfilesLang.ALREADY_ACTIVE, player,
-                builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> target.getName()));
-            return false;
-        }
-
-        ProfileManager.SwitchBlock guard = this.manager.checkGuards(player, user);
-        if (guard != ProfileManager.SwitchBlock.NONE) {
-            long left = guard == ProfileManager.SwitchBlock.COOLDOWN ? this.manager.cooldownLeftMs(user) : 0L;
-            this.sendSwitchFeedback(player, query, new ProfileManager.SwitchResult(guard, left));
-            return false;
-        }
-
-        double cost = this.getSwitchCost(player);
-        if (cost > 0D && !this.canAffordSwitch(player, cost)) {
-            this.sendPrefixed(ProfilesLang.SWITCH_CANT_AFFORD, player,
-                builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost)));
-            return false;
-        }
-
-        int warmupSeconds = this.getSwitchWarmup(player);
-        if (warmupSeconds > 0) {
-            if (this.warmup.hasPending(player)) {
-                this.sendPrefixed(ProfilesLang.WARMUP_ALREADY, player);
-                return false;
+    public CompletableFuture<Boolean> requestSwitch(Player player, String query) {
+        return this.userManager.getOrFetch(player).thenApply(user -> {
+            PlayerProfile target = this.manager.findByIdOrName(player.getUniqueId(), query);
+            if (target == null) {
+                this.sendPrefixed(ProfilesLang.NOT_FOUND, player,
+                    builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> query));
+                return null;
             }
-            this.warmup.request(player, target.getId(), warmupSeconds);
-            return true;
-        }
-        return this.executeSwitch(player, target.getId());
+            if (this.manager.getActiveId(user).equals(target.getId())) {
+                this.sendPrefixed(ProfilesLang.ALREADY_ACTIVE, player,
+                    builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> target.getName()));
+                return null;
+            }
+
+            ProfileManager.SwitchBlock guard = this.manager.checkGuards(player, user);
+            if (guard != ProfileManager.SwitchBlock.NONE) {
+                long left = guard == ProfileManager.SwitchBlock.COOLDOWN ? this.manager.cooldownLeftMs(user) : 0L;
+                this.sendSwitchFeedback(player, query, new ProfileManager.SwitchResult(guard, left));
+                return null;
+            }
+
+            double cost = this.getSwitchCost(player);
+            if (cost > 0D && !this.canAffordSwitch(player, cost)) {
+                this.sendPrefixed(ProfilesLang.SWITCH_CANT_AFFORD, player,
+                    builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost)));
+                return null;
+            }
+
+            int warmupSeconds = this.getSwitchWarmup(player);
+            if (warmupSeconds > 0) {
+                if (this.warmup.hasPending(player)) {
+                    this.sendPrefixed(ProfilesLang.WARMUP_ALREADY, player);
+                    return Boolean.FALSE;
+                }
+                this.warmup.request(player, target.getId(), warmupSeconds);
+                return Boolean.TRUE;
+            }
+            return target;
+        }).thenCompose(result -> {
+            if (result == null)
+                return CompletableFuture.completedFuture(false);
+            if (result instanceof Boolean bool)
+                return CompletableFuture.completedFuture(bool);
+            return this.executeSwitch(player, ((PlayerProfile) result).getId());
+        }).exceptionally(throwable -> {
+            this.plugin.warn("[Profiles] Failed to request profile switch for " + player.getName() + ": " + throwable.getMessage());
+            return false;
+        });
     }
 
     /**
@@ -212,49 +215,53 @@ public class ProfilesModule extends Module implements ProfilesProvider {
      * Called directly and by the warmup on completion, which re-validates
      * every guard inside {@code ProfileManager.switchTo}.
      */
-    public boolean executeSwitch(Player player, String query) {
-        SunUser user = this.userManager.getOrFetch(player);
-        boolean bypassSafety = player.hasPermission(ProfilesPerms.BYPASS_SAFETY);
+    public CompletableFuture<Boolean> executeSwitch(Player player, String query) {
+        return this.userManager.getOrFetch(player).thenApply(user -> {
+            boolean bypassSafety = player.hasPermission(ProfilesPerms.BYPASS_SAFETY);
 
-        double cost = this.getSwitchCost(player);
-        boolean charged = false;
-        if (cost > 0D && !bypassSafety) {
-            if (!this.canAffordSwitch(player, cost)) {
-                this.sendPrefixed(ProfilesLang.SWITCH_CANT_AFFORD, player,
-                    builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost)));
-                return false;
+            double cost = this.getSwitchCost(player);
+            boolean charged = false;
+            if (cost > 0D && !bypassSafety) {
+                if (!this.canAffordSwitch(player, cost)) {
+                    this.sendPrefixed(ProfilesLang.SWITCH_CANT_AFFORD, player,
+                        builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost)));
+                    return false;
+                }
+                EconomyUtils.withdraw(player, cost);
+                charged = true;
             }
-            EconomyUtils.withdraw(player, cost);
-            charged = true;
-        }
 
-        ProfileManager.SwitchResult result = this.manager.switchTo(player, user, query, bypassSafety);
-        if (!result.isSuccess() && charged) {
-            try {
-                su.nightexpress.nightcore.integration.currency.EconomyBridge.api().deposit(player, cost);
-            } catch (Throwable ignored) {
+            ProfileManager.SwitchResult result = this.manager.switchTo(player, user, query, bypassSafety);
+            if (!result.isSuccess() && charged) {
+                try {
+                    su.nightexpress.nightcore.integration.currency.EconomyBridge.api().deposit(player, cost);
+                } catch (Throwable ignored) {
+                }
+                return this.sendSwitchFeedback(player, query, result);
+            }
+
+            if (result.isSuccess()) {
+                if (charged) {
+                    PlayerProfile target = this.manager.findByIdOrName(player.getUniqueId(), query);
+                    String name = target == null ? query : target.getName();
+                    this.sendPrefixed(ProfilesLang.SWITCH_CHARGED, player, builder -> builder
+                        .with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost))
+                        .with(SLPlaceholders.GENERIC_NAME, () -> name));
+                }
+                this.playSwitchEffects(player, query);
+                this.luckPerms.signalUpdate(player);
             }
             return this.sendSwitchFeedback(player, query, result);
-        }
-
-        if (result.isSuccess()) {
-            if (charged) {
-                PlayerProfile target = this.manager.findByIdOrName(player.getUniqueId(), query);
-                String name = target == null ? query : target.getName();
-                this.sendPrefixed(ProfilesLang.SWITCH_CHARGED, player, builder -> builder
-                    .with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost))
-                    .with(SLPlaceholders.GENERIC_NAME, () -> name));
-            }
-            this.playSwitchEffects(player, query);
-            this.luckPerms.signalUpdate(player);
-        }
-        return this.sendSwitchFeedback(player, query, result);
+        }).exceptionally(throwable -> {
+            this.plugin.warn("[Profiles] Failed to execute profile switch for " + player.getName() + ": " + throwable.getMessage());
+            return false;
+        });
     }
 
     /**
      * Legacy alias kept for the command layer; routes through the pipeline.
      */
-    public boolean switchToProfile(Player player, String query) {
+    public CompletableFuture<Boolean> switchToProfile(Player player, String query) {
         return this.requestSwitch(player, query);
     }
 
@@ -262,27 +269,31 @@ public class ProfilesModule extends Module implements ProfilesProvider {
      * Forces another (online) player's profile, bypassing guards, warmup and
      * cost. Used by the admin command.
      */
-    public boolean adminSwitch(org.bukkit.command.CommandSender admin, Player target, String query) {
-        SunUser user = this.userManager.getOrFetch(target);
-        ProfileManager.SwitchResult result = this.manager.switchTo(target, user, query, true);
-        if (result.isSuccess()) {
-            this.playSwitchEffects(target, query);
-            this.luckPerms.signalUpdate(target);
-            PlayerProfile switched = this.manager.findByIdOrName(target.getUniqueId(), query);
-            String name = switched == null ? query : switched.getName();
-            this.sendPrefixed(ProfilesLang.ADMIN_SWITCH_NOTIFY, target,
-                builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> name));
-            this.sendPrefixed(ProfilesLang.SWITCH_NOTIFY, admin,
-                builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> name));
-            return true;
-        }
-        if (result.block() == ProfileManager.SwitchBlock.NOT_FOUND) {
-            this.sendPrefixed(ProfilesLang.NOT_FOUND, admin,
-                builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> query));
-        } else {
-            this.sendPrefixed(ProfilesLang.SWITCH_FAILED, admin);
-        }
-        return false;
+    public CompletableFuture<Boolean> adminSwitch(org.bukkit.command.CommandSender admin, Player target, String query) {
+        return this.userManager.getOrFetch(target).thenApply(user -> {
+            ProfileManager.SwitchResult result = this.manager.switchTo(target, user, query, true);
+            if (result.isSuccess()) {
+                this.playSwitchEffects(target, query);
+                this.luckPerms.signalUpdate(target);
+                PlayerProfile switched = this.manager.findByIdOrName(target.getUniqueId(), query);
+                String name = switched == null ? query : switched.getName();
+                this.sendPrefixed(ProfilesLang.ADMIN_SWITCH_NOTIFY, target,
+                    builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> name));
+                this.sendPrefixed(ProfilesLang.SWITCH_NOTIFY, admin,
+                    builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> name));
+                return true;
+            }
+            if (result.block() == ProfileManager.SwitchBlock.NOT_FOUND) {
+                this.sendPrefixed(ProfilesLang.NOT_FOUND, admin,
+                    builder -> builder.with(SLPlaceholders.GENERIC_NAME, () -> query));
+            } else {
+                this.sendPrefixed(ProfilesLang.SWITCH_FAILED, admin);
+            }
+            return false;
+        }).exceptionally(throwable -> {
+            this.plugin.warn("[Profiles] Failed to admin-switch profile for " + target.getName() + ": " + throwable.getMessage());
+            return false;
+        });
     }
 
     private boolean sendSwitchFeedback(Player player, String query, ProfileManager.SwitchResult result) {
@@ -387,7 +398,12 @@ public class ProfilesModule extends Module implements ProfilesProvider {
 
     @Override
     public @NotNull String getActiveProfileId(@NotNull Player player) {
-        return this.manager.getActiveId(this.userManager.getOrFetch(player));
+        SunUser user = this.userManager.getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            // Sync provider boundary: unavoidable when cache is cold.
+            user = this.userManager.getOrFetch(player).join();
+        }
+        return this.manager.getActiveId(user);
     }
 
     @Override

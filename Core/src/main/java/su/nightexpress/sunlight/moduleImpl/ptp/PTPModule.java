@@ -159,7 +159,7 @@ public class PTPModule extends Module implements PtpProvider {
 
     @Override
     public boolean isRequestsEnabled(Player player) {
-        return this.userManager.getOrFetch(player).getPropertyOrDefault(PTPProperties.TELEPORT_REQUESTS);
+        return this.userManager.getCachedOrCreate(player).getPropertyOrDefault(PTPProperties.TELEPORT_REQUESTS);
     }
 
     /**

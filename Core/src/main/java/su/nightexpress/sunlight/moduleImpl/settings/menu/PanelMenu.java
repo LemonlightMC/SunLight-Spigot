@@ -155,7 +155,7 @@ public class PanelMenu extends AbstractMenu {
                 })
                 .action(context -> {
                     if (setting.permission() != null && !context.getPlayer().hasPermission(setting.permission())) return;
-                    SunUser user = this.module.userManager().getOrFetch(context.getPlayer());
+                    SunUser user = this.module.userManager().getCachedOrCreate(context.getPlayer());
                     user.setProperty(property, !user.getPropertyOrDefault(property));
                     user.markDirty();
                     this.module.handleSettingChange(context.getPlayer(), setting);
@@ -189,11 +189,14 @@ public class PanelMenu extends AbstractMenu {
                     if (setting.permission() != null && !context.getPlayer().hasPermission(setting.permission())) return;
                     String current = this.currentString(context.getPlayer(), property);
                     String next = this.nextAllowed(context.getPlayer(), setting, current);
-                    SunUser user = this.module.userManager().getOrFetch(context.getPlayer());
-                    user.setProperty(property, next);
-                    user.markDirty();
-                    this.module.handleSettingChange(context.getPlayer(), setting);
-                    context.getViewer().refresh();
+                    this.module.userManager().getOrFetch(context.getPlayer()).thenAccept(user -> {
+                        user.setProperty(property, next);
+                        user.markDirty();
+                        this.module.plugin().runTask(() -> {
+                            this.module.handleSettingChange(context.getPlayer(), setting);
+                            context.getViewer().refresh();
+                        });
+                    });
                 })
                 .build();
     }
@@ -218,7 +221,7 @@ public class PanelMenu extends AbstractMenu {
                     if (setting.permission() != null && !context.getPlayer().hasPermission(setting.permission())) return;
                     String current = this.currentString(context.getPlayer(), property);
                     String next = this.nextAllowed(context.getPlayer(), setting, current);
-                    SunUser user = this.module.userManager().getOrFetch(context.getPlayer());
+                    SunUser user = this.module.userManager().getCachedOrCreate(context.getPlayer());
                     user.setProperty(property, next);
                     user.markDirty();
                     this.module.handleSettingChange(context.getPlayer(), setting);
@@ -305,12 +308,12 @@ public class PanelMenu extends AbstractMenu {
     }
 
     private boolean currentBoolean(Player player, UserProperty<Boolean> property) {
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCachedOrCreate(player);
         return user.getPropertyOrDefault(property);
     }
 
     private String currentString(Player player, UserProperty<String> property) {
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCachedOrCreate(player);
         String value = user.getPropertyOrDefault(property);
         return value == null ? "" : value;
     }

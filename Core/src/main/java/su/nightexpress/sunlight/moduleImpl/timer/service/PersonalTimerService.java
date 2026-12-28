@@ -38,12 +38,12 @@ public class PersonalTimerService {
     }
 
     private Map<String, TimerInstance> loadFromUser(Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getOrFetch(player).join();
         return this.loadFromStore(user);
     }
 
     private Map<String, TimerInstance> loadFromUser(UUID playerId) {
-        SunUser user = this.userManager.getOrFetch(playerId).orElse(null);
+        SunUser user = this.userManager.getOrFetch(playerId).join().orElse(null);
         if (user == null) return new LinkedHashMap<>();
         return this.loadFromStore(user);
     }
@@ -70,12 +70,12 @@ public class PersonalTimerService {
     }
 
     public void save(Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getOrFetch(player).join();
         this.save(user, player.getUniqueId());
     }
 
     public void save(UUID playerId) {
-        SunUser user = this.userManager.getOrFetch(playerId).orElse(null);
+        SunUser user = this.userManager.getOrFetch(playerId).join().orElse(null);
         if (user != null) this.save(user, playerId);
     }
 

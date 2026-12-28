@@ -24,20 +24,28 @@ public class SpawnListener extends AbstractListener<SunLightPlugin> {
     @EventHandler(priority = EventPriority.NORMAL)
     public void onSpawnJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        SunUser user = this.plugin.userManager().getOrFetch(player);
-        Spawn spawn;
-        if (!user.hasPlayedBefore()) {
-            if (!this.module.settings.isNewPlayersSpawnEnabled())
+        this.plugin.userManager().getOrFetch(player).thenAccept(user -> this.plugin.runTask(() -> {
+            if (!player.isOnline()) {
                 return;
+            }
 
-            spawn = this.module.getNewbieSpawn(player);
-        } else
-            spawn = this.module.getLoginSpawn(player);
+            Spawn spawn;
+            if (!user.hasPlayedBefore()) {
+                if (!this.module.settings.isNewPlayersSpawnEnabled()) {
+                    return;
+                }
 
-        if (spawn == null || !spawn.isActive())
-            return;
+                spawn = this.module.getNewbieSpawn(player);
+            } else {
+                spawn = this.module.getLoginSpawn(player);
+            }
 
-        this.module.teleport(spawn, player, true, true);
+            if (spawn == null || !spawn.isActive()) {
+                return;
+            }
+
+            this.module.teleport(spawn, player, true, true);
+        })).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

@@ -101,7 +101,12 @@ public class TagsMenu extends AbstractMenu {
         Player player = context.getPlayer();
         MenuViewer viewer = context.getViewer();
 
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            this.module.userManager().getOrFetch(player).thenAccept(loaded ->
+                    this.module.plugin().runTask(() -> this.show(this.plugin, player)));
+            return;
+        }
         long now = System.currentTimeMillis();
         TagDefinition selected = this.module.getSelectedTag(player);
 
@@ -123,7 +128,7 @@ public class TagsMenu extends AbstractMenu {
                 .setLore(this.buildLore(player, user, tag, now, hasAccess, isSelected));
 
             list.add(MenuItem.button()
-                .defaultState(icon, actionContext -> this.onTagClick(actionContext.getPlayer(), user, tag, now))
+                .defaultState(icon, actionContext -> this.onTagClick(actionContext.getPlayer(), user, tag))
                 .slots(FIRST_SLOT + index - fromIndex)
                 .build());
         }
@@ -213,7 +218,8 @@ public class TagsMenu extends AbstractMenu {
         return SOFT_RED.wrap(NametagsLang.MENU_NO_ACCESS.text());
     }
 
-    private void onTagClick(@NotNull Player player, @NotNull SunUser user, @NotNull TagDefinition tag, long now) {
+    private void onTagClick(@NotNull Player player, @NotNull SunUser user, @NotNull TagDefinition tag) {
+        long now = System.currentTimeMillis();
         AccessService access = this.module.getAccess();
         boolean hasAccess = access.hasAccess(player, user, tag, now);
         boolean renew = this.isRenewable(player, user, tag, now, hasAccess);
@@ -237,21 +243,29 @@ public class TagsMenu extends AbstractMenu {
             return;
         }
 
-        PurchaseResult result = this.module.purchaseTag(player, tag);
-        if (!result.isSuccess()) {
-            this.sendPurchaseError(player, tag, result);
-            return;
-        }
+        final boolean wasRenew = renew;
+        this.module.purchaseTag(player, tag).thenAccept(result -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline())
+                return;
 
-        this.module.selectTag(player, tag.getId());
+            if (!result.isSuccess()) {
+                this.sendPurchaseError(player, tag, result);
+                return;
+            }
 
-        MessageLocale message = renew ? NametagsLang.COMMAND_TAG_RENEWED
-            : tag.isSubscription() ? NametagsLang.COMMAND_TAG_SUBSCRIBED
-            : NametagsLang.COMMAND_TAG_BOUGHT;
-        this.module.sendPrefixed(message, player,
-            replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, tag::getDisplay));
+            this.module.selectTag(player, tag.getId());
 
-        this.show(this.plugin, player);
+            MessageLocale message = wasRenew ? NametagsLang.COMMAND_TAG_RENEWED
+                : tag.isSubscription() ? NametagsLang.COMMAND_TAG_SUBSCRIBED
+                : NametagsLang.COMMAND_TAG_BOUGHT;
+            this.module.sendPrefixed(message, player,
+                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, tag::getDisplay));
+
+            this.show(this.plugin, player);
+        })).exceptionally(throwable -> {
+            this.module.plugin().warn("[Nametags] Failed to purchase tag for " + player.getName() + ": " + throwable.getMessage());
+            return null;
+        });
     }
 
     /** Reports why a purchase was refused, so a short balance is not blamed on a missing economy. */

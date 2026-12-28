@@ -38,6 +38,7 @@ import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
 import su.nightexpress.sunlight.config.Lang;
 import su.nightexpress.sunlight.module.Module;
+import su.nightexpress.sunlight.user.SunUser;
 import su.nightexpress.sunlight.user.UserDataCleanup;
 import su.nightexpress.sunlight.utils.Utils;
 
@@ -383,24 +384,22 @@ public class SunlightCommandProvider extends AbstractCommandProvider {
     }
 
     private void runCleanup(final CommandSender sender, final boolean dryRun, final boolean includeSafe) {
-        this.plugin.runTaskAsync(() -> {
-            try {
-                final UserDataCleanup.Result result = this.plugin.dataHandler().cleanupUserProperties(includeSafe, dryRun);
-
-                if (!dryRun && result.rowsChanged() > 0) {
-                    this.plugin.runTask(() -> this.pruneLoadedUserProperties(includeSafe));
-                }
-
-                this.sendCleanupResult(sender, result);
-            } catch (final Exception exception) {
-                exception.printStackTrace();
-                this.plugin.runTask(() -> Lang.COMMAND_CLEANUP_FAILED.message().send(sender));
-            }
-        });
+        this.plugin.userManager().cleanupUserProperties(includeSafe, dryRun)
+                .thenAccept(result -> {
+                    if (!dryRun && result.rowsChanged() > 0) {
+                        this.plugin.runTask(() -> this.pruneLoadedUserProperties(includeSafe));
+                    }
+                    this.sendCleanupResult(sender, result);
+                })
+                .exceptionally(exception -> {
+                    exception.printStackTrace();
+                    this.plugin.runTask(() -> Lang.COMMAND_CLEANUP_FAILED.message().send(sender));
+                    return null;
+                });
     }
 
     private void pruneLoadedUserProperties(final boolean includeSafe) {
-        for (final su.nightexpress.sunlight.user.SunUser user : this.userManager().getRepository().getAll()) {
+        for (final SunUser user : this.userManager().getRepository().getAll()) {
             if (user == null)
                 continue;
 

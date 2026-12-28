@@ -426,11 +426,14 @@ public class AfkHandler {
     }
 
     private void recordAfkSession(final Player player, final long durationMs) {
-        final SunUser user = module.userManager().getOrFetch(player);
-        user.setProperty(AfkModule.AFK_TOTAL_TIME, user.getPropertyOrDefault(AfkModule.AFK_TOTAL_TIME) + durationMs);
-        user.setProperty(AfkModule.AFK_COUNT, user.getPropertyOrDefault(AfkModule.AFK_COUNT) + 1);
         this.statisticsSessions++;
         this.statisticsTotalAfkTime += Math.max(0L, durationMs);
+
+        module.userManager().getOrFetch(player).thenAccept(user -> {
+            user.setProperty(AfkModule.AFK_TOTAL_TIME, user.getPropertyOrDefault(AfkModule.AFK_TOTAL_TIME) + durationMs);
+            user.setProperty(AfkModule.AFK_COUNT, user.getPropertyOrDefault(AfkModule.AFK_COUNT) + 1);
+            user.markDirty();
+        }).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     private void playAfkEffects(final Player player, final boolean enter) {
@@ -643,10 +646,10 @@ public class AfkHandler {
     }
 
     public long getTotalAfkTime(final Player player) {
-        return module.userManager().getOrFetch(player).getPropertyOrDefault(AfkModule.AFK_TOTAL_TIME);
+        return module.userManager().getCachedOrCreate(player).getPropertyOrDefault(AfkModule.AFK_TOTAL_TIME);
     }
 
     public int getAfkCount(final Player player) {
-        return module.userManager().getOrFetch(player).getPropertyOrDefault(AfkModule.AFK_COUNT);
+        return module.userManager().getCachedOrCreate(player).getPropertyOrDefault(AfkModule.AFK_COUNT);
     }
 }

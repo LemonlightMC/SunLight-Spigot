@@ -89,11 +89,11 @@ public class EssentialModule extends Module implements EssentialProvider {
         if (this.settings.isGodEnabled()) {
             registry.register("essential_god_state", (player, payload) -> {
                 return CoreLang.STATE_ENABLED_DISALBED
-                        .get(this.userManager.getOrFetch(player).getPropertyOrDefault(GOD));
+                        .get(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(GOD));
             });
 
             registry.register("essential_god_bool", (player, payload) -> {
-                return String.valueOf(this.userManager.getOrFetch(player).getPropertyOrDefault(GOD));
+                return String.valueOf(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(GOD));
             });
         }
         if (this.settings.isInvulnerabilityEnabled()) {
@@ -122,7 +122,7 @@ public class EssentialModule extends Module implements EssentialProvider {
         if (!this.settings.isGodEnabled()) {
             return false;
         }
-        return this.userManager.getOrFetch(player).getPropertyOrDefault(GOD);
+        return this.userManager.getCachedOrCreate(player).getPropertyOrDefault(GOD);
     }
 
     @Override
@@ -130,7 +130,7 @@ public class EssentialModule extends Module implements EssentialProvider {
         if (!this.settings.isGodEnabled())
             return;
 
-        this.userManager.getOrFetch(player).setProperty(GOD, god);
+        this.userManager.getCachedOrCreate(player).setProperty(GOD, god);
     }
 
     private static final int MAX_VALUE = 20;

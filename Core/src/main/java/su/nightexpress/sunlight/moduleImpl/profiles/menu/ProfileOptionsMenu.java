@@ -103,7 +103,12 @@ public class ProfileOptionsMenu extends AbstractMenu {
     public void onPrepare(ViewerContext context, InventoryView view, Inventory inventory, List<MenuItem> list) {
         Player player = context.getPlayer();
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            this.module.userManager().getOrFetch(player).thenAccept(loaded ->
+                    this.module.plugin().runTask(() -> this.show(this.plugin, player)));
+            return;
+        }
         PlayerProfile profile = manager.findByIdOrName(player.getUniqueId(), this.profileId);
         if (profile == null) {
             return;
@@ -196,7 +201,12 @@ public class ProfileOptionsMenu extends AbstractMenu {
 
     private void onClickDelete(Player player, PlayerProfile profile) {
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            this.module.userManager().getOrFetch(player).thenAccept(loaded ->
+                    this.module.plugin().runTask(() -> this.onClickDelete(player, profile)));
+            return;
+        }
         String key = player.getUniqueId() + ":" + profile.getId();
 
         Long armedAt = this.deleteArmed.get(key);

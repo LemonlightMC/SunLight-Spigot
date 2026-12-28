@@ -138,9 +138,13 @@ public class KitsModule extends Module implements su.nightexpress.sunlight.api.p
     }
 
     private void loadData() {
-        this.plugin.runTaskAsync(() -> {
-            this.dataManager.loadData().forEach(this.dataRepository::add);
+        this.dataManager.loadData().thenAccept(data -> {
+            data.forEach(this.dataRepository::add);
             this.dataLoaded = true;
+        }).exceptionally(exception -> {
+            this.error("Failed to load kit data: " + exception.getMessage());
+            exception.printStackTrace();
+            return null;
         });
     }
 

@@ -99,7 +99,7 @@ public class GlowHandler {
   }
 
   public boolean isGlowEnabled(final Player player) {
-    return module.userManager().getOrFetch(player).getPropertyOrDefault(PROPERTY_GLOW_ENABLED);
+    return module.userManager().getOrFetch(player).join().getPropertyOrDefault(PROPERTY_GLOW_ENABLED);
   }
 
   /**
@@ -139,7 +139,7 @@ public class GlowHandler {
   }
 
   private GlowEffect loadPersistedEffect(final Player player) {
-    final String str = module.userManager().getOrFetch(player).getPropertyOrDefault(PROPERTY_GLOW);
+    final String str = module.userManager().getOrFetch(player).join().getPropertyOrDefault(PROPERTY_GLOW);
     final GlowEffect parsed = GlowEffect.parse(str);
     if (parsed == null) {
       return null;
@@ -172,12 +172,12 @@ public class GlowHandler {
 
     final GlowEffect effective = event.getNewEffect();
     if (effective == null) {
-      module.userManager().getOrFetch(player).removeProperty(PROPERTY_GLOW);
+      module.userManager().getOrFetch(player).join().removeProperty(PROPERTY_GLOW);
       this.clearGlow(player);
       return;
     }
     currentEffects.put(player.getUniqueId(), effective);
-    module.userManager().getOrFetch(player).setProperty(PROPERTY_GLOW, effective.encode());
+    module.userManager().getOrFetch(player).join().setProperty(PROPERTY_GLOW, effective.encode());
     this.applyGlow(player, effective);
   }
 
@@ -193,7 +193,7 @@ public class GlowHandler {
   }
 
   public boolean setGlowEnabled(final Player player, final boolean enabled) {
-    module.userManager().getOrFetch(player).setProperty(PROPERTY_GLOW_ENABLED, enabled);
+    module.userManager().getOrFetch(player).join().setProperty(PROPERTY_GLOW_ENABLED, enabled);
     if (enabled) {
       final GlowEffect effect = this.getEffectiveEffect(player);
       if (effect == null) {
@@ -327,7 +327,7 @@ public class GlowHandler {
   }
 
   public Map<String, GlowEffect> getPresets(final Player player) {
-    final String raw = module.userManager().getOrFetch(player).getPropertyOrDefault(PROPERTY_GLOW_PRESETS);
+    final String raw = module.userManager().getOrFetch(player).join().getPropertyOrDefault(PROPERTY_GLOW_PRESETS);
     if (raw == null || raw.isBlank()) {
       return Map.of();
     }
@@ -375,7 +375,7 @@ public class GlowHandler {
 
   private void writePresets(final Player player, final Map<String, GlowEffect> presets) {
     if (presets.isEmpty()) {
-      module.userManager().getOrFetch(player).removeProperty(PROPERTY_GLOW_PRESETS);
+      module.userManager().getOrFetch(player).join().removeProperty(PROPERTY_GLOW_PRESETS);
       return;
     }
     final StringBuilder builder = new StringBuilder();
@@ -385,7 +385,7 @@ public class GlowHandler {
       }
       builder.append(effect.encode());
     }
-    module.userManager().getOrFetch(player).setProperty(PROPERTY_GLOW_PRESETS, builder.toString());
+    module.userManager().getOrFetch(player).join().setProperty(PROPERTY_GLOW_PRESETS, builder.toString());
   }
 
   /**

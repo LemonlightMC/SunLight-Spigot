@@ -160,7 +160,8 @@ public class PlaytimeMilestoneHandler {
             return claimed;
         }
 
-        final SunUser user = module.userManager().getOrFetch(player);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        final SunUser user = module.userManager().getOrFetch(player).join();
         if (user == null) {
             return 0;
         }

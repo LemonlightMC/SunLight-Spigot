@@ -160,7 +160,8 @@ public class FriendsUserInterface {
       return false;
     }
 
-    final SunUser senderUser = module.userManager().getOrFetch(sender);
+    // Sync boundary: FriendsProvider.sendRequest is synchronous.
+    final SunUser senderUser = module.userManager().getOrFetch(sender).join();
 
     if (!checkRequestCooldown(sender, senderUser)) {
       return false;
@@ -175,7 +176,8 @@ public class FriendsUserInterface {
       return false;
     }
 
-    final SunUser targetUser = module.userManager().getOrFetch(target);
+    // Sync boundary: FriendsProvider.sendRequest is synchronous.
+    final SunUser targetUser = module.userManager().getOrFetch(target).join();
 
     final PreFriendRequestEvent pre = new PreFriendRequestEvent(senderUser, targetUser);
     module.plugin().getPluginManager().callEvent(pre);

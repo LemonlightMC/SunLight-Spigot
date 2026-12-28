@@ -5,6 +5,7 @@ import su.nightexpress.nightcore.db.statement.condition.Operator;
 import su.nightexpress.nightcore.db.statement.condition.Wheres;
 import su.nightexpress.nightcore.db.table.Table;
 import su.nightexpress.sunlight.data.DataHandler;
+import su.nightexpress.nightcore.db.AbstractDatabaseManager;
 
 import java.util.List;
 import java.util.UUID;
@@ -38,21 +39,21 @@ public class MailDataManager {
                         COLUMN_DATE)
                 .build();
 
-        this.dataHandler.createTable(this.mailsTable);
+        this.dataHandler.createTable(this.mailsTable).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
-    public List<MailData> getMails(UUID recipientId) {
-        return this.dataHandler.selectWhere(this.mailsTable, MailQueries.SELECT_MAILS,
+    public CompletableFuture<List<MailData>> getMails(UUID recipientId) {
+        return this.dataHandler.select(this.mailsTable, MailQueries.SELECT_MAILS,
                 Wheres.whereUUID(COLUMN_RECIPIENT_ID, o -> recipientId));
     }
 
-    public void insertMail(MailData mail) {
-        this.dataHandler.runDb(() -> this.dataHandler.insert(this.mailsTable, MailQueries.INSERT_MAIL, mail));
+    public CompletableFuture<Void> insertMail(MailData mail) {
+        return this.dataHandler.insert(this.mailsTable, MailQueries.INSERT_MAIL, mail);
     }
 
-    public void deleteMails(UUID recipientId) {
-        this.dataHandler.runDb(() -> this.dataHandler.delete(this.mailsTable,
-                Wheres.whereUUID(COLUMN_RECIPIENT_ID, o -> recipientId)));
+    public CompletableFuture<Void> deleteMails(UUID recipientId) {
+        return this.dataHandler.delete(this.mailsTable,
+                Wheres.whereUUID(COLUMN_RECIPIENT_ID, o -> recipientId));
     }
 
     public void purgeOldEntries(long expiryMillis) {
@@ -60,7 +61,8 @@ public class MailDataManager {
             return;
 
         long deadline = System.currentTimeMillis() - expiryMillis;
-        this.dataHandler.runDb(() -> this.dataHandler.delete(this.mailsTable,
-                Wheres.where(COLUMN_DATE, Operator.SMALLER, o -> deadline)));
+        this.dataHandler.delete(this.mailsTable,
+                Wheres.where(COLUMN_DATE, Operator.SMALLER, o -> deadline))
+                .whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 }

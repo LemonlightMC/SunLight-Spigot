@@ -17,7 +17,7 @@ public final class SettingsAccess {
     }
 
     public static AudienceMode mode(SunLightPlugin plugin, Player player, UserProperty<String> property) {
-        SunUser user = plugin.userManager().getOrFetch(player);
+        SunUser user = plugin.userManager().getCachedOrCreate(player);
         return AudienceMode.byId(user.getPropertyOrDefault(property));
     }
 
@@ -34,7 +34,7 @@ public final class SettingsAccess {
     public static boolean allows(SunLightPlugin plugin, Player receiver, Player sender,
                                  UserProperty<String> property, UserProperty<Boolean> fallback) {
         if (!isEnabled(plugin)) {
-            return plugin.userManager().getOrFetch(receiver).getPropertyOrDefault(fallback);
+            return plugin.userManager().getCachedOrCreate(receiver).getPropertyOrDefault(fallback);
         }
         return allows(plugin, receiver, sender, property);
     }
@@ -44,7 +44,7 @@ public final class SettingsAccess {
     }
 
     public static void setMode(SunLightPlugin plugin, Player player, UserProperty<String> property, AudienceMode mode) {
-        setMode(plugin.userManager().getOrFetch(player), property, mode);
+        setMode(plugin.userManager().getCachedOrCreate(player), property, mode);
     }
 
     public static void setMode(SunUser user, UserProperty<String> property, AudienceMode mode) {

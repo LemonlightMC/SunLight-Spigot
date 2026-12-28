@@ -26,14 +26,14 @@ public class PlaytimeDayDataManager {
         this.dataHandler = dataHandler;
     }
 
-    public void init() {
-        this.table = Table.builder(this.dataHandler.getTablePrefix() + "_playtime_days")
+    public CompletableFuture<Void> init() {
+        this.table = Table.builder(this.dataHandler.tablePrefix() + "_playtime_days")
                 .withColumn(PlaytimeDayColumns.PLAYER_ID, PlaytimeDayColumns.DAY, PlaytimeDayColumns.MILLIS)
                 .build();
-        this.dataHandler.createTable(this.table);
+        return this.dataHandler.createTable(this.table);
     }
 
-    public List<PlaytimeDay> load(UUID playerId) {
+    public CompletableFuture<List<PlaytimeDay>> load(UUID playerId) {
         Wheres<Object> wheres = Wheres.whereUUID(PlaytimeDayColumns.PLAYER_ID, o -> playerId);
         return this.dataHandler.selectWhere(this.table,
                 SelectStatement.builder(PlaytimeDayQueries.ROW_MAPPER).build(), wheres);
@@ -43,7 +43,7 @@ public class PlaytimeDayDataManager {
      * Rows of every player on or after {@code fromDay}. One query serves the
      * whole leaderboard, which is why it is not split per player.
      */
-    public List<PlaytimeDay> loadSince(long fromDay) {
+    public CompletableFuture<List<PlaytimeDay>> loadSince(long fromDay) {
         Wheres<Object> wheres = Wheres.where(PlaytimeDayColumns.DAY, Operator.GREATER_OR_EQUAL, o -> fromDay);
         return this.dataHandler.selectWhere(this.table,
                 SelectStatement.builder(PlaytimeDayQueries.ROW_MAPPER).build(), wheres);

@@ -33,7 +33,8 @@ public class GreetingsListener extends AbstractListener<SunLightPlugin> {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onJoin(final PlayerJoinEvent event) {
-        final boolean isFirstJoin = module.userManager().getOrFetch(event.getPlayer()).isFirstTimeJoined();
+        // Synchronous Bukkit event boundary: join message must be set during the event.
+        final boolean isFirstJoin = module.userManager().getOrFetch(event.getPlayer()).join().isFirstTimeJoined();
 
         NightComponent message = module.getMessage(event.getPlayer(),
                 isFirstJoin ? GreetingMessageType.FIRST_JOIN : GreetingMessageType.JOIN);

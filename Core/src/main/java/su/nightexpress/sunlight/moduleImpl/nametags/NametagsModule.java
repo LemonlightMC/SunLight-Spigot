@@ -38,6 +38,7 @@ import su.nightexpress.sunlight.utils.EconomyUtils;
 import su.nightexpress.sunlight.utils.Utils;
 
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Owns the nametag feature and wires its collaborators together.
@@ -344,13 +345,17 @@ public class NametagsModule extends Module implements NametagsProvider {
 
         long now = System.currentTimeMillis();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            SunUser user = this.userManager.getOrFetch(player);
-            Set<String> expired = this.access.sweepExpired(user, now);
-            if (expired.isEmpty())
-                continue;
+            this.userManager.getOrFetch(player).thenAccept(user -> {
+                Set<String> expired = this.access.sweepExpired(user, now);
+                if (expired.isEmpty())
+                    return;
 
-            this.notifyExpired(player, expired);
-            this.nameplates.recompute(player);
+                this.notifyExpired(player, expired);
+                this.nameplates.recompute(player);
+            }).exceptionally(throwable -> {
+                this.plugin.warn("[Nametags] Failed to sweep expired tags for " + player.getName() + ": " + throwable.getMessage());
+                return null;
+            });
         }
     }
 
@@ -432,23 +437,23 @@ public class NametagsModule extends Module implements NametagsProvider {
     /**
      * Buys or subscribes to a tag on the player's behalf, firing
      * {@link PlayerTagPurchaseEvent} on success.
-     *
-     * @return {@link PurchaseResult#SUCCESS} or the reason the purchase was refused
      */
-    public @NotNull PurchaseResult purchaseTag(@NotNull Player player,
+    public @NotNull CompletableFuture<PurchaseResult> purchaseTag(@NotNull Player player,
             @NotNull TagDefinition tag) {
-        PurchaseResult result = this.access.purchase(player, tag);
-        if (!result.isSuccess())
+        return this.access.purchase(player, tag).thenApply(result -> {
+            if (!result.isSuccess())
+                return result;
+
+            boolean bypassCost = EconomyUtils.hasBypass(player, NametagsPerms.BYPASS_COST);
+            this.userManager.getCached(player.getUniqueId()).ifPresent(user -> {
+                var grant = this.access.getGrant(user, tag.getId());
+                if (grant != null) {
+                    this.plugin.getPluginManager().callEvent(new PlayerTagPurchaseEvent(player, tag,
+                            (bypassCost || !tag.hasPrice()) ? 0D : tag.getPrice(), grant.getExpiresAt()));
+                }
+            });
             return result;
-
-        boolean bypassCost = EconomyUtils.hasBypass(player, NametagsPerms.BYPASS_COST);
-
-        var grant = this.access.getGrant(this.userManager.getOrFetch(player), tag.getId());
-        if (grant != null) {
-            this.plugin.getPluginManager().callEvent(new PlayerTagPurchaseEvent(player, tag,
-                    (bypassCost || !tag.hasPrice()) ? 0D : tag.getPrice(), grant.getExpiresAt()));
-        }
-        return result;
+        });
     }
 
     @Override
@@ -464,7 +469,8 @@ public class NametagsModule extends Module implements NametagsProvider {
 
     @Override
     public boolean selectTag(@NotNull Player player, @Nullable String tagId) {
-        return this.selectTag(this.userManager.getOrFetch(player), tagId);
+        SunUser user = this.resolveUser(player);
+        return user != null && this.selectTag(user, tagId);
     }
 
     public boolean selectTag(@NotNull SunUser user, @Nullable String tagId) {
@@ -510,16 +516,22 @@ public class NametagsModule extends Module implements NametagsProvider {
     }
 
     public @Nullable TagDefinition getSelectedTag(@NotNull Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCached(player.getUniqueId()).orElse(null);
+        if (user == null)
+            return null;
         return this.catalog.getTag(user.getPropertyOrDefault(NametagsProperties.TAG));
     }
 
     public @Nullable String getSelectedProfileId(@NotNull Player player) {
-        return this.userManager.getOrFetch(player).getPropertyOrDefault(NametagsProperties.PROFILE);
+        return this.userManager.getCached(player.getUniqueId())
+                .map(user -> user.getPropertyOrDefault(NametagsProperties.PROFILE))
+                .orElse(null);
     }
 
     public boolean selectProfile(@NotNull Player player, @Nullable String profileId) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.resolveUser(player);
+        if (user == null)
+            return false;
         if (profileId == null || profileId.isBlank()) {
             user.removeProperty(NametagsProperties.PROFILE);
             this.nameplates.recompute(player);
@@ -539,11 +551,15 @@ public class NametagsModule extends Module implements NametagsProvider {
     }
 
     public @Nullable String getSelectedRankId(@NotNull Player player) {
-        return this.userManager.getOrFetch(player).getPropertyOrDefault(NametagsProperties.RANK);
+        return this.userManager.getCached(player.getUniqueId())
+                .map(user -> user.getPropertyOrDefault(NametagsProperties.RANK))
+                .orElse(null);
     }
 
     public boolean selectRank(@NotNull Player player, @Nullable String rankId) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.resolveUser(player);
+        if (user == null)
+            return false;
         if (rankId == null || rankId.isBlank()) {
             user.removeProperty(NametagsProperties.RANK);
             this.nameplates.recompute(player);
@@ -561,7 +577,13 @@ public class NametagsModule extends Module implements NametagsProvider {
     @Override
     public boolean hasAccess(@NotNull Player player, @NotNull String tagId) {
         TagDefinition tag = this.catalog.getTag(tagId);
-        return tag != null && this.access.hasAccess(player, tag);
+        if (tag == null)
+            return false;
+        SunUser user = this.userManager.getCached(player.getUniqueId()).orElse(null);
+        if (user != null)
+            return this.access.hasAccess(player, user, tag, System.currentTimeMillis());
+        // Sync provider boundary: unavoidable when user is not cached.
+        return this.access.hasAccess(player, tag);
     }
 
     @Override
@@ -570,7 +592,9 @@ public class NametagsModule extends Module implements NametagsProvider {
         if (tag == null)
             return false;
 
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.resolveUser(player);
+        if (user == null)
+            return false;
         boolean granted = this.access.grant(user, tag, System.currentTimeMillis());
         if (granted)
             this.nameplates.recompute(player);
@@ -579,11 +603,25 @@ public class NametagsModule extends Module implements NametagsProvider {
 
     @Override
     public boolean revokeTag(@NotNull Player player, @NotNull String tagId) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.resolveUser(player);
+        if (user == null)
+            return false;
         boolean revoked = this.access.revoke(user, Utils.lowercase(tagId));
         if (revoked)
             this.nameplates.recompute(player);
         return revoked;
+    }
+
+    /**
+     * Resolves a user for sync provider/menu paths. Prefers cache; falls back to a
+     * blocking fetch only at this sync boundary when the cache is cold.
+     */
+    private @Nullable SunUser resolveUser(@NotNull Player player) {
+        SunUser cached = this.userManager.getCached(player.getUniqueId()).orElse(null);
+        if (cached != null)
+            return cached;
+        // Sync boundary (provider API / menu): unavoidable when cache is cold.
+        return this.userManager.getOrFetch(player).join();
     }
 
     @Override

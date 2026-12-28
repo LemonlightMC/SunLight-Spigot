@@ -176,12 +176,12 @@ public class ChatModule extends Module implements ChatProvider {
     @Override
     public void registerPlaceholders(PlaceholderRegistry registry) {
         registry.register("chat_conversations_state", (player, payload) -> {
-            return CoreLang.STATE_ENABLED_DISALBED.get(this.userManager.getOrFetch(player).getPropertyOrDefault(
+            return CoreLang.STATE_ENABLED_DISALBED.get(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(
                     ChatProperties.CONVERSATIONS));
         });
 
         registry.register("chat_conversations_bool", (player, payload) -> {
-            return String.valueOf(this.userManager.getOrFetch(player).getPropertyOrDefault(
+            return String.valueOf(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(
                     ChatProperties.CONVERSATIONS));
         });
     }
@@ -362,7 +362,7 @@ public class ChatModule extends Module implements ChatProvider {
     }
 
     public UserChatCache getChatCache(Player player) {
-        return this.userManager.getOrFetch(player).getCacheOrCreate(UserChatCache.class, UserChatCache::new);
+        return this.userManager.getCachedOrCreate(player).getCacheOrCreate(UserChatCache.class, UserChatCache::new);
     }
 
     public ChannelRepository getChannelRepository() {
@@ -457,7 +457,7 @@ public class ChatModule extends Module implements ChatProvider {
         UserProperty<Boolean> property = ChatProperties.getSpyInfoProperty(type);
 
         return this.plugin.getServer().getOnlinePlayers().stream()
-                .filter(player -> this.userManager.getOrFetch(player).getPropertyOrDefault(property))
+                .filter(player -> this.userManager.getCachedOrCreate(player).getPropertyOrDefault(property))
                 .collect(Collectors.toSet());
     }
 
@@ -472,7 +472,7 @@ public class ChatModule extends Module implements ChatProvider {
 
         this.getSpies(spyType).forEach(spy -> Players.sendMessage(spy, formatted));
 
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
         if (this.spyLogger != null && user.getPropertyOrDefault(ChatProperties.getSpyLogProperty(spyType))) {
             this.spyLogger.addEntry(formatted);
         }
@@ -618,15 +618,14 @@ public class ChatModule extends Module implements ChatProvider {
     }
 
     private void storeMail(Player sender, UserInfo recipient, String message) {
-        CompletableFuture.supplyAsync(() -> {
-            List<MailData> inbox = this.mailDataManager.getMails(recipient.id());
+        this.mailDataManager.getMails(recipient.id()).thenCompose(inbox -> {
             int max = this.settings.getMailMaxInbox();
-            if (max > 0 && inbox.size() >= max)
-                return false;
+            if (max > 0 && inbox.size() >= max) {
+                return CompletableFuture.completedFuture(false);
+            }
 
-            this.mailDataManager.insertMail(new MailData(UUID.randomUUID(), sender.getUniqueId(), sender.getName(),
-                    recipient.id(), message, System.currentTimeMillis()));
-            return true;
+            return this.mailDataManager.insertMail(new MailData(UUID.randomUUID(), sender.getUniqueId(), sender.getName(),
+                    recipient.id(), message, System.currentTimeMillis())).thenApply(ignored -> true);
         }).thenAcceptAsync(stored -> {
             if (stored) {
                 this.sendPrefixed(ChatLang.MAIL_SEND_SUCCESS, sender,
@@ -643,17 +642,14 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return false;
 
-        this.dataHandler.supplyDb(() -> this.mailDataManager.getMails(player.getUniqueId()))
+        this.mailDataManager.getMails(player.getUniqueId())
                 .thenAcceptAsync(mails -> {
                     if (mails.isEmpty()) {
                         this.sendPrefixed(ChatLang.MAIL_READ_EMPTY, player);
                         return;
                     }
                     this.printMails(player, mails);
-                    this.dataHandler.runDb(() -> {
-                        if (this.mailDataManager != null)
-                            this.mailDataManager.deleteMails(player.getUniqueId());
-                    }).whenComplete(Utils::printStacktrace);
+                    this.mailDataManager.deleteMails(player.getUniqueId()).whenComplete(Utils::printStacktrace);
                 }, this.plugin::runTask).whenComplete(Utils::printStacktrace);
         return true;
     }
@@ -662,7 +658,7 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return;
 
-        this.dataHandler.runDb(() -> this.mailDataManager.deleteMails(player.getUniqueId()))
+        this.mailDataManager.deleteMails(player.getUniqueId())
                 .thenRunAsync(() -> this.sendPrefixed(ChatLang.MAIL_CLEAR_DONE, player), this.plugin::runTask)
                 .whenComplete(Utils::printStacktrace);
     }
@@ -671,7 +667,7 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return;
 
-        this.dataHandler.supplyDb(() -> this.mailDataManager.getMails(player.getUniqueId()))
+        this.mailDataManager.getMails(player.getUniqueId())
                 .thenAcceptAsync(mails -> {
                     if (mails.isEmpty())
                         return;
@@ -679,10 +675,7 @@ public class ChatModule extends Module implements ChatProvider {
                     this.printMails(player, mails);
                     this.sendPrefixed(ChatLang.MAIL_NOTIFY, player,
                             builder -> builder.with(SLPlaceholders.GENERIC_AMOUNT, () -> String.valueOf(mails.size())));
-                    this.dataHandler.runDb(() -> {
-                        if (this.mailDataManager != null)
-                            this.mailDataManager.deleteMails(player.getUniqueId());
-                    }).whenComplete(Utils::printStacktrace);
+                    this.mailDataManager.deleteMails(player.getUniqueId()).whenComplete(Utils::printStacktrace);
                 }, this.plugin::runTask).whenComplete(Utils::printStacktrace);
     }
 
@@ -839,12 +832,16 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return false;
 
-        return this.userManager.getOrFetch(recipientId)
-                .map(recipient -> {
-                    this.sendMail(sender, new UserInfo(recipientId, recipient.getName()), message);
-                    return true;
-                })
-                .orElse(false);
+        Optional<SunUser> cached = this.userManager.getCached(recipientId);
+        if (cached.isPresent()) {
+            this.sendMail(sender, new UserInfo(recipientId, cached.get().getName()), message);
+            return true;
+        }
+
+        this.userManager.getOrFetch(recipientId).thenAccept(opt -> opt.ifPresent(recipient -> {
+            this.plugin.runTask(() -> this.sendMail(sender, new UserInfo(recipientId, recipient.getName()), message));
+        })).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
+        return true;
     }
 
     @Override
@@ -852,7 +849,8 @@ public class ChatModule extends Module implements ChatProvider {
         if (this.mailDataManager == null)
             return List.of();
 
-        return this.mailDataManager.getMails(recipientId).stream()
+        // Synchronous API boundary: caller expects an immediate value.
+        return this.mailDataManager.getMails(recipientId).join().stream()
                 .map(mail -> new MailHandle(mail.getId(), mail.getSenderId(), mail.getSenderName(), mail.getMessage(),
                         mail.getDateCreated()))
                 .toList();
@@ -867,7 +865,7 @@ public class ChatModule extends Module implements ChatProvider {
         }
 
         if (this.mailDataManager != null)
-            this.mailDataManager.deleteMails(playerId);
+            this.mailDataManager.deleteMails(playerId).whenComplete(Utils::printStacktrace);
     }
 
     @Override
@@ -881,14 +879,14 @@ public class ChatModule extends Module implements ChatProvider {
 
     @Override
     public boolean isConversationsEnabled(@NotNull UUID playerId) {
-        return this.userManager.getOrFetch(playerId)
+        return this.userManager.getCached(playerId)
                 .map(user -> user.getPropertyOrDefault(ChatProperties.CONVERSATIONS))
                 .orElse(true);
     }
 
     @Override
     public void setConversationsEnabled(@NotNull Player player, boolean enabled) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
         user.setProperty(ChatProperties.CONVERSATIONS, enabled);
         if (SettingsAccess.isEnabled(this.plugin)) {
             SettingsAccess.setEnabled(user, SettingsProperties.PM_MODE, enabled);
@@ -897,14 +895,14 @@ public class ChatModule extends Module implements ChatProvider {
 
     @Override
     public boolean isMentionsEnabled(@NotNull UUID playerId) {
-        return this.userManager.getOrFetch(playerId)
+        return this.userManager.getCached(playerId)
                 .map(user -> user.getPropertyOrDefault(ChatProperties.MENTIONS))
                 .orElse(true);
     }
 
     @Override
     public void setMentionsEnabled(@NotNull Player player, boolean enabled) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
         user.setProperty(ChatProperties.MENTIONS, enabled);
         if (SettingsAccess.isEnabled(this.plugin)) {
             SettingsAccess.setEnabled(user, SettingsProperties.MENTIONS_MODE, enabled);

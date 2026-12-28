@@ -18,7 +18,8 @@ public class PlaytimeProviderImpl implements PlaytimeProvider {
 
   @Override
   public long getPlaytime(final UUID playerId, final String period) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0L : module.getEffectivePlaytime(user, PlaytimePeriod.fromString(period));
   }
 
@@ -29,19 +30,22 @@ public class PlaytimeProviderImpl implements PlaytimeProvider {
 
   @Override
   public long getSessionPlaytime(final UUID playerId) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0L : module.getSessionPlaytime(user);
   }
 
   @Override
   public int getDailyStreak(final UUID playerId) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0 : module.getDailyStreak(user);
   }
 
   @Override
   public int getWeeklyStreak(final UUID playerId) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0 : module.getWeeklyStreak(user);
   }
 
@@ -65,19 +69,22 @@ public class PlaytimeProviderImpl implements PlaytimeProvider {
 
   @Override
   public int getDaysPlayed(final UUID playerId) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0 : module.getDaysPlayed(user);
   }
 
   @Override
   public long getFirstPlayedDay(final UUID playerId) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0L : module.getFirstPlayedDay(user);
   }
 
   @Override
   public long getLastPlayedDay(final UUID playerId) {
-    final SunUser user = module.userManager().getOrFetch(playerId).orElse(null);
+    // Sync boundary: synchronous API/caller requires a resolved user here.
+    final SunUser user = module.userManager().getOrFetch(playerId).join().orElse(null);
     return user == null ? 0L : module.getLastPlayedDay(user);
   }
 

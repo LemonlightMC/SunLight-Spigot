@@ -48,25 +48,25 @@ public class PhantomsModule extends Module implements PhantomsProvider {
     @Override
     public void registerPlaceholders(PlaceholderRegistry registry) {
         registry.register("phantoms_antiphantom_state", (player, payload) -> {
-            return CoreLang.STATE_YES_NO.get(this.userManager.getOrFetch(player).getPropertyOrDefault(
+            return CoreLang.STATE_YES_NO.get(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(
                     PhantomsProperties.ANTI_PHANTOM));
         });
     }
 
     @Override
     public boolean isPhantomSpawnPrevented(@NotNull Player player) {
-        return this.userManager.getOrFetch(player).getPropertyOrDefault(PhantomsProperties.ANTI_PHANTOM);
+        return this.userManager.getCachedOrCreate(player).getPropertyOrDefault(PhantomsProperties.ANTI_PHANTOM);
     }
 
     @Override
     public void setPhantomSpawnPrevented(@NotNull Player player, boolean prevented) {
-        this.userManager.getOrFetch(player).setProperty(PhantomsProperties.ANTI_PHANTOM, prevented);
+        this.userManager.getCachedOrCreate(player).setProperty(PhantomsProperties.ANTI_PHANTOM, prevented);
     }
 
     private void resetRestTime() {
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             try {
-                SunUser user = plugin.userManager().getOrFetch(player);
+                SunUser user = this.userManager.getCachedOrCreate(player);
                 if (!user.getPropertyOrDefault(PhantomsProperties.ANTI_PHANTOM))
                     continue;
 

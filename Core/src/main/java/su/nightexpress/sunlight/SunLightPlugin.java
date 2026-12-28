@@ -80,6 +80,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         api = this;
     }
 
+    @SuppressWarnings("deprecation")
     @Override
 
     protected PluginDetails getDefaultDetails() {
@@ -142,7 +143,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         if (freshDataHandler) {
             try {
                 this.dataHandler = new DataHandler(this);
-                this.dataHandler.setup();
+                this.dataHandler.load();
             } catch (Exception exception) {
                 this.error("Database setup failed, disabling plugin: " + exception.getMessage());
                 exception.printStackTrace();
@@ -154,7 +155,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         if (freshUserManager) {
             try {
                 this.userManager = new UserManager(this, this.dataHandler);
-                this.userManager.setup();
+                this.userManager.load();
             } catch (Exception exception) {
                 this.error("User manager setup failed, disabling plugin: " + exception.getMessage());
                 exception.printStackTrace();
@@ -259,6 +260,7 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         super.onShutdown();
     }
 
+    @SuppressWarnings("deprecation")
     private void setupInternalNMS() {
         if (Version.isBehind(Version.MC_1_21)) {
             this.error("Your server version is not supported. Some of the features will be disabled.");

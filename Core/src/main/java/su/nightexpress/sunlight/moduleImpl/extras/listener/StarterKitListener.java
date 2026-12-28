@@ -58,15 +58,17 @@ public class StarterKitListener extends su.nightexpress.nightcore.manager.Abstra
             return;
         }
 
-        if (this.settings.isFirstJoinOnly() && !this.plugin.userManager().getOrFetch(player).isFirstTimeJoined()) {
-            return;
-        }
-
-        Bukkit.getScheduler().runTask(this.plugin, () -> {
-            if (!player.isOnline())
+        this.plugin.userManager().getOrFetch(player).thenAccept(user -> {
+            if (this.settings.isFirstJoinOnly() && !user.isFirstTimeJoined()) {
                 return;
-            this.giveStarterKit(player);
-        });
+            }
+
+            this.plugin.runTask(() -> {
+                if (!player.isOnline())
+                    return;
+                this.giveStarterKit(player);
+            });
+        }).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     private void giveStarterKit(final Player player) {

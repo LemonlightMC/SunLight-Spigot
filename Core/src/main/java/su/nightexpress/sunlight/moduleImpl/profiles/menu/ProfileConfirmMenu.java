@@ -94,7 +94,12 @@ public class ProfileConfirmMenu extends AbstractMenu {
     public void onPrepare(ViewerContext context, InventoryView view, Inventory inventory, List<MenuItem> list) {
         Player player = context.getPlayer();
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            this.module.userManager().getOrFetch(player).thenAccept(loaded ->
+                    this.module.plugin().runTask(() -> this.show(this.plugin, player)));
+            return;
+        }
 
         PlayerProfile from = manager.getActive(player.getUniqueId(), user);
         PlayerProfile to = manager.findByIdOrName(player.getUniqueId(), this.profileId);

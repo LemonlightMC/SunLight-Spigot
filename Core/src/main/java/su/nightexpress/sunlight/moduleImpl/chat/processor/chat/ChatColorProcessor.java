@@ -31,7 +31,7 @@ public class ChatColorProcessor implements ChatProcessor<ChatContext> {
             return;
         }
 
-        SunUser user = module.userManager().getOrFetch(player);
+        SunUser user = module.userManager().getCachedOrCreate(player);
         String message = context.getMessage();
         if (message == null || message.isBlank()) {
             return;

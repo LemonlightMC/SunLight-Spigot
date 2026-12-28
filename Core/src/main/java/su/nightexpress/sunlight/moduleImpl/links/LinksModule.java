@@ -492,37 +492,43 @@ public class LinksModule extends Module implements LinksProvider {
         // rewards.
         link.markSeen(player.getUniqueId());
 
-        if (commandsEnabled && link.hasFirstReward() && this.claimReward(player, link)) {
-            this.sendPrefixed(LinksLang.FIRST_REWARD_NOTIFY, player, replacer -> replacer.with(link.placeholders()));
-        }
+        java.util.concurrent.CompletableFuture<Boolean> rewardFuture = (commandsEnabled && link.hasFirstReward())
+                ? this.claimReward(player, link)
+                : java.util.concurrent.CompletableFuture.completedFuture(false);
 
-        // Clicks are batched to disk by the async saver; a synchronous config write on
-        // every click
-        // would stall the main thread.
-        link.addClick();
+        rewardFuture.thenAccept(claimedReward -> this.plugin.runTask(() -> {
+            if (claimedReward) {
+                this.executeCommands(player, link, link.getFirstRewardCommands());
+                this.sendPrefixed(LinksLang.FIRST_REWARD_NOTIFY, player, replacer -> replacer.with(link.placeholders()));
+            }
 
-        this.playFeedback(player, link);
-        this.sendLink(player, link);
+            // Clicks are batched to disk by the async saver; a synchronous config write on
+            // every click
+            // would stall the main thread.
+            link.addClick();
+
+            this.playFeedback(player, link);
+            this.sendLink(player, link);
+        })).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     /**
      * Grants the link's first-click reward if the player never claimed it.
      *
-     * @return {@code true} when the reward was granted by this call.
+     * @return future resolved with {@code true} when the reward was granted by this call.
      */
-    private boolean claimReward(@NotNull Player player, @NotNull Link link) {
-        SunUser user = this.userManager.getOrFetch(player);
+    private java.util.concurrent.CompletableFuture<Boolean> claimReward(@NotNull Player player, @NotNull Link link) {
+        return this.userManager.getOrFetch(player).thenApply(user -> {
+            // Copy-on-write: the default instance is shared, so it must never be mutated in
+            // place.
+            Set<String> claimed = new HashSet<>(user.getPropertyOrDefault(LinksProperties.CLAIMED_REWARDS));
+            if (!claimed.add(link.getId())) {
+                return false;
+            }
 
-        // Copy-on-write: the default instance is shared, so it must never be mutated in
-        // place.
-        Set<String> claimed = new HashSet<>(user.getPropertyOrDefault(LinksProperties.CLAIMED_REWARDS));
-        if (!claimed.add(link.getId())) {
-            return false;
-        }
-
-        user.setProperty(LinksProperties.CLAIMED_REWARDS, claimed);
-        this.executeCommands(player, link, link.getFirstRewardCommands());
-        return true;
+            user.setProperty(LinksProperties.CLAIMED_REWARDS, claimed);
+            return true;
+        });
     }
 
     public long getCooldownLeftMillis(@NotNull Player player, @NotNull Link link) {

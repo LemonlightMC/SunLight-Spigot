@@ -42,13 +42,13 @@ public class FreezeModule extends Module implements FreezeProvider {
     @Override
     public void registerPlaceholders(PlaceholderRegistry registry) {
         registry.register("freeze_state", (player, payload) -> {
-            return CoreLang.STATE_YES_NO.get(this.userManager.getOrFetch(player).getPropertyOrDefault(FROZEN));
+            return CoreLang.STATE_YES_NO.get(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(FROZEN));
         });
     }
 
     @Override
     public boolean isFrozen(Player player) {
-        SunUser user = this.plugin.userManager().getOrFetch(player);
+        SunUser user = this.plugin.userManager().getCachedOrCreate(player);
         return user.getPropertyOrDefault(FROZEN);
     }
 
@@ -59,7 +59,7 @@ public class FreezeModule extends Module implements FreezeProvider {
         if (event.isCancelled())
             return;
 
-        SunUser user = this.plugin.userManager().getOrFetch(player);
+        SunUser user = this.plugin.userManager().getCachedOrCreate(player);
         user.setProperty(FROZEN, frozen);
         user.markDirty();
     }

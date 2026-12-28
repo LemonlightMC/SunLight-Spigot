@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.moduleImpl.bans.command;
 
+import java.net.InetAddress;
 import java.util.concurrent.CompletableFuture;
 
 import org.bukkit.command.CommandSender;
@@ -43,7 +44,8 @@ public class AltsCommandProvider extends CommandProvider<BansModule> {
                 return CompletableFuture.completedFuture(null);
             }
 
-            return this.module.userManager().loadInetAddress(profile.id()).thenCompose(address -> {
+            return this.module.userManager().loadInetAddress(profile.id()).thenCompose(addressOpt -> {
+                final InetAddress address = addressOpt.orElse(null);
                 if (address == null) {
                     this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                     return CompletableFuture.completedFuture(null);

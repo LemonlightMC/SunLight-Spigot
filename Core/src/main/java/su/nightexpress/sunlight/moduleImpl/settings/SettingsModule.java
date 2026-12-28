@@ -310,7 +310,7 @@ public class SettingsModule extends Module {
     }
 
     public void handleSettingChange(Player player, SettingDefinition setting) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
         UserProperty<?> property = setting.property();
 
         if (property == SettingsProperties.PM_MODE) {
@@ -343,7 +343,7 @@ public class SettingsModule extends Module {
     }
 
     public void applyPersistentEffects(Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
 
         // Only touch a setting that has actually been chosen, so joining does not
         // override effects granted by other plugins for players who never used this

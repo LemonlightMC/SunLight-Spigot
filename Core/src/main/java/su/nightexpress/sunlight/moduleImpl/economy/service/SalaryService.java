@@ -46,8 +46,8 @@ public class SalaryService {
     public void reload() {
         this.intervalMs = Math.max(10, this.settings.salaryInterval()) * 1000L;
         this.defaultCurrency = this.service.resolveCurrency(this.settings.salaryCurrency());
-        if (defaultCurrency == null) {
-            this.module.warn("Invalid Salary Currency!");
+        if (this.settings.isSalaryEnabled() && this.defaultCurrency == null) {
+            this.module.warn("Invalid salary currency '" + this.settings.salaryCurrency() + "'. Salary payouts will be skipped until a valid currency is configured.");
         }
         this.mode = this.settings.salaryMode();
     }

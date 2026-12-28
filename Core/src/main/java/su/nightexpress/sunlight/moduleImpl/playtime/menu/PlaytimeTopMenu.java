@@ -143,7 +143,7 @@ public class PlaytimeTopMenu extends AbstractMenu {
                         .hideAllComponents(),
                         actionContext -> {
                             final Player clicker = actionContext.getPlayer();
-                            final SunUser user = this.module.userManager().getOrFetch(clicker);
+                            final SunUser user = this.module.userManager().getOrFetch(clicker).join();
                             if (user != null) {
                                 this.module.openStatsMenu(clicker, user);
                             }

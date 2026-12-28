@@ -81,7 +81,7 @@ public class EconomyModule extends Module {
         this.settings.validate(this.plugin::warn);
         this.plugin.injectLang(EconomyLang.class);
 
-        this.dataManager = new EconomyDataManager(this);
+        this.dataManager = new EconomyDataManager(this, this.plugin.dataHandler());
 
         this.service = new EconomyService(this);
         this.bankService = new BankService(this);

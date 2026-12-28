@@ -99,7 +99,12 @@ public class ProfileListMenu extends AbstractMenu {
         Player player = context.getPlayer();
         MenuViewer viewer = context.getViewer();
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
+        SunUser user = this.module.userManager().getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            this.module.userManager().getOrFetch(player).thenAccept(loaded ->
+                    this.module.plugin().runTask(() -> this.show(this.plugin, player)));
+            return;
+        }
         manager.ensureLoaded(player, user);
 
         List<PlayerProfile> profiles = manager.getProfileList(player.getUniqueId());

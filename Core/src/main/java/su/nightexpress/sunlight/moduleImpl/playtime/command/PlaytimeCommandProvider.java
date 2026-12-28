@@ -122,7 +122,8 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
         // Bare /playtime opens the menu for players checking themselves.
         if (target.isSameAsSender() && sender instanceof final Player player
                 && sender.hasPermission(PlaytimePerms.COMMAND_MENU)) {
-            final SunUser self = this.module.userManager().getOrFetch(player);
+            // Sync boundary: synchronous API/caller requires a resolved user here.
+            final SunUser self = this.module.userManager().getOrFetch(player).join();
             return self != null && this.module.openStatsMenu(player, self) ? 1 : 0;
         }
         return target.runAs(this.module, sender, (user, targetPlayer) -> {
@@ -261,7 +262,8 @@ public class PlaytimeCommandProvider extends CommandProvider<PlaytimeModule> {
         final PlaytimePeriod period = arguments.getUnchecked("period");
         final Object minutesObj = arguments.get("minutes");
 
-        final SunUser user = this.module.userManager().getOrFetch(player);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        final SunUser user = this.module.userManager().getOrFetch(player).join();
         if (user == null) {
             return 0;
         }

@@ -72,7 +72,7 @@ public class VanishModule extends Module implements VanishProvider {
     @Override
     public void registerPlaceholders(final PlaceholderRegistry registry) {
         registry.register("vanish_state", (player, payload) -> {
-            return CoreLang.STATE_YES_NO.get(this.userManager.getOrFetch(player).getPropertyOrDefault(VANISH));
+            return CoreLang.STATE_YES_NO.get(this.userManager.getCachedOrCreate(player).getPropertyOrDefault(VANISH));
         });
     }
 
@@ -87,7 +87,7 @@ public class VanishModule extends Module implements VanishProvider {
 
     @Override
     public boolean isVanished(final Player player) {
-        final SunUser user = this.plugin.userManager().getOrFetch(player);
+        final SunUser user = this.plugin.userManager().getCachedOrCreate(player);
         return user.getPropertyOrDefault(VANISH);
     }
 

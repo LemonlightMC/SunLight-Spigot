@@ -21,7 +21,7 @@ public class KitDataManager {
     }
 
     public void init() {
-        this.dataTable = Table.builder(this.dataHandler.getTablePrefix() + "_kit_data")
+        this.dataTable = Table.builder(this.dataHandler.tablePrefix() + "_kit_data")
                 .withColumn(KitDataColumns.PLAYER_ID)
                 .withColumn(KitDataColumns.KIT_ID)
                 .withColumn(KitDataColumns.COOLDOWN_DATE)
@@ -29,26 +29,25 @@ public class KitDataManager {
                 // UserColumns.UUID)
                 .build();
 
-        this.dataHandler.createTable(this.dataTable);
+        // Sync boundary: schema setup must complete during module init (caller not in this refactor scope).
+        this.dataHandler.createTable(this.dataTable).join();
     }
 
-    public List<KitData> loadData() {
+    public CompletableFuture<List<KitData>> loadData() {
         return this.dataHandler.selectAny(this.dataTable,
                 SelectStatement.builder(KitDataQueries.KIT_DATA_ROW_MAPPER).build());
     }
 
     public CompletableFuture<Void> addData(KitData data) {
-        return this.dataHandler.runDb(
-                () -> this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data));
+        return this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data);
     }
 
     public CompletableFuture<Void> saveData(Collection<KitData> data) {
-        return this.dataHandler.runDb(
-                () -> this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data));
+        return this.dataHandler.insert(this.dataTable, KitDataQueries.KIT_DATA_INSERT_STATEMENT, data);
     }
 
     public CompletableFuture<Void> deleteData(String kitId) {
         Wheres<Object> wheres = Wheres.where(KitDataColumns.KIT_ID, Operator.EQUALS_IGNORE_CASE, o -> kitId);
-        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.dataTable, wheres));
+        return this.dataHandler.delete(this.dataTable, wheres);
     }
 }

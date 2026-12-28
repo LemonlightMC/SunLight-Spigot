@@ -120,25 +120,32 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
             return 0;
         }
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
-        manager.ensureLoaded(player, user);
+        this.module.userManager().getOrFetch(player).thenAccept(user -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline())
+                return;
+            manager.ensureLoaded(player, user);
 
-        List<PlayerProfile> profiles = manager.getProfileList(player.getUniqueId());
-        if (profiles.isEmpty()) {
-            this.module.sendPrefixed(ProfilesLang.LIST_EMPTY, sender);
-            return 1;
-        }
-        String activeId = manager.getActiveId(user);
-        this.module.sendPrefixed(ProfilesLang.LIST_HEADER, sender, builder -> builder
-                .with(SLPlaceholders.GENERIC_CURRENT, () -> String.valueOf(profiles.size()))
-                .with(SLPlaceholders.GENERIC_MAX, () -> String.valueOf(manager.maxSlots(player))));
-        for (PlayerProfile profile : profiles) {
-            boolean active = profile.getId().equals(activeId);
-            this.module.sendPrefixed(ProfilesLang.LIST_ENTRY, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_NAME, () -> profile.getName())
-                    .with(SLPlaceholders.GENERIC_VALUE, () -> profile.getId())
-                    .with(SLPlaceholders.GENERIC_STATUS, () -> active ? " §a(active)" : ""));
-        }
+            List<PlayerProfile> profiles = manager.getProfileList(player.getUniqueId());
+            if (profiles.isEmpty()) {
+                this.module.sendPrefixed(ProfilesLang.LIST_EMPTY, sender);
+                return;
+            }
+            String activeId = manager.getActiveId(user);
+            this.module.sendPrefixed(ProfilesLang.LIST_HEADER, sender, builder -> builder
+                    .with(SLPlaceholders.GENERIC_CURRENT, () -> String.valueOf(profiles.size()))
+                    .with(SLPlaceholders.GENERIC_MAX, () -> String.valueOf(manager.maxSlots(player))));
+            for (PlayerProfile profile : profiles) {
+                boolean active = profile.getId().equals(activeId);
+                this.module.sendPrefixed(ProfilesLang.LIST_ENTRY, sender, builder -> builder
+                        .with(SLPlaceholders.GENERIC_NAME, () -> profile.getName())
+                        .with(SLPlaceholders.GENERIC_VALUE, () -> profile.getId())
+                        .with(SLPlaceholders.GENERIC_STATUS, () -> active ? " §a(active)" : ""));
+            }
+        })).whenComplete((ignored, throwable) -> {
+            if (throwable != null) {
+                this.module.plugin().warn("[Profiles] Failed to list profiles for " + player.getName() + ": " + throwable.getMessage());
+            }
+        });
         return 1;
     }
 
@@ -159,7 +166,8 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
         if (!(raw instanceof String query) || query.isBlank()) {
             return this.openMenu(sender, arguments);
         }
-        return this.module.switchToProfile(player, query) ? 1 : 0;
+        this.module.switchToProfile(player, query);
+        return 1;
     }
 
     private int createProfile(CommandSender sender, CommandArguments arguments) {
@@ -170,22 +178,25 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
         Object raw = arguments.get(ARG_NAME);
         String name = raw instanceof String value ? value.trim() : "";
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
-
-        switch (manager.create(player, user, name)) {
-            case OK -> {
-                this.module.sendPrefixed(ProfilesLang.CREATED, sender, builder -> builder
+        this.module.userManager().getOrFetch(player).thenAccept(user -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline())
+                return;
+            switch (manager.create(player, user, name)) {
+                case OK -> this.module.sendPrefixed(ProfilesLang.CREATED, sender, builder -> builder
                         .with(SLPlaceholders.GENERIC_NAME, () -> name)
                         .with(SLPlaceholders.GENERIC_VALUE, () -> name.toLowerCase(java.util.Locale.ROOT)));
-                return 1;
+                case LIMIT -> this.module.sendPrefixed(ProfilesLang.CREATE_LIMIT, sender, builder -> builder
+                        .with(SLPlaceholders.GENERIC_MAX, () -> String.valueOf(manager.maxSlots(player))));
+                case EXISTS -> this.module.sendPrefixed(ProfilesLang.CREATE_EXISTS, sender, builder -> builder
+                        .with(SLPlaceholders.GENERIC_NAME, () -> name));
+                case INVALID_NAME -> this.module.sendPrefixed(ProfilesLang.CREATE_INVALID_NAME, sender);
             }
-            case LIMIT -> this.module.sendPrefixed(ProfilesLang.CREATE_LIMIT, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_MAX, () -> String.valueOf(manager.maxSlots(player))));
-            case EXISTS -> this.module.sendPrefixed(ProfilesLang.CREATE_EXISTS, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_NAME, () -> name));
-            case INVALID_NAME -> this.module.sendPrefixed(ProfilesLang.CREATE_INVALID_NAME, sender);
-        }
-        return 0;
+        })).whenComplete((ignored, throwable) -> {
+            if (throwable != null) {
+                this.module.plugin().warn("[Profiles] Failed to create profile for " + player.getName() + ": " + throwable.getMessage());
+            }
+        });
+        return 1;
     }
 
     private int renameProfile(CommandSender sender, CommandArguments arguments) {
@@ -205,26 +216,32 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
         // Renaming the active profile id would orphan the active pointer, so
         // re-point it when needed.
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
-        PlayerProfile before = manager.findByIdOrName(player.getUniqueId(), query);
-        String activeBefore = before == null ? null : manager.getActiveId(user).equals(before.getId()) ? before.getId() : null;
+        this.module.userManager().getOrFetch(player).thenAccept(user -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline())
+                return;
+            PlayerProfile before = manager.findByIdOrName(player.getUniqueId(), query);
+            String activeBefore = before == null ? null : manager.getActiveId(user).equals(before.getId()) ? before.getId() : null;
 
-        switch (manager.rename(player.getUniqueId(), query, newName)) {
-            case OK -> {
-                if (activeBefore != null) {
-                    manager.setActiveId(user, newName.toLowerCase(java.util.Locale.ROOT));
+            switch (manager.rename(player.getUniqueId(), query, newName)) {
+                case OK -> {
+                    if (activeBefore != null) {
+                        manager.setActiveId(user, newName.toLowerCase(java.util.Locale.ROOT));
+                    }
+                    this.module.sendPrefixed(ProfilesLang.RENAMED, sender, builder -> builder
+                            .with(SLPlaceholders.GENERIC_NAME, () -> newName));
                 }
-                this.module.sendPrefixed(ProfilesLang.RENAMED, sender, builder -> builder
+                case NOT_FOUND -> this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
+                        .with(SLPlaceholders.GENERIC_NAME, () -> query));
+                case EXISTS -> this.module.sendPrefixed(ProfilesLang.CREATE_EXISTS, sender, builder -> builder
                         .with(SLPlaceholders.GENERIC_NAME, () -> newName));
-                return 1;
+                case INVALID_NAME -> this.module.sendPrefixed(ProfilesLang.CREATE_INVALID_NAME, sender);
             }
-            case NOT_FOUND -> this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_NAME, () -> query));
-            case EXISTS -> this.module.sendPrefixed(ProfilesLang.CREATE_EXISTS, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_NAME, () -> newName));
-            case INVALID_NAME -> this.module.sendPrefixed(ProfilesLang.CREATE_INVALID_NAME, sender);
-        }
-        return 0;
+        })).whenComplete((ignored, throwable) -> {
+            if (throwable != null) {
+                this.module.plugin().warn("[Profiles] Failed to rename profile for " + player.getName() + ": " + throwable.getMessage());
+            }
+        });
+        return 1;
     }
 
     private int deleteProfile(CommandSender sender, CommandArguments arguments) {
@@ -239,20 +256,23 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
         Object raw = arguments.get(ARG_PROFILE);
         String query = raw instanceof String value ? value : "";
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
-
-        switch (manager.delete(player, user, query)) {
-            case OK -> {
-                this.module.sendPrefixed(ProfilesLang.DELETED, sender, builder -> builder
+        this.module.userManager().getOrFetch(player).thenAccept(user -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline())
+                return;
+            switch (manager.delete(player, user, query)) {
+                case OK -> this.module.sendPrefixed(ProfilesLang.DELETED, sender, builder -> builder
                         .with(SLPlaceholders.GENERIC_NAME, () -> query));
-                return 1;
+                case NOT_FOUND -> this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
+                        .with(SLPlaceholders.GENERIC_NAME, () -> query));
+                case ACTIVE -> this.module.sendPrefixed(ProfilesLang.DELETE_ACTIVE, sender);
+                case LAST -> this.module.sendPrefixed(ProfilesLang.DELETE_LAST, sender);
             }
-            case NOT_FOUND -> this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_NAME, () -> query));
-            case ACTIVE -> this.module.sendPrefixed(ProfilesLang.DELETE_ACTIVE, sender);
-            case LAST -> this.module.sendPrefixed(ProfilesLang.DELETE_LAST, sender);
-        }
-        return 0;
+        })).whenComplete((ignored, throwable) -> {
+            if (throwable != null) {
+                this.module.plugin().warn("[Profiles] Failed to delete profile for " + player.getName() + ": " + throwable.getMessage());
+            }
+        });
+        return 1;
     }
 
     private int infoProfile(CommandSender sender, CommandArguments arguments) {
@@ -261,25 +281,32 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
             return 0;
         }
         ProfileManager manager = this.module.getManager();
-        SunUser user = this.module.userManager().getOrFetch(player);
-        Object raw = arguments.get(ARG_PROFILE);
-        String query = raw instanceof String value && !value.isBlank() ? value
-            : manager.getActiveId(user);
+        this.module.userManager().getOrFetch(player).thenAccept(user -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline())
+                return;
+            Object raw = arguments.get(ARG_PROFILE);
+            String query = raw instanceof String value && !value.isBlank() ? value
+                : manager.getActiveId(user);
 
-        PlayerProfile profile = manager.findByIdOrName(player.getUniqueId(), query);
-        if (profile == null) {
-            this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
-                    .with(SLPlaceholders.GENERIC_NAME, () -> query));
-            return 0;
-        }
-        boolean active = manager.getActiveId(user).equals(profile.getId());
-        this.module.sendPrefixed(ProfilesLang.INFO_HEADER, sender, builder -> builder
-                .with(SLPlaceholders.GENERIC_NAME, () -> profile.getName())
-                .with(SLPlaceholders.GENERIC_VALUE, () -> profile.getId()));
-        this.module.sendPrefixed(ProfilesLang.INFO_ACTIVE, sender, builder -> builder
-                .with(SLPlaceholders.GENERIC_STATE, () -> active ? "yes" : "no"));
-        this.module.sendPrefixed(ProfilesLang.INFO_LAST_PLAYED, sender, builder -> builder
-                .with(SLPlaceholders.GENERIC_TIME, () -> manager.formatLastPlayed(profile.getLastPlayed())));
+            PlayerProfile profile = manager.findByIdOrName(player.getUniqueId(), query);
+            if (profile == null) {
+                this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
+                        .with(SLPlaceholders.GENERIC_NAME, () -> query));
+                return;
+            }
+            boolean active = manager.getActiveId(user).equals(profile.getId());
+            this.module.sendPrefixed(ProfilesLang.INFO_HEADER, sender, builder -> builder
+                    .with(SLPlaceholders.GENERIC_NAME, () -> profile.getName())
+                    .with(SLPlaceholders.GENERIC_VALUE, () -> profile.getId()));
+            this.module.sendPrefixed(ProfilesLang.INFO_ACTIVE, sender, builder -> builder
+                    .with(SLPlaceholders.GENERIC_STATE, () -> active ? "yes" : "no"));
+            this.module.sendPrefixed(ProfilesLang.INFO_LAST_PLAYED, sender, builder -> builder
+                    .with(SLPlaceholders.GENERIC_TIME, () -> manager.formatLastPlayed(profile.getLastPlayed())));
+        })).whenComplete((ignored, throwable) -> {
+            if (throwable != null) {
+                this.module.plugin().warn("[Profiles] Failed to show profile info for " + player.getName() + ": " + throwable.getMessage());
+            }
+        });
         return 1;
     }
 
@@ -390,48 +417,39 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
             return this.adminOffline(sender, offline.getUniqueId(), offline.getName(), action, profileQuery);
         }
 
-        SunUser targetUser = this.module.userManager().getOrFetch(online);
-        return switch (action) {
-            case "list" -> {
-                this.sendAdminList(sender, online.getName(), manager.getProfileList(online.getUniqueId()),
-                    manager.getActiveId(targetUser));
-                yield 1;
+        this.module.userManager().getOrFetch(online).thenAccept(targetUser -> this.module.plugin().runTask(() -> {
+            if (!online.isOnline()) {
+                this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
+                return;
             }
-            case "switch" -> this.module.adminSwitch(sender, online, profileQuery) ? 1 : 0;
-            case "delete" -> {
-                switch (manager.delete(online, targetUser, profileQuery)) {
-                    case OK -> {
-                        this.module.sendPrefixed(ProfilesLang.DELETED, sender, builder -> builder
+            switch (action) {
+                case "list" -> this.sendAdminList(sender, online.getName(), manager.getProfileList(online.getUniqueId()),
+                        manager.getActiveId(targetUser));
+                case "switch" -> this.module.adminSwitch(sender, online, profileQuery);
+                case "delete" -> {
+                    switch (manager.delete(online, targetUser, profileQuery)) {
+                        case OK -> this.module.sendPrefixed(ProfilesLang.DELETED, sender, builder -> builder
                                 .with(SLPlaceholders.GENERIC_NAME, () -> profileQuery));
-                        yield 1;
-                    }
-                    case NOT_FOUND -> {
-                        this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
+                        case NOT_FOUND -> this.module.sendPrefixed(ProfilesLang.NOT_FOUND, sender, builder -> builder
                                 .with(SLPlaceholders.GENERIC_NAME, () -> profileQuery));
-                        yield 0;
-                    }
-                    case ACTIVE -> {
-                        this.module.sendPrefixed(ProfilesLang.DELETE_ACTIVE, sender);
-                        yield 0;
-                    }
-                    default -> {
-                        this.module.sendPrefixed(ProfilesLang.DELETE_LAST, sender);
-                        yield 0;
+                        case ACTIVE -> this.module.sendPrefixed(ProfilesLang.DELETE_ACTIVE, sender);
+                        default -> this.module.sendPrefixed(ProfilesLang.DELETE_LAST, sender);
                     }
                 }
+                case "reset" -> {
+                    manager.resetAll(online.getUniqueId());
+                    manager.ensureLoaded(online, targetUser);
+                    this.module.sendPrefixed(ProfilesLang.ADMIN_RESET, sender, builder -> builder
+                            .with(SLPlaceholders.GENERIC_NAME, online::getName));
+                }
+                default -> this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
             }
-            case "reset" -> {
-                manager.resetAll(online.getUniqueId());
-                manager.ensureLoaded(online, targetUser);
-                this.module.sendPrefixed(ProfilesLang.ADMIN_RESET, sender, builder -> builder
-                        .with(SLPlaceholders.GENERIC_NAME, online::getName));
-                yield 1;
+        })).whenComplete((ignored, throwable) -> {
+            if (throwable != null) {
+                this.module.plugin().warn("[Profiles] Failed to execute admin profiles action for " + online.getName() + ": " + throwable.getMessage());
             }
-            default -> {
-                this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
-                yield 0;
-            }
-        };
+        });
+        return 1;
     }
 
     private int adminOffline(CommandSender sender, java.util.UUID uuid, String name, String action, String profileQuery) {

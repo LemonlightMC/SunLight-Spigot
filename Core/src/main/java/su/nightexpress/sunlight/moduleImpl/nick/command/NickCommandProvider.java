@@ -75,46 +75,50 @@ public class NickCommandProvider extends CommandProvider<NickModule> {
             return 0;
         }
 
-        final SunUser user = this.module.userManager().getOrFetch(player);
-
-        final double cost = NickConfig.CHANGE_COST.get();
-        final boolean charge = cost > 0D && !EconomyUtils.hasBypass(player, NickPerms.BYPASS_CHANGE_COST)
-                && EconomyUtils.hasCurrency();
-        if (charge && !EconomyUtils.canAfford(player, cost)) {
-            this.module.sendPrefixed(NickLang.COMMAND_NICK_CHANGE_ERROR_COST, player,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost)));
-            return 0;
-        }
-
-        final int cooldown = NickConfig.CHANGE_COOLDOWN.get();
-        final boolean cooldownActive = cooldown != 0
-                && !EconomyUtils.hasCooldownBypass(player, NickPerms.BYPASS_CHANGE_COOLDOWN);
-        if (cooldownActive) {
-            final Long expireDate = user.getCommandCooldown(NickModule.CHANGE_COOLDOWN_KEY);
-            if (expireDate != null && !TimeUtil.isPassed(expireDate)) {
-                final MessageLocale locale = expireDate < 0 ? NickLang.COMMAND_NICK_CHANGE_ERROR_COOLDOWN_ONE_TIME
-                        : NickLang.COMMAND_NICK_CHANGE_ERROR_COOLDOWN;
-                this.module.sendPrefixed(locale, player,
-                        replacer -> replacer.with(SLPlaceholders.GENERIC_TIME,
-                                () -> TimeFormats.formatDuration(expireDate, TimeFormatType.LITERAL)));
-                return 0;
+        this.module.userManager().getOrFetch(player).thenAccept(user -> this.module.plugin().runTask(() -> {
+            if (!player.isOnline()) {
+                return;
             }
-        }
 
-        if (!this.module.setNickname(user, effective)) {
-            return 0;
-        }
+            final double cost = NickConfig.CHANGE_COST.get();
+            final boolean charge = cost > 0D && !EconomyUtils.hasBypass(player, NickPerms.BYPASS_CHANGE_COST)
+                    && EconomyUtils.hasCurrency();
+            if (charge && !EconomyUtils.canAfford(player, cost)) {
+                this.module.sendPrefixed(NickLang.COMMAND_NICK_CHANGE_ERROR_COST, player,
+                        replacer -> replacer.with(SLPlaceholders.GENERIC_AMOUNT, () -> EconomyUtils.format(cost)));
+                return;
+            }
 
-        if (charge) {
-            EconomyUtils.withdraw(player, cost);
-        }
-        if (cooldownActive) {
-            user.setCommandCooldown(NickModule.CHANGE_COOLDOWN_KEY, TimeUtil.createFutureTimestamp(cooldown));
-            user.markDirty();
-        }
+            final int cooldown = NickConfig.CHANGE_COOLDOWN.get();
+            final boolean cooldownActive = cooldown != 0
+                    && !EconomyUtils.hasCooldownBypass(player, NickPerms.BYPASS_CHANGE_COOLDOWN);
+            if (cooldownActive) {
+                final Long expireDate = user.getCommandCooldown(NickModule.CHANGE_COOLDOWN_KEY);
+                if (expireDate != null && !TimeUtil.isPassed(expireDate)) {
+                    final MessageLocale locale = expireDate < 0 ? NickLang.COMMAND_NICK_CHANGE_ERROR_COOLDOWN_ONE_TIME
+                            : NickLang.COMMAND_NICK_CHANGE_ERROR_COOLDOWN;
+                    this.module.sendPrefixed(locale, player,
+                            replacer -> replacer.with(SLPlaceholders.GENERIC_TIME,
+                                    () -> TimeFormats.formatDuration(expireDate, TimeFormatType.LITERAL)));
+                    return;
+                }
+            }
 
-        this.module.sendPrefixed(NickLang.COMMAND_NICK_CHANGE_DONE, player,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> effective));
+            if (!this.module.setNickname(user, effective)) {
+                return;
+            }
+
+            if (charge) {
+                EconomyUtils.withdraw(player, cost);
+            }
+            if (cooldownActive) {
+                user.setCommandCooldown(NickModule.CHANGE_COOLDOWN_KEY, TimeUtil.createFutureTimestamp(cooldown));
+                user.markDirty();
+            }
+
+            this.module.sendPrefixed(NickLang.COMMAND_NICK_CHANGE_DONE, player,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> effective));
+        })).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
 
         return 1;
     }

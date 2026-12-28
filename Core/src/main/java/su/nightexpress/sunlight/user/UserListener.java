@@ -3,6 +3,7 @@ package su.nightexpress.sunlight.user;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import su.nightexpress.nightcore.manager.AbstractListener;
@@ -13,35 +14,53 @@ public class UserListener extends AbstractListener<SunLightPlugin> {
 
     private final UserManager manager;
 
-    public UserListener(SunLightPlugin plugin, UserManager manager) {
+    public UserListener(final SunLightPlugin plugin, final UserManager manager) {
         super(plugin);
         this.manager = manager;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        try {
-            SunUser user = this.manager.getOrFetch(player);
-            user.setFirstTimeJoined(false);
+    public void onQuit(final PlayerQuitEvent event) {
+        final Player player = event.getPlayer();
+        this.manager.getOrFetch(player).thenAccept(user -> {
             user.setLastOnline(System.currentTimeMillis());
-            user.markDirty();
-        } catch (Exception exception) {
-            exception.printStackTrace();
-        }
+            SLUtils.getInetAddress(player).ifPresent(address -> {
+                user.setLatestAddress(address);
+            });
+            if (user.isDirty()) {
+                user.markClean();
+                manager.update(user);
+            } else {
+                manager.tinyUpdate(user);
+            }
+
+            manager.cacheTemporary(user); // Cache temporary so user data is still accessible for a while.
+        }).exceptionally(throwable -> {
+            throwable.printStackTrace();
+            return null;
+        });
     }
 
     @EventHandler(priority = EventPriority.LOW)
-    public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        try {
-            SunUser user = this.manager.getOrFetch(player);
+    public void onPreJoin(final AsyncPlayerPreLoginEvent event) {
+        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            return;
+        }
+
+        manager.createIfNotExist(event.getUniqueId(), event.getName(), event.getAddress());
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onJoin(final PlayerJoinEvent event) {
+        final Player player = event.getPlayer();
+        this.manager.getOrFetch(player).thenAccept(user -> {
             SLUtils.getInetAddress(player).ifPresent(address -> {
                 user.setLatestAddress(address);
                 user.markDirty();
             });
-        } catch (Exception exception) {
-            exception.printStackTrace();
-        }
+        }).exceptionally(throwable -> {
+            throwable.printStackTrace();
+            return null;
+        });
     }
 }

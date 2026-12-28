@@ -26,12 +26,15 @@ public class ProfilesListener extends AbstractListener<SunLightPlugin> {
     @EventHandler(priority = EventPriority.LOW)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        try {
-            SunUser user = this.plugin.userManager().getOrFetch(player);
-            this.module.getManager().ensureLoaded(player, user);
-        } catch (Exception exception) {
-            exception.printStackTrace();
-        }
+        this.plugin.userManager().getOrFetch(player).thenAccept(user ->
+                this.plugin.runTask(() -> {
+                    if (!player.isOnline())
+                        return;
+                    this.module.getManager().ensureLoaded(player, user);
+                })).exceptionally(throwable -> {
+            this.plugin.warn("[Profiles] Failed to load profiles for " + player.getName() + ": " + throwable.getMessage());
+            return null;
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -39,11 +42,19 @@ public class ProfilesListener extends AbstractListener<SunLightPlugin> {
         Player player = event.getPlayer();
         try {
             this.module.getWarmup().cancel(player, true);
-            SunUser user = this.plugin.userManager().getOrFetch(player);
-            this.module.getManager().saveCurrent(player, user);
         } catch (Exception exception) {
             exception.printStackTrace();
         }
+        this.plugin.userManager().getOrFetch(player).thenAccept(user -> {
+            try {
+                this.module.getManager().saveCurrent(player, user);
+            } catch (Exception exception) {
+                this.plugin.warn("[Profiles] Failed to save profiles for " + player.getName() + ": " + exception.getMessage());
+            }
+        }).exceptionally(throwable -> {
+            this.plugin.warn("[Profiles] Failed to resolve user on quit for " + player.getName() + ": " + throwable.getMessage());
+            return null;
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -51,11 +62,19 @@ public class ProfilesListener extends AbstractListener<SunLightPlugin> {
         Player player = event.getEntity();
         try {
             this.module.getWarmup().cancel(player, true);
-            SunUser user = this.plugin.userManager().getOrFetch(player);
-            this.module.getManager().saveCurrent(player, user);
         } catch (Exception exception) {
             exception.printStackTrace();
         }
+        this.plugin.userManager().getOrFetch(player).thenAccept(user -> {
+            try {
+                this.module.getManager().saveCurrent(player, user);
+            } catch (Exception exception) {
+                this.plugin.warn("[Profiles] Failed to save profiles on death for " + player.getName() + ": " + exception.getMessage());
+            }
+        }).exceptionally(throwable -> {
+            this.plugin.warn("[Profiles] Failed to resolve user on death for " + player.getName() + ": " + throwable.getMessage());
+            return null;
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

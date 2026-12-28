@@ -117,7 +117,8 @@ public class VotingModule extends Module {
 
         this.plugin.injectLang(VotingLang.class);
 
-        this.dataManager.init(this.settings.dataTablePrefix.get());
+        // Sync boundary: module load must ensure voting tables exist before tasks/commands use them.
+        this.dataManager.init(this.settings.dataTablePrefix.get()).join();
 
         this.loadMenus();
         this.loadDialogs();
@@ -194,35 +195,32 @@ public class VotingModule extends Module {
     private void loadData() {
         this.dataLoaded = false;
         final int generation = this.loadGeneration.incrementAndGet();
-        this.plugin.runTaskAsync(task -> {
-            try {
-                final var votes = this.dataManager.getVotes();
-                final var options = this.dataManager.getOptions();
-                final var ballots = this.dataManager.getBallots();
-                final var prefs = this.dataManager.getNotifyPrefs();
+        this.dataManager.getVotes()
+                .thenCompose(votes -> this.dataManager.getOptions()
+                        .thenCompose(options -> this.dataManager.getBallots()
+                                .thenCompose(ballots -> this.dataManager.getNotifyPrefs()
+                                        .thenAcceptAsync(prefs -> {
+                                            if (generation != this.loadGeneration.get()) {
+                                                return;
+                                            }
 
-                this.plugin.runTask(() -> {
-                    if (generation != this.loadGeneration.get()) {
-                        return;
+                                            this.repository.clear();
+                                            this.ballotRepository.clear();
+                                            this.tallyCache.clear();
+                                            this.notifyPrefs.clear();
+
+                                            votes.forEach(this.repository::upsertVote);
+                                            options.forEach(row -> this.repository.upsertOption(row.option(), row.voteId()));
+                                            ballots.forEach(this.ballotRepository::upsert);
+                                            this.notifyPrefs.putAll(prefs);
+                                            this.dataLoaded = true;
+                                        }, this.plugin::runTask))))
+                .whenComplete((ignored, exception) -> {
+                    if (exception != null) {
+                        this.error("Failed to load voting data: " + exception.getMessage());
+                        exception.printStackTrace();
                     }
-
-                    this.repository.clear();
-                    this.ballotRepository.clear();
-                    this.tallyCache.clear();
-                    this.notifyPrefs.clear();
-
-                    votes.forEach(this.repository::upsertVote);
-                    options.forEach(row -> this.repository.upsertOption(row.option(), row.voteId()));
-                    ballots.forEach(this.ballotRepository::upsert);
-                    this.notifyPrefs.putAll(prefs);
-                    this.dataLoaded = true;
                 });
-            }
-            catch (Exception exception) {
-                this.error("Failed to load voting data: " + exception.getMessage());
-                exception.printStackTrace();
-            }
-        });
     }
 
     private void loadTasks() {
@@ -343,7 +341,8 @@ public class VotingModule extends Module {
         if (SettingsAccess.isEnabled(this.plugin)) {
             Player player = Bukkit.getPlayer(playerId);
             if (player != null) {
-                SunUser user = this.userManager.getOrFetch(player);
+                // Sync boundary: synchronous API/caller requires a resolved user here.
+                SunUser user = this.userManager.getOrFetch(player).join();
                 user.setProperty(SettingsProperties.REMINDER_VOTING, enabled);
                 user.markDirty();
             }
@@ -716,6 +715,10 @@ public class VotingModule extends Module {
         return total > 0D ? format(total) : "";
     }
 
+    private boolean voteKeyExists(@NotNull String key) {
+        return this.repository.containsKey(key) || this.dataManager.existsKey(key).join();
+    }
+
     // -- Creation
     // ---------------------------------------------------------------------------------
 
@@ -732,7 +735,7 @@ public class VotingModule extends Module {
                     b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> keyRaw == null ? "" : keyRaw.trim()));
             return null;
         }
-        if (this.repository.containsKey(key) || this.dataManager.existsKey(key)) {
+        if (this.voteKeyExists(key)) {
             this.sendPrefixed(VotingLang.ERROR_DUPLICATE_KEY, creator,
                     b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> key));
             return null;
@@ -1158,7 +1161,7 @@ public class VotingModule extends Module {
                     b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> keyRaw == null ? "" : keyRaw.trim()));
             return null;
         }
-        if (this.repository.containsKey(key) || this.dataManager.existsKey(key)) {
+        if (this.voteKeyExists(key)) {
             this.sendPrefixed(VotingLang.ERROR_DUPLICATE_KEY, sender,
                     b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> key));
             return null;
@@ -1291,12 +1294,12 @@ public class VotingModule extends Module {
             key = base + "-" + Integer.toHexString(Math.abs(UUID.randomUUID().hashCode()));
             int suffix = 2;
             String candidate = key;
-            while (this.repository.containsKey(candidate) || this.dataManager.existsKey(candidate)) {
+            while (this.voteKeyExists(candidate)) {
                 candidate = key + "-" + suffix++;
             }
             key = candidate;
         }
-        if (this.repository.containsKey(key) || this.dataManager.existsKey(key)) {
+        if (this.voteKeyExists(key)) {
             final String dupKey = key;
             this.sendPrefixed(VotingLang.ERROR_DUPLICATE_KEY, sender,
                     b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> dupKey));
@@ -1403,7 +1406,7 @@ public class VotingModule extends Module {
             return false;
         }
         final String key = draft.getKey();
-        if (this.repository.containsKey(key) || this.dataManager.existsKey(key)) {
+        if (this.voteKeyExists(key)) {
             this.sendPrefixed(VotingLang.ERROR_DUPLICATE_KEY, player,
                     b -> b.with(SLPlaceholders.GENERIC_TARGET, () -> key));
             return false;
@@ -1712,7 +1715,7 @@ public class VotingModule extends Module {
         String base = vote.getKey() + "-runoff";
         String key = base;
         int suffix = 2;
-        while (this.repository.containsKey(key) || this.dataManager.existsKey(key)) {
+        while (this.voteKeyExists(key)) {
             key = base + "-" + suffix++;
         }
 
@@ -1877,7 +1880,7 @@ public class VotingModule extends Module {
         String base = series + "-r" + nextCount;
         String key = base;
         int suffix = 2;
-        while (this.repository.containsKey(key) || this.dataManager.existsKey(key)) {
+        while (this.voteKeyExists(key)) {
             key = base + "-" + suffix++;
         }
 

@@ -55,10 +55,10 @@ public class SpyDialog extends Dialog<String> {
                 new WrappedSingleOptionEntry("team", "Team", false),
                 new WrappedSingleOptionEntry("everyone", "Everyone", false));
 
-        SunUser user = this.module.userManager().getOrFetch(player);
-        boolean chat = user != null ? user.getPropertyOrDefault(ChatProperties.CHAT_SPY_INFO) : false;
-        boolean command = user != null ? user.getPropertyOrDefault(ChatProperties.COMMAND_SPY_INFO) : false;
-        boolean social = user != null ? user.getPropertyOrDefault(ChatProperties.SOCIAL_SPY_INFO) : false;
+        SunUser user = this.module.userManager().getCachedOrCreate(player);
+        boolean chat = user.getPropertyOrDefault(ChatProperties.CHAT_SPY_INFO);
+        boolean command = user.getPropertyOrDefault(ChatProperties.COMMAND_SPY_INFO);
+        boolean social = user.getPropertyOrDefault(ChatProperties.SOCIAL_SPY_INFO);
 
         return Dialogs.builder()
                 .base(DialogBases.builder(TITLE)
@@ -78,13 +78,11 @@ public class SpyDialog extends Dialog<String> {
                     boolean newCommand = nbtHolder.getBoolean(JSON_COMMAND, command);
                     boolean newSocial = nbtHolder.getBoolean(JSON_SOCIAL, social);
 
-                    SunUser targetUser = this.module.userManager().getOrFetch(player);
-                    if (user != null) {
-                        targetUser.setProperty(ChatProperties.CHAT_SPY_INFO, newChat);
-                        targetUser.setProperty(ChatProperties.COMMAND_SPY_INFO, newCommand);
-                        targetUser.setProperty(ChatProperties.SOCIAL_SPY_INFO, newSocial);
-                        targetUser.markDirty();
-                    }
+                    SunUser targetUser = this.module.userManager().getCachedOrCreate(player);
+                    targetUser.setProperty(ChatProperties.CHAT_SPY_INFO, newChat);
+                    targetUser.setProperty(ChatProperties.COMMAND_SPY_INFO, newCommand);
+                    targetUser.setProperty(ChatProperties.SOCIAL_SPY_INFO, newSocial);
+                    targetUser.markDirty();
 
                     viewer.callback();
                 })

@@ -48,7 +48,10 @@ public class KitPreviewMenu extends AbstractObjectMenu<Kit> {
         for (String key : new String[] {"Content.Hotbar-Slots", "Content.Inventory-Slots", "Content.Armor-Slots", "Content.Extra-Slots"}) {
             // Old/broken format: key was stored as a section (e.g. with Item/Slots sub-keys)
             // instead of an int array, which makes nightcore log "Invalid material 'null'".
-            if (config.contains(key + ".Item") || config.contains(key + ".Slots")) {
+            Object value = config.get(key);
+            boolean brokenSection = config.contains(key + ".Item") || config.contains(key + ".Slots")
+                    || (value != null && !(value instanceof List<?>) && !(value instanceof int[]) && !(value instanceof String));
+            if (brokenSection) {
                 Object oldSlots = config.get(key + ".Slots");
                 config.remove(key);
                 if (oldSlots instanceof List<?> list && !list.isEmpty()) {
@@ -58,6 +61,11 @@ public class KitPreviewMenu extends AbstractObjectMenu<Kit> {
                     config.set(key, s);
                 }
                 // Otherwise leave missing so resolveWithDefaults() writes the correct default.
+                changed = true;
+            }
+            else if (value instanceof List<?> list && list.isEmpty()) {
+                // Empty list is not useful; let defaults restore it.
+                config.remove(key);
                 changed = true;
             }
         }

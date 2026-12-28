@@ -421,28 +421,33 @@ public class ProfileManager {
 
     private void refreshVisuals(Player player) {
         this.plugin.runTask(() -> {
-            try {
-                this.plugin.moduleManager().getByType(VanishModule.class).ifPresent(module -> {
-                    SunUser user = this.plugin.userManager().getOrFetch(player);
-                    UserProperty<?> vanish = UserPropertyRegistry.getByName("vanish");
-                    boolean state = vanish != null && Boolean.TRUE.equals(user.getPropertyOrDefault(
-                        (UserProperty<Boolean>) vanish));
-                    module.vanish(player, state);
-                });
-            } catch (Exception ignored) {
-            }
-            try {
-                this.plugin.moduleManager().getByType(GlowModule.class).ifPresent(module -> module.refresh(player));
-            } catch (Exception ignored) {
-            }
-            try {
-                this.plugin.moduleManager().getByType(NickModule.class).ifPresent(module -> module.applyNickname(player));
-            } catch (Exception ignored) {
-            }
-            try {
-                this.plugin.nametagsProvider().ifPresent(provider -> provider.recompute(player));
-            } catch (Exception ignored) {
-            }
+            this.plugin.userManager().getOrFetch(player).thenAccept(user -> {
+                try {
+                    this.plugin.moduleManager().getByType(VanishModule.class).ifPresent(module -> {
+                        UserProperty<?> vanish = UserPropertyRegistry.getByName("vanish");
+                        @SuppressWarnings("unchecked")
+                        UserProperty<Boolean> vanishProp = (UserProperty<Boolean>) vanish;
+                        boolean state = vanishProp != null && Boolean.TRUE.equals(user.getPropertyOrDefault(vanishProp));
+                        module.vanish(player, state);
+                    });
+                } catch (Exception ignored) {
+                }
+                try {
+                    this.plugin.moduleManager().getByType(GlowModule.class).ifPresent(module -> module.refresh(player));
+                } catch (Exception ignored) {
+                }
+                try {
+                    this.plugin.moduleManager().getByType(NickModule.class).ifPresent(module -> module.applyNickname(player));
+                } catch (Exception ignored) {
+                }
+                try {
+                    this.plugin.nametagsProvider().ifPresent(provider -> provider.recompute(player));
+                } catch (Exception ignored) {
+                }
+            }).exceptionally(throwable -> {
+                this.plugin.warn("[Profiles] Failed to refresh visuals for " + player.getName() + ": " + throwable.getMessage());
+                return null;
+            });
         });
     }
 

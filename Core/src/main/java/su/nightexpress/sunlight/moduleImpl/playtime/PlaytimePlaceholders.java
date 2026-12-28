@@ -106,12 +106,14 @@ public class PlaytimePlaceholders {
         if (player == null) {
             return 0L;
         }
-        final SunUser user = module.userManager().getOrFetch(player);
+        // Sync boundary: placeholder resolution API is synchronous.
+        final SunUser user = module.userManager().getOrFetch(player).join();
         return user == null ? 0L : module.getEffectivePlaytime(user, period);
     }
 
     private SunUser user(final Player player) {
-        return player == null ? null : module.userManager().getOrFetch(player);
+        // Sync boundary: placeholder resolution API is synchronous.
+        return player == null ? null : module.userManager().getOrFetch(player).join();
     }
 
     private int daysPlayed(final Player player) {
@@ -158,7 +160,8 @@ public class PlaytimePlaceholders {
         if (!day && !week && !month)
             return "";
 
-        final SunUser user = module.userManager().getOrFetch(player);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        final SunUser user = module.userManager().getOrFetch(player).join();
         if (user == null)
             return "0";
 
@@ -190,7 +193,8 @@ public class PlaytimePlaceholders {
     private String milestoneNextResponse(final Player player, final String metric) {
         if (player == null)
             return metric.equals("name") ? "" : "0";
-        final SunUser user = module.userManager().getOrFetch(player);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        final SunUser user = module.userManager().getOrFetch(player).join();
         if (user == null)
             return metric.equals("name") ? "" : "0";
 

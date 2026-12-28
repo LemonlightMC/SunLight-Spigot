@@ -118,8 +118,12 @@ public class NameplateService {
         groupSource.resolveGroups(player)
                 .thenCombine(this.resolveTeam(player), (groups, team) -> new Resolved(groups, team))
                 .exceptionally(throwable -> new Resolved(Set.of(), TeamInfo.EMPTY))
-                .thenAccept(resolved -> this.module.plugin().runTask(
-                        () -> this.apply(player, resolved.groups(), resolved.team())));
+                .thenCompose(resolved -> this.userManager.getOrFetch(player).thenAccept(user ->
+                        this.module.plugin().runTask(() -> this.apply(player, user, resolved.groups(), resolved.team()))))
+                .exceptionally(throwable -> {
+                    this.module.plugin().warn("[Nametags] Failed to recompute nameplate for " + player.getName() + ": " + throwable.getMessage());
+                    return null;
+                });
     }
 
     private record Resolved(Set<String> groups, TeamInfo team) {
@@ -135,11 +139,10 @@ public class NameplateService {
                 .exceptionally(throwable -> TeamInfo.EMPTY);
     }
 
-    private void apply(Player player, Set<String> groups, TeamInfo team) {
+    private void apply(Player player, SunUser user, Set<String> groups, TeamInfo team) {
         if (!player.isOnline())
             return;
 
-        SunUser user = this.userManager.getOrFetch(player);
         long now = System.currentTimeMillis();
 
         Profile profile = this.catalog.resolveProfile(player, user.getPropertyOrDefault(NametagsProperties.PROFILE));

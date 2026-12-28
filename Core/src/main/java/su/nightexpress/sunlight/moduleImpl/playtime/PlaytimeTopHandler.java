@@ -101,9 +101,10 @@ public class PlaytimeTopHandler {
             final long scanStart = System.nanoTime();
             Collection<SunUser> users = List.of();
             try {
+                // Sync boundary: this refresh already runs on an async worker thread.
                 users = module.plugin().dataHandler().selectAny(
-                        module.plugin().dataHandler().getUsersTable(),
-                        DataQueries.SELECT_USER);
+                        module.plugin().userManager().getUsersTable(),
+                        DataQueries.SELECT_USER).join();
             } catch (final Exception exception) {
                 module.debug("Top refresh: database scan failed, falling back to cached users.");
             }
@@ -116,7 +117,8 @@ public class PlaytimeTopHandler {
             }
             // One range query for every player's day/week/month/year totals, so
             // offline players are ranked without a load per player.
-            this.periodTotals = module.periodTotals();
+            // Sync boundary: this refresh already runs on an async worker thread.
+            this.periodTotals = module.periodTotals().join();
             this.lastDbScan = now;
             this.topRequested = false;
             module.debug("Top database scan: " + merged.size() + " users in "
@@ -126,7 +128,8 @@ public class PlaytimeTopHandler {
         // Refresh already-loaded (online) users without hitting the database.
         try {
             for (final org.bukkit.entity.Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
-                final SunUser user = module.userManager().getOrFetch(player);
+                // Sync boundary: this refresh already runs on an async worker thread.
+                final SunUser user = module.userManager().getOrFetch(player).join();
                 if (user != null) {
                     merged.put(user.getId(), user);
                 }

@@ -157,13 +157,17 @@ public class HomesModule extends Module implements su.nightexpress.sunlight.api.
     }
 
     private void loadHomes() {
-        this.plugin.runTaskAsync(() -> {
-            this.dataManager.getHomes().forEach(home -> {
+        this.dataManager.getHomes().thenAccept(homes -> {
+            homes.forEach(home -> {
                 this.repository.add(home);
                 home.activate();
             });
             this.loaded = true;
             this.info("Loaded and cached all player homes.");
+        }).exceptionally(exception -> {
+            this.error("Failed to load homes: " + exception.getMessage());
+            exception.printStackTrace();
+            return null;
         });
     }
 

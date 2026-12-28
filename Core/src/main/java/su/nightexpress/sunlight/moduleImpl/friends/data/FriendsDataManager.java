@@ -186,11 +186,11 @@ public class FriendsDataManager {
 
     // Friendships
 
-    public List<FriendRecord> getFriends() {
+    public CompletableFuture<List<FriendRecord>> getFriends() {
         return this.dataHandler.selectAny(this.tableFriends, SELECT_FRIEND);
     }
 
-    public List<FriendRecord> getFriends(final UUID ownerId) {
+    public CompletableFuture<List<FriendRecord>> getFriends(final UUID ownerId) {
         return this.dataHandler.selectWhere(this.tableFriends, SELECT_FRIEND,
                 Wheres.whereUUID(OWNER_ID, o -> ownerId));
     }
@@ -202,70 +202,68 @@ public class FriendsDataManager {
      * same sync window may already have made them friends, in which case this server's own row would
      * be a duplicate.
      */
-    public boolean existsInDatabase(final UUID ownerId, final UUID friendId) {
+    public CompletableFuture<Boolean> existsInDatabase(final UUID ownerId, final UUID friendId) {
         return this.dataHandler.selectFirst(this.tableFriends, SELECT_FRIEND,
                 Wheres.whereUUID(OWNER_ID, o -> ownerId)
                         .and(FRIEND_ID, Operator.EQUALS, o -> friendId.toString()))
-                .isPresent();
+                .thenApply(java.util.Optional::isPresent);
     }
 
     public CompletableFuture<Void> insertFriend(final FriendRecord record) {
-        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableFriends, INSERT_FRIEND, record));
+        return this.dataHandler.insert(this.tableFriends, INSERT_FRIEND, record);
     }
 
     public CompletableFuture<Void> updateFriend(final FriendRecord friend) {
-        return this.dataHandler.runDb(() -> this.dataHandler.update(this.tableFriends, UPDATE_FRIEND, friend,
+        return this.dataHandler.update(this.tableFriends, UPDATE_FRIEND, friend,
                 Wheres.whereUUID(OWNER_ID, FriendRecord::getOwnerId)
-                        .and(FRIEND_ID, Operator.EQUALS, record -> friend.getFriendId().toString())));
+                        .and(FRIEND_ID, Operator.EQUALS, record -> friend.getFriendId().toString()));
     }
 
     public CompletableFuture<Void> deleteFriend(final FriendRecord record) {
-        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableFriends,
+        return this.dataHandler.delete(this.tableFriends,
                 Wheres.whereUUID(OWNER_ID, o -> record.getOwnerId())
-                        .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString())));
+                        .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString()));
     }
 
     public CompletableFuture<Void> deleteFriends(final UUID ownerId) {
-        return this.dataHandler.runDb(
-                () -> this.dataHandler.delete(this.tableFriends, Wheres.whereUUID(OWNER_ID, o -> ownerId)));
+        return this.dataHandler.delete(this.tableFriends, Wheres.whereUUID(OWNER_ID, o -> ownerId));
     }
 
     public CompletableFuture<Void> deleteFriends(final String ownerName) {
-        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableFriends,
-                Wheres.where(OWNER_NAME, Operator.EQUALS_IGNORE_CASE, o -> ownerName)));
+        return this.dataHandler.delete(this.tableFriends,
+                Wheres.where(OWNER_NAME, Operator.EQUALS_IGNORE_CASE, o -> ownerName));
     }
 
     // Blocks
 
-    public List<BlockRecord> getBlocks() {
+    public CompletableFuture<List<BlockRecord>> getBlocks() {
         return this.dataHandler.selectAny(this.tableBlocks, SELECT_BLOCK);
     }
 
-    public List<BlockRecord> getBlocks(final UUID blockerId) {
+    public CompletableFuture<List<BlockRecord>> getBlocks(final UUID blockerId) {
         return this.dataHandler.selectWhere(this.tableBlocks, SELECT_BLOCK,
                 Wheres.whereUUID(BLOCKER_ID, o -> blockerId));
     }
 
-    public boolean existsBlockInDatabase(final UUID blockerId, final UUID blockedId) {
+    public CompletableFuture<Boolean> existsBlockInDatabase(final UUID blockerId, final UUID blockedId) {
         return this.dataHandler.selectFirst(this.tableBlocks, SELECT_BLOCK,
                 Wheres.whereUUID(BLOCKER_ID, o -> blockerId)
                         .and(BLOCKED_ID, Operator.EQUALS, o -> blockedId.toString()))
-                .isPresent();
+                .thenApply(java.util.Optional::isPresent);
     }
 
     public CompletableFuture<Void> insertBlock(final BlockRecord block) {
-        return this.dataHandler.runDb(() -> this.dataHandler.insert(this.tableBlocks, INSERT_BLOCK, block));
+        return this.dataHandler.insert(this.tableBlocks, INSERT_BLOCK, block);
     }
 
     public CompletableFuture<Void> deleteBlock(final BlockRecord block) {
-        return this.dataHandler.runDb(() -> this.dataHandler.delete(this.tableBlocks,
+        return this.dataHandler.delete(this.tableBlocks,
                 Wheres.whereUUID(BLOCKER_ID, o -> block.getBlockerId())
-                        .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString())));
+                        .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString()));
     }
 
     public CompletableFuture<Void> deleteBlocks(final UUID blockerId) {
-        return this.dataHandler.runDb(
-                () -> this.dataHandler.delete(this.tableBlocks, Wheres.whereUUID(BLOCKER_ID, o -> blockerId)));
+        return this.dataHandler.delete(this.tableBlocks, Wheres.whereUUID(BLOCKER_ID, o -> blockerId));
     }
 
     /**
@@ -277,27 +275,45 @@ public class FriendsDataManager {
      * window. Turning this on is only safe on a single-server setup.
      */
     public CompletableFuture<Void> purgeOrphans() {
-        return this.dataHandler.runDb(() -> {
-            for (final FriendRecord record : this.getFriends()) {
-                if (this.isOrphan(record.getOwnerId()) || this.isOrphan(record.getFriendId())) {
-                    this.dataHandler.delete(this.tableFriends,
-                            Wheres.whereUUID(OWNER_ID, o -> record.getOwnerId())
-                                    .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString()));
-                }
+        return this.getFriends().thenCompose(friends -> {
+            CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+            for (final FriendRecord record : friends) {
+                chain = chain.thenCompose(ignored -> this.isOrphan(record.getOwnerId())
+                        .thenCompose(ownerOrphan -> ownerOrphan
+                                ? CompletableFuture.completedFuture(true)
+                                : this.isOrphan(record.getFriendId()))
+                        .thenCompose(orphan -> {
+                            if (!orphan) {
+                                return CompletableFuture.completedFuture(null);
+                            }
+                            return this.dataHandler.delete(this.tableFriends,
+                                    Wheres.whereUUID(OWNER_ID, o -> record.getOwnerId())
+                                            .and(FRIEND_ID, Operator.EQUALS, o -> record.getFriendId().toString()));
+                        }));
             }
-
-            for (final BlockRecord block : this.getBlocks()) {
-                if (this.isOrphan(block.getBlockerId()) || this.isOrphan(block.getBlockedId())) {
-                    this.dataHandler.delete(this.tableBlocks,
-                            Wheres.whereUUID(BLOCKER_ID, o -> block.getBlockerId())
-                                    .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString()));
-                }
+            return chain;
+        }).thenCompose(ignored -> this.getBlocks()).thenCompose(blocks -> {
+            CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+            for (final BlockRecord block : blocks) {
+                chain = chain.thenCompose(ignored2 -> this.isOrphan(block.getBlockerId())
+                        .thenCompose(blockerOrphan -> blockerOrphan
+                                ? CompletableFuture.completedFuture(true)
+                                : this.isOrphan(block.getBlockedId()))
+                        .thenCompose(orphan -> {
+                            if (!orphan) {
+                                return CompletableFuture.completedFuture(null);
+                            }
+                            return this.dataHandler.delete(this.tableBlocks,
+                                    Wheres.whereUUID(BLOCKER_ID, o -> block.getBlockerId())
+                                            .and(BLOCKED_ID, Operator.EQUALS, o -> block.getBlockedId().toString()));
+                        }));
             }
+            return chain;
         });
     }
 
-    private boolean isOrphan(@NotNull final UUID playerId) {
-        return !this.module.userManager().getDataAccessor().isExists(playerId);
+    private CompletableFuture<Boolean> isOrphan(@NotNull final UUID playerId) {
+        return this.module.userManager().isExists(playerId).thenApply(exists -> !exists);
     }
 
     /**

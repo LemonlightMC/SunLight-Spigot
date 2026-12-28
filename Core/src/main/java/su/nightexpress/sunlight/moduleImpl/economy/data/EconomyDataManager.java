@@ -6,12 +6,13 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import org.bukkit.Bukkit;
 import su.nightexpress.sunlight.data.serialize.EnumSetSerializer;
+import su.nightexpress.sunlight.data.DataHandler;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoDatabase;
-import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoDbSettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoSchema;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
@@ -24,8 +25,11 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +40,7 @@ import java.util.function.Supplier;
 public class EconomyDataManager {
 
     private static final Gson GSON = new GsonBuilder()
-            .registerTypeAdapter(java.util.EnumSet.class, new EnumSetSerializer())
+            .registerTypeAdapter(EnumSet.class, new EnumSetSerializer())
             .disableHtmlEscaping()
             .create();
 
@@ -54,21 +58,19 @@ public class EconomyDataManager {
     private final Cache<String, Object> queryCache = Caffeine.newBuilder()
             .maximumSize(4_000)
             .expireAfterWrite(Duration.ofSeconds(30))
-            .recordStats()
             .build();
     private final Cache<String, List<Map.Entry<UUID, BigDecimal>>> baltopCache;
 
     private volatile Currency primaryCurrency;
     private volatile boolean active = false;
 
-    public EconomyDataManager(final EconomyModule module) {
+    public EconomyDataManager(final EconomyModule module, final DataHandler dataHandler) {
         this.module = module;
-        this.db = new EcoDatabase(module, EcoDbSettings.from(module.settings()));
+        this.db = new EcoDatabase(module, dataHandler);
         final int baltopTtl = Math.max(30, module.settings().baltopRefreshInterval());
         this.baltopCache = Caffeine.newBuilder()
                 .maximumSize(256)
                 .expireAfterWrite(Duration.ofSeconds(baltopTtl))
-                .recordStats()
                 .build();
         this.active = true;
 
@@ -85,12 +87,14 @@ public class EconomyDataManager {
 
     public void shutdown() {
         try {
+            // Sync shutdown boundary: flush pending saves before disabling the manager.
             this.saveAccounts(true).join();
-        } catch (Throwable ignored) {
+        } catch (final Throwable ignored) {
         }
         try {
+            // Sync shutdown boundary: flush pending saves before disabling the manager.
             this.saveBanks(true).join();
-        } catch (Throwable ignored) {
+        } catch (final Throwable ignored) {
         }
         this.active = false;
         this.flushQueryCache();
@@ -758,7 +762,7 @@ public class EconomyDataManager {
             return List.of();
         }
         final int lim = Math.max(1, limit);
-        final String key = currency.id().toLowerCase(java.util.Locale.ROOT) + ":" + lim;
+        final String key = currency.id().toLowerCase(Locale.ROOT) + ":" + lim;
         final List<Map.Entry<UUID, BigDecimal>> cached = this.baltopCache.getIfPresent(key);
         if (cached != null) {
             return cached;
@@ -892,9 +896,10 @@ public class EconomyDataManager {
         }
     }
 
-    private void remapBalancesToCanonical(final su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount account) {
-        final Map<Currency, BigDecimal> source = new java.util.HashMap<>(account.balances());
-        final Map<String, BigDecimal> unknown = new java.util.HashMap<>(account.unknownCurrencyBalances());
+    private void remapBalancesToCanonical(
+            final EconomyAccount account) {
+        final Map<Currency, BigDecimal> source = new HashMap<>(account.balances());
+        final Map<String, BigDecimal> unknown = new HashMap<>(account.unknownCurrencyBalances());
         account.balances().clear();
         account.unknownCurrencyBalances().clear();
 
@@ -912,7 +917,8 @@ public class EconomyDataManager {
             account.balances().merge(canonical, decimalOrZero(e.getValue()), BigDecimal::add);
         }
 
-        // Preserve previously unknown balances (and also rebind if currency now exists).
+        // Preserve previously unknown balances (and also rebind if currency now
+        // exists).
         for (final Map.Entry<String, BigDecimal> e : unknown.entrySet()) {
             final String currencyId = e.getKey();
             if (currencyId == null || currencyId.isBlank()) {
@@ -928,7 +934,7 @@ public class EconomyDataManager {
     }
 
     private static Map<String, BigDecimal> snapshotBalances(
-            final su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount account) {
+            final EconomyAccount account) {
         final Map<String, BigDecimal> out = new LinkedHashMap<>();
         for (final Map.Entry<Currency, BigDecimal> e : account.balances().entrySet()) {
             final Currency currency = e.getKey();
@@ -1097,7 +1103,7 @@ public class EconomyDataManager {
         public String cacheKey() {
             return String.join("|",
                     owner == null ? "" : owner.toString(),
-                    currencyId == null ? "" : currencyId.toLowerCase(java.util.Locale.ROOT),
+                    currencyId == null ? "" : currencyId.toLowerCase(Locale.ROOT),
                     fromId == null ? "" : fromId.toString(),
                     toId == null ? "" : toId.toString(),
                     type == null ? "" : type.name(),

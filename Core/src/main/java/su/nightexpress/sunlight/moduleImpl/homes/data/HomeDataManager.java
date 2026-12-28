@@ -5,7 +5,6 @@ import su.nightexpress.nightcore.db.statement.condition.Wheres;
 import su.nightexpress.nightcore.db.statement.template.SelectStatement;
 import su.nightexpress.nightcore.db.table.Table;
 import su.nightexpress.sunlight.data.DataHandler;
-import su.nightexpress.sunlight.data.UserColumns;
 import su.nightexpress.sunlight.moduleImpl.homes.HomesModule;
 import su.nightexpress.sunlight.moduleImpl.homes.impl.Home;
 
@@ -27,8 +26,7 @@ public class HomeDataManager {
     }
 
     public void init() {
-        this.tableHomes = Table.builder(this.dataHandler.getTablePrefix() + "_homes")
-                .withColumn(UserColumns.ID)
+        this.tableHomes = Table.builder(this.dataHandler.tablePrefix() + "_homes")
                 .withColumn(HomeColumns.ID)
                 .withColumn(HomeColumns.OWNER_ID)
                 .withColumn(HomeColumns.OWNER_NAME)
@@ -41,23 +39,28 @@ public class HomeDataManager {
                 .withColumn(HomeColumns.FAVORITE)
                 .build();
 
-        this.dataHandler.createTable(this.tableHomes);
-        this.dataHandler.dropColumn(this.tableHomes, "isRespawnPoint");
-
-        if (this.dataHandler.hasColumn(this.tableHomes, HomeColumns.LOCATION)) {
-            var oldHomes = this.dataHandler.selectAny(this.tableHomes,
-                    SelectStatement.builder(HomesQueries.OLD_HOME_ROW_MAPPER).build());
-            this.saveHomes(oldHomes);
-            this.dataHandler.dropColumn(this.tableHomes, HomeColumns.LOCATION.getName());
-        }
+        // Sync boundary: schema migration must complete during module init (caller not in this refactor scope).
+        this.dataHandler.createTable(this.tableHomes)
+                .thenCompose(ignored -> this.dataHandler.dropColumn(this.tableHomes, "isRespawnPoint"))
+                .thenCompose(ignored -> this.dataHandler.hasColumn(this.tableHomes, HomeColumns.LOCATION))
+                .thenCompose(hasLocation -> {
+                    if (!hasLocation) {
+                        return CompletableFuture.completedFuture(null);
+                    }
+                    return this.dataHandler.selectAny(this.tableHomes,
+                                    SelectStatement.builder(HomesQueries.OLD_HOME_ROW_MAPPER).build())
+                            .thenCompose(this::saveHomes)
+                            .thenCompose(ignored -> this.dataHandler.dropColumn(this.tableHomes, HomeColumns.LOCATION.getName()));
+                })
+                .join();
     }
 
-    public List<Home> getHomes() {
+    public CompletableFuture<List<Home>> getHomes() {
         return this.dataHandler.selectAny(this.tableHomes,
                 SelectStatement.builder(HomesQueries.HOME_ROW_MAPPER).build());
     }
 
-    public List<Home> getHomes(UUID id) {
+    public CompletableFuture<List<Home>> getHomes(UUID id) {
         return this.dataHandler.selectWhere(this.tableHomes,
                 SelectStatement.builder(HomesQueries.HOME_ROW_MAPPER).build(),
                 Wheres.where(HomeColumns.OWNER_ID, Operator.EQUALS, o -> id));

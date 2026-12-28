@@ -80,6 +80,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Consumer;
@@ -127,7 +128,8 @@ public class ReportsModule extends Module implements ReportsProvider {
 
         this.plugin.injectLang(ReportsLang.class);
 
-        this.dataManager.init(ReportsConfig.DATA_TABLE_PREFIX.get());
+        // Sync boundary: module load must ensure report tables exist before tasks/commands use them.
+        this.dataManager.init(ReportsConfig.DATA_TABLE_PREFIX.get()).join();
 
         this.loadMenus();
         this.loadDialogs();
@@ -243,39 +245,36 @@ public class ReportsModule extends Module implements ReportsProvider {
     private void loadData() {
         this.dataLoaded = false;
         final int generation = this.loadGeneration.incrementAndGet();
-        this.plugin.runTaskAsync(task -> {
-            try {
-                final java.util.List<Report> reports = this.dataManager.getReports();
-                final java.util.List<ReportNote> notes = this.dataManager.getNotes();
-                final java.util.List<ReportCase> cases = this.dataManager.getCases();
+        this.dataManager.getReports()
+                .thenCompose(reports -> this.dataManager.getNotes()
+                        .thenCompose(notes -> this.dataManager.getCases()
+                                .thenAcceptAsync(cases -> {
+                                    if (generation != this.loadGeneration.get()) {
+                                        return;
+                                    }
 
-                this.plugin.runTask(() -> {
-                    if (generation != this.loadGeneration.get()) {
-                        return;
-                    }
+                                    this.repository.clear();
+                                    this.caseRepository.clear();
 
-                    this.repository.clear();
-                    this.caseRepository.clear();
-
-                    for (Report report : reports) {
-                        this.stampCategoryDisplay(report);
-                        this.repository.upsertReport(report);
+                                    for (Report report : reports) {
+                                        this.stampCategoryDisplay(report);
+                                        this.repository.upsertReport(report);
+                                    }
+                                    for (ReportNote note : notes) {
+                                        this.repository.addNote(note);
+                                    }
+                                    for (ReportCase reportCase : cases) {
+                                        this.caseRepository.upsertCase(reportCase);
+                                    }
+                                    this.rebuildCaseReports();
+                                    this.dataLoaded = true;
+                                }, this.plugin::runTask)))
+                .whenComplete((ignored, exception) -> {
+                    if (exception != null) {
+                        this.error("Failed to load reports data: " + exception.getMessage());
+                        exception.printStackTrace();
                     }
-                    for (ReportNote note : notes) {
-                        this.repository.addNote(note);
-                    }
-                    for (ReportCase reportCase : cases) {
-                        this.caseRepository.upsertCase(reportCase);
-                    }
-                    this.rebuildCaseReports();
-                    this.dataLoaded = true;
                 });
-            }
-            catch (Exception exception) {
-                this.error("Failed to load reports data: " + exception.getMessage());
-                exception.printStackTrace();
-            }
-        });
     }
 
     public boolean isDataLoaded() {
@@ -337,7 +336,8 @@ public class ReportsModule extends Module implements ReportsProvider {
             this.sendPrefixed(ReportsLang.ERROR_EXEMPT, sender);
             return false;
         }
-        if (this.userManager.getOrFetch(sender).getPropertyOrDefault(ReportsProperties.OPT_OUT)) {
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        if (this.userManager.getOrFetch(sender).join().getPropertyOrDefault(ReportsProperties.OPT_OUT)) {
             this.sendPrefixed(ReportsLang.ERROR_SELF_OPTOUT, sender);
             return false;
         }
@@ -389,7 +389,8 @@ public class ReportsModule extends Module implements ReportsProvider {
             return false;
         }
 
-        SunUser user = this.userManager.getOrFetch(sender);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        SunUser user = this.userManager.getOrFetch(sender).join();
 
         int cooldown = ReportsConfig.COOLDOWN_SUBMIT.get();
         boolean bypassCooldown = EconomyUtils.hasCooldownBypass(sender, this);
@@ -634,12 +635,12 @@ public class ReportsModule extends Module implements ReportsProvider {
                 .with(SLPlaceholders.GENERIC_STATUS, () -> status.name())
                 .with(report.placeholders()));
 
-        boolean rewarded = false;
-        if (status == ReportStatus.RESOLVED && !ReportsConfig.REWARDS_MODE.get().isPunishmentRequired()) {
-            rewarded = this.payReward(report);
-        }
+        CompletableFuture<Boolean> rewardFuture = (status == ReportStatus.RESOLVED && !ReportsConfig.REWARDS_MODE.get().isPunishmentRequired())
+                ? this.payReward(report)
+                : CompletableFuture.completedFuture(false);
 
-        this.plugin.getPluginManager().callEvent(new PlayerReportResolvedEvent(report, status, rewarded, false));
+        rewardFuture.thenAccept(rewarded -> this.plugin.runTask(() ->
+                this.plugin.getPluginManager().callEvent(new PlayerReportResolvedEvent(report, status, rewarded, false))));
         return true;
     }
 
@@ -664,10 +665,12 @@ public class ReportsModule extends Module implements ReportsProvider {
         report.setStatus(ReportStatus.RESOLVED);
         this.commit(report, before);
 
-        boolean rewarded = this.paysRewardFor(type) && this.payReward(report);
+        CompletableFuture<Boolean> rewardFuture = this.paysRewardFor(type)
+                ? this.payReward(report)
+                : CompletableFuture.completedFuture(false);
 
-        this.plugin.getPluginManager().callEvent(new PlayerReportResolvedEvent(report, ReportStatus.RESOLVED,
-                rewarded, true));
+        rewardFuture.thenAccept(rewarded -> this.plugin.runTask(() ->
+                this.plugin.getPluginManager().callEvent(new PlayerReportResolvedEvent(report, ReportStatus.RESOLVED, rewarded, true))));
         return true;
     }
 
@@ -947,50 +950,59 @@ public class ReportsModule extends Module implements ReportsProvider {
      * @return whether a payout was started. The commands themselves run later,
      *         off-thread.
      */
-    private boolean payReward(@NotNull Report report) {
+    private CompletableFuture<Boolean> payReward(@NotNull Report report) {
         if (!ReportsConfig.REWARDS_ENABLED.get())
-            return false;
+            return CompletableFuture.completedFuture(false);
         if (report.isRewarded())
-            return false;
+            return CompletableFuture.completedFuture(false);
         if (!this.meetsRewardRequirements(report))
-            return false;
-        // Caps are evaluated before the compare-and-set on purpose: withholding a
-        // reward must
-        // never leave the claim flag set, or a later valid path could never pay this
-        // report.
-        if (!this.meetsRewardCaps(report))
-            return false;
-        if (!report.tryClaimReward())
-            return false;
+            return CompletableFuture.completedFuture(false);
 
-        this.plugin.runTaskAsync(task -> {
-            if (!this.dataManager.isUnrewardedInDatabase(report.getId())) {
-                report.releaseRewardClaim();
-                return;
+        return this.userManager.getOrFetch(report.getReporterId()).thenCompose(optUser -> {
+            if (optUser.isEmpty()) {
+                return CompletableFuture.completedFuture(false);
+            }
+            SunUser user = optUser.get();
+
+            // Caps are evaluated before the compare-and-set on purpose: withholding a
+            // reward must never leave the claim flag set, or a later valid path could
+            // never pay this report.
+            if (!this.meetsRewardCaps(report, user)) {
+                return CompletableFuture.completedFuture(false);
+            }
+            if (!report.tryClaimReward()) {
+                return CompletableFuture.completedFuture(false);
             }
 
-            report.setRewarded(true);
-            this.write(report);
-            this.dispatchReward(report);
+            return this.dataManager.isUnrewardedInDatabase(report.getId()).thenApply(unrewarded -> {
+                if (!unrewarded) {
+                    report.releaseRewardClaim();
+                    return false;
+                }
+
+                report.setRewarded(true);
+                this.write(report);
+                this.dispatchReward(report, user);
+                return true;
+            }).exceptionally(exception -> {
+                report.releaseRewardClaim();
+                this.error("Failed to dispatch report reward: " + exception.getMessage());
+                exception.printStackTrace();
+                return false;
+            });
         });
-        return true;
     }
 
-    private boolean meetsRewardCaps(Report report) {
-        java.util.Optional<SunUser> user = this.userManager.getOrFetch(report.getReporterId());
-        if (user.isEmpty()) {
-            return false;
-        }
-
+    private boolean meetsRewardCaps(Report report, SunUser user) {
         int maxPerDay = ReportsConfig.REWARDS_MAX_PER_DAY.get();
-        if (maxPerDay > 0 && this.countRewardsToday(user.get()) >= maxPerDay) {
+        if (maxPerDay > 0 && this.countRewardsToday(user) >= maxPerDay) {
             this.notifyRewardWithheld(report, ReportsLang.REWARD_WITHHELD_DAILY);
             return false;
         }
 
         int cooldown = ReportsConfig.REWARDS_COOLDOWN_SECONDS.get();
         if (cooldown > 0) {
-            long lastPaid = user.get().getPropertyOrDefault(ReportsProperties.REWARD_LAST_PAID);
+            long lastPaid = user.getPropertyOrDefault(ReportsProperties.REWARD_LAST_PAID);
             if (lastPaid > 0L && !TimeUtil.isPassed(lastPaid + (cooldown * 1000L))) {
                 this.notifyRewardWithheld(report, ReportsLang.REWARD_WITHHELD_COOLDOWN);
                 return false;
@@ -1055,8 +1067,8 @@ public class ReportsModule extends Module implements ReportsProvider {
         return this.getTotalPlaytimeMs(report.getReporterId()) >= TimeUnit.HOURS.toMillis(hours);
     }
 
-    private void dispatchReward(@NotNull Report report) {
-        this.userManager.getOrFetch(report.getReporterId()).ifPresent(this::recordRewardPaid);
+    private void dispatchReward(@NotNull Report report, @NotNull SunUser user) {
+        this.recordRewardPaid(user);
 
         List<String> commands = ReportsConfig.REWARDS_COMMANDS.get();
         if (commands.isEmpty())
@@ -1138,7 +1150,8 @@ public class ReportsModule extends Module implements ReportsProvider {
     // Menus
 
     public boolean toggleOptOut(@NotNull Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        SunUser user = this.userManager.getOrFetch(player).join();
         boolean optOut = !user.getPropertyOrDefault(ReportsProperties.OPT_OUT);
         user.setProperty(ReportsProperties.OPT_OUT, optOut);
         user.markDirty();
@@ -1148,7 +1161,8 @@ public class ReportsModule extends Module implements ReportsProvider {
     }
 
     public boolean isOptedOut(@NotNull Player player) {
-        return this.userManager.getOrFetch(player).getPropertyOrDefault(ReportsProperties.OPT_OUT);
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        return this.userManager.getOrFetch(player).join().getPropertyOrDefault(ReportsProperties.OPT_OUT);
     }
 
     public boolean openMenu(@NotNull Player player, @NotNull ReportFilter filter) {
@@ -1315,7 +1329,8 @@ public class ReportsModule extends Module implements ReportsProvider {
 
     @Override
     public boolean isOptedOut(@NotNull UUID playerId) {
-        return this.userManager.getOrFetch(playerId)
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        return this.userManager.getOrFetch(playerId).join()
                 .map(user -> user.getPropertyOrDefault(ReportsProperties.OPT_OUT))
                 .orElse(false);
     }
@@ -1346,7 +1361,8 @@ public class ReportsModule extends Module implements ReportsProvider {
 
     @Override
     public long getTotalPlaytimeMs(@NotNull UUID playerId) {
-        return this.userManager.getOrFetch(playerId)
+        // Sync boundary: synchronous API/caller requires a resolved user here.
+        return this.userManager.getOrFetch(playerId).join()
                 .map(user -> user.getPropertyOrDefault(PlaytimeProperties.TOTAL))
                 .orElse(0L);
     }
@@ -1436,7 +1452,7 @@ public class ReportsModule extends Module implements ReportsProvider {
     }
 
     private int countOptedOut() {
-        return (int) this.userManager.getAll().stream()
+        return (int) this.userManager.getRepository().getAll().stream()
                 .filter(user -> user.getPropertyOrDefault(ReportsProperties.OPT_OUT))
                 .count();
     }

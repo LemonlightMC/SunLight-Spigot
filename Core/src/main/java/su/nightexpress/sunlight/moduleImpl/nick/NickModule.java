@@ -214,13 +214,13 @@ public class NickModule extends Module implements NickProvider {
 
     @Override
     public boolean hasNickname(@NotNull Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
         return user.hasProperty(NickProperties.CUSTOM_NAME);
     }
 
     @Override
     public @NotNull String getNickname(@NotNull Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        SunUser user = this.userManager.getCachedOrCreate(player);
         if (!user.hasProperty(NickProperties.CUSTOM_NAME)) {
             return user.getName();
         }
@@ -231,12 +231,14 @@ public class NickModule extends Module implements NickProvider {
 
     @Override
     public void setNickname(@NotNull Player player, @NotNull String nickname) {
-        this.setNickname(this.userManager.getOrFetch(player), nickname);
+        this.userManager.getOrFetch(player).thenAccept(user -> this.plugin.runTask(() -> this.setNickname(user, nickname)))
+                .whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     @Override
     public void clearNickname(@NotNull Player player) {
-        this.setNickname(this.userManager.getOrFetch(player), null);
+        this.userManager.getOrFetch(player).thenAccept(user -> this.plugin.runTask(() -> this.setNickname(user, null)))
+                .whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     /**
@@ -293,22 +295,22 @@ public class NickModule extends Module implements NickProvider {
     }
 
     public void applyNickname(@NotNull Player player) {
-        SunUser user = this.userManager.getOrFetch(player);
+        this.userManager.getOrFetch(player).thenAccept(user -> this.plugin.runTask(() -> {
+            // The stored nickname is never deleted because of a temporarily missing
+            // permission (e.g. permission call lag) - it is merely hidden until restored.
+            boolean visible = player.hasPermission(NickPerms.COMMAND_NICK_CHANGE);
+            boolean hasNickname = visible && user.hasProperty(NickProperties.CUSTOM_NAME);
 
-        // The stored nickname is never deleted because of a temporarily missing
-        // permission (e.g. permission call lag) - it is merely hidden until restored.
-        boolean visible = player.hasPermission(NickPerms.COMMAND_NICK_CHANGE);
-        boolean hasNickname = visible && user.hasProperty(NickProperties.CUSTOM_NAME);
-
-        if (hasNickname) {
-            String nickname = user.getPropertyOrDefault(NickProperties.CUSTOM_NAME);
-            Players.setDisplayName(player, nickname);
-            if (NickConfig.APPLY_TO_TABLIST.get()) {
-                Players.setPlayerListName(player, nickname);
+            if (hasNickname) {
+                String nickname = user.getPropertyOrDefault(NickProperties.CUSTOM_NAME);
+                Players.setDisplayName(player, nickname);
+                if (NickConfig.APPLY_TO_TABLIST.get()) {
+                    Players.setPlayerListName(player, nickname);
+                }
+            } else {
+                this.resetNickname(player);
             }
-        } else {
-            this.resetNickname(player);
-        }
+        })).whenComplete(su.nightexpress.sunlight.utils.Utils::printStacktrace);
     }
 
     /**

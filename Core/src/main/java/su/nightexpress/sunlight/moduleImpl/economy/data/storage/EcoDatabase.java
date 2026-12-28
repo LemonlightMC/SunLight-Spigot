@@ -1,10 +1,8 @@
 package su.nightexpress.sunlight.moduleImpl.economy.data.storage;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
+import su.nightexpress.sunlight.data.DataHandler;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
 
-import java.io.File;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,17 +11,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 public final class EcoDatabase {
-
-    public enum Dialect {
-        SQLITE,
-        MYSQL,
-        POSTGRES
-    }
 
     @FunctionalInterface
     public interface SqlFunction<T, R> {
@@ -35,62 +24,43 @@ public final class EcoDatabase {
         void accept(T value) throws SQLException;
     }
 
+    public enum Dialect {
+        SQLITE,
+        MYSQL,
+        POSTGRES
+    }
+
     private final EconomyModule module;
-    private final HikariDataSource dataSource;
+    private final DataHandler dataHandler;
     private final Dialect dialect;
-    private final ExecutorService executor;
 
-    public EcoDatabase(final EconomyModule module, final EcoDbSettings settings) {
+    public EcoDatabase(final EconomyModule module, final DataHandler dataHandler) {
         this.module = module;
-        this.dialect = settings.dialect();
-        this.executor = Executors.newSingleThreadExecutor(r -> {
-            final Thread t = new Thread(r, "SunLight-Economy-DB");
-            t.setDaemon(true);
-            return t;
-        });
+        this.dataHandler = dataHandler;
+        this.dialect = this.detectDialect();
+    }
 
-        final HikariConfig config = new HikariConfig();
-        config.setPoolName("SunLight-Economy");
-
-        if (this.dialect == Dialect.MYSQL) {
-            config.setJdbcUrl("jdbc:mysql://" + settings.host() + ":" + settings.port() + "/" + settings.database()
-                    + "?useUnicode=true&characterEncoding=utf8&useSSL=" + settings.ssl()
-                    + "&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true");
-            config.setUsername(settings.username());
-            config.setPassword(settings.password());
-            config.setMaximumPoolSize(Math.max(2, settings.poolSize()));
-            config.setMinimumIdle(Math.min(2, config.getMaximumPoolSize()));
+    private Dialect detectDialect() {
+        try (Connection connection = this.dataHandler.getConnection()) {
+            final String url = connection.getMetaData().getURL();
+            return dialectFromUrl(url);
+        } catch (final Exception e) {
+            this.module.warn("Failed to detect global database dialect, defaulting to SQLITE: " + e.getMessage());
+            return Dialect.SQLITE;
         }
-        else if (this.dialect == Dialect.POSTGRES) {
-            config.setJdbcUrl("jdbc:postgresql://" + settings.host() + ":" + settings.port() + "/" + settings.database()
-                    + "?sslmode=" + (settings.ssl() ? "require" : "disable")
-                    + "&reWriteBatchedInserts=true");
-            config.setUsername(settings.username());
-            config.setPassword(settings.password());
-            config.setMaximumPoolSize(Math.max(2, settings.poolSize()));
-            config.setMinimumIdle(Math.min(2, config.getMaximumPoolSize()));
-        }
-        else {
-            final File file = new File(module.plugin().getDataFolder(), "modules/economy/" + settings.sqliteFile());
-            final File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                parent.mkdirs();
-            }
-            config.setJdbcUrl("jdbc:sqlite:" + file.getAbsolutePath());
-            config.setMaximumPoolSize(1); // sqlite single-writer
-            config.setMinimumIdle(1);
-            config.addDataSourceProperty("journal_mode", "WAL");
-            config.addDataSourceProperty("synchronous", "NORMAL");
-            config.addDataSourceProperty("busy_timeout", "5000");
-        }
+    }
 
-        config.setConnectionTimeout(10_000L);
-        config.setValidationTimeout(5_000L);
-        config.setIdleTimeout(600_000L);
-        config.setMaxLifetime(1_800_000L);
-
-        this.dataSource = new HikariDataSource(config);
+    private static Dialect dialectFromUrl(String url) {
+        if (url == null)
+            return Dialect.SQLITE;
+        final String lower = url.toLowerCase();
+        if (lower.startsWith("jdbc:mysql:") || lower.startsWith("jdbc:mariadb:")) {
+            return Dialect.MYSQL;
+        }
+        if (lower.startsWith("jdbc:postgresql:")) {
+            return Dialect.POSTGRES;
+        }
+        return Dialect.SQLITE;
     }
 
     public Dialect dialect() {
@@ -110,7 +80,7 @@ public final class EcoDatabase {
     }
 
     public Connection connection() throws SQLException {
-        final Connection connection = this.dataSource.getConnection();
+        final Connection connection = this.dataHandler.getConnection();
         if (this.dialect == Dialect.SQLITE) {
             try (Statement st = connection.createStatement()) {
                 st.execute("PRAGMA foreign_keys=ON");
@@ -121,25 +91,22 @@ public final class EcoDatabase {
     }
 
     public <T> CompletableFuture<T> supplyAsync(final SqlFunction<Connection, T> work) {
-        return CompletableFuture.supplyAsync(() -> {
+        return this.dataHandler.supplyDb(() -> {
             try (Connection c = this.connection()) {
                 return work.apply(c);
-            } catch (final Exception e) {
-                throw new RuntimeException(e);
             }
-        }, this.executor);
+        });
     }
 
     public CompletableFuture<Void> runAsync(final SqlConsumer<Connection> work) {
-        return CompletableFuture.runAsync(() -> {
+        return this.dataHandler.runDb(() -> {
             try (Connection c = this.connection()) {
                 work.accept(c);
-            } catch (final Exception e) {
-                throw new RuntimeException(e);
             }
-        }, this.executor);
+        });
     }
 
+    /** Sync boundary (init/load paths). */
     public <T> T call(final SqlFunction<Connection, T> work) {
         try (Connection c = this.connection()) {
             return work.apply(c);
@@ -148,6 +115,7 @@ public final class EcoDatabase {
         }
     }
 
+    /** Sync boundary (init/load paths). */
     public void run(final SqlConsumer<Connection> work) {
         try (Connection c = this.connection()) {
             work.accept(c);
@@ -155,6 +123,8 @@ public final class EcoDatabase {
             throw new RuntimeException(e);
         }
     }
+
+
 
     public <T> T inTransaction(final SqlFunction<Connection, T> work) {
         try (Connection c = this.connection()) {
@@ -191,7 +161,8 @@ public final class EcoDatabase {
         });
     }
 
-    public int executeUpdate(final Connection c, final String sql, final SqlConsumer<PreparedStatement> binder) throws SQLException {
+    public int executeUpdate(final Connection c, final String sql, final SqlConsumer<PreparedStatement> binder)
+            throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             binder.accept(ps);
             return ps.executeUpdate();
@@ -233,18 +204,6 @@ public final class EcoDatabase {
     }
 
     public void shutdown() {
-        this.executor.shutdown();
-        try {
-            if (!this.executor.awaitTermination(10, TimeUnit.SECONDS)) {
-                this.executor.shutdownNow();
-            }
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            this.executor.shutdownNow();
-        }
-        try {
-            this.dataSource.close();
-        } catch (final Exception ignored) {
-        }
+        // Connection lifecycle and async execution are owned by the global DataHandler.
     }
 }

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToLongFunction;
 
@@ -99,7 +100,8 @@ public class PlaytimeModule extends Module {
         config.saveChanges();
         this.plugin.injectLang(PlaytimeLang.class);
 
-        this.dataManager.init();
+        // Sync boundary: module load must ensure playtime table exists before tasks start.
+        this.dataManager.init().join();
 
         this.addListener(new PlaytimeListener(this.plugin, this));
         this.addTask(this::tick, this.settings.getTickInterval());
@@ -186,8 +188,11 @@ public class PlaytimeModule extends Module {
             return existing;
         }
 
-        final PlaytimeHistory history = new PlaytimeHistory(playerId, this.dataManager.load(playerId));
-        final SunUser user = this.userManager.getOrFetch(playerId).orElse(null);
+        // Sync boundary: history loading is used from both async and sync flows and keeps a synchronous API for callers.
+        final List<PlaytimeDay> rows = this.dataManager.load(playerId).join();
+        final PlaytimeHistory history = new PlaytimeHistory(playerId, rows);
+        // Sync boundary: user lookup is needed to seed archived totals during synchronous history bootstrap.
+        final SunUser user = this.userManager.getOrFetch(playerId).join().orElse(null);
         if (user != null) {
             history.setArchivedTotal(user.getPropertyOrDefault(PlaytimeProperties.ARCHIVED_TOTAL));
             // Preserve a all-time total (stored directly in playtime_total) when
@@ -277,7 +282,8 @@ public class PlaytimeModule extends Module {
             }
 
             history.add(this.currentKeys().day(), remainder);
-            final SunUser user = this.userManager.getOrFetch(playerId).orElse(null);
+            // Sync boundary: synchronous API/caller requires a resolved user here.
+            final SunUser user = this.userManager.getOrFetch(playerId).join().orElse(null);
             if (user != null) {
                 this.writeCaches(user, history);
             }
@@ -338,7 +344,8 @@ public class PlaytimeModule extends Module {
 
     private void resumeSession(final Player player) {
         try {
-            final SunUser user = this.userManager.getOrFetch(player);
+            // Sync boundary: session resume runs on the main thread after async history preload.
+            final SunUser user = this.userManager.getOrFetch(player).join();
             if (user == null) {
                 return;
             }
@@ -371,7 +378,8 @@ public class PlaytimeModule extends Module {
 
         for (final Player player : Bukkit.getOnlinePlayers()) {
             try {
-                final SunUser user = this.userManager.getOrFetch(player);
+                // Sync boundary: tick is a synchronous scheduled task; user must be available to update caches.
+                final SunUser user = this.userManager.getOrFetch(player).join();
                 if (user == null) {
                     continue;
                 }
@@ -572,37 +580,39 @@ public class PlaytimeModule extends Module {
      * the current Monday-week still reaches into December, and those days belong
      * to the week total even though they are outside the year.
      */
-    public Map<UUID, PeriodTotals> periodTotals() {
+    public CompletableFuture<Map<UUID, PeriodTotals>> periodTotals() {
         final PeriodKeys keys = this.currentKeys();
         final long monthStart = this.monthStart(keys);
         final long yearStart = this.yearStart(keys);
         final long fromDay = Math.min(yearStart, keys.week());
 
-        final Map<UUID, long[]> sums = new HashMap<>();
-        for (final PlaytimeDay row : this.dataManager.loadSince(fromDay)) {
-            if (row == null || row.getMillis() <= 0L) {
-                continue;
+        return this.dataManager.loadSince(fromDay).thenApply(rows -> {
+            final Map<UUID, long[]> sums = new HashMap<>();
+            for (final PlaytimeDay row : rows) {
+                if (row == null || row.getMillis() <= 0L) {
+                    continue;
+                }
+                final long[] totals = sums.computeIfAbsent(row.getPlayerId(), id -> new long[4]);
+                final long day = row.getDay();
+                final long millis = row.getMillis();
+                if (day == keys.day()) {
+                    totals[0] += millis;
+                }
+                if (day >= keys.week()) {
+                    totals[1] += millis;
+                }
+                if (day >= monthStart) {
+                    totals[2] += millis;
+                }
+                if (day >= yearStart) {
+                    totals[3] += millis;
+                }
             }
-            final long[] totals = sums.computeIfAbsent(row.getPlayerId(), id -> new long[4]);
-            final long day = row.getDay();
-            final long millis = row.getMillis();
-            if (day == keys.day()) {
-                totals[0] += millis;
-            }
-            if (day >= keys.week()) {
-                totals[1] += millis;
-            }
-            if (day >= monthStart) {
-                totals[2] += millis;
-            }
-            if (day >= yearStart) {
-                totals[3] += millis;
-            }
-        }
 
-        final Map<UUID, PeriodTotals> result = new HashMap<>(sums.size());
-        sums.forEach((id, totals) -> result.put(id, new PeriodTotals(totals[0], totals[1], totals[2], totals[3])));
-        return result;
+            final Map<UUID, PeriodTotals> result = new HashMap<>(sums.size());
+            sums.forEach((id, totals) -> result.put(id, new PeriodTotals(totals[0], totals[1], totals[2], totals[3])));
+            return result;
+        });
     }
 
     /** Day, week, month and year totals of one player. */

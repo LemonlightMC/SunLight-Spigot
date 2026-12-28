@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -48,9 +49,23 @@ public class AccessService {
     /**
      * Whether the player may currently use the tag. Paid modes need an active
      * grant, so an expired subscription correctly reports {@code false}.
+     * <p>
+     * Sync boundary: prefers cache and falls back to a blocking fetch only when
+     * the cache is cold (e.g. provider API).
      */
     public boolean hasAccess(@NotNull Player player, @NotNull TagDefinition tag) {
-        return this.hasAccess(player, this.userManager.getOrFetch(player), tag, System.currentTimeMillis());
+        SunUser user = this.userManager.getCached(player.getUniqueId()).orElse(null);
+        if (user == null) {
+            // Sync boundary (provider API): unavoidable when cache is cold.
+            user = this.userManager.getOrFetch(player).join();
+        }
+        return this.hasAccess(player, user, tag, System.currentTimeMillis());
+    }
+
+    public CompletableFuture<Boolean> hasAccessAsync(@NotNull Player player, @NotNull TagDefinition tag) {
+        long now = System.currentTimeMillis();
+        return this.userManager.getOrFetch(player)
+                .thenApply(user -> this.hasAccess(player, user, tag, now));
     }
 
     public boolean hasAccess(@NotNull Player player,
@@ -163,28 +178,27 @@ public class AccessService {
      * A cost bypass skips the withdrawal but still grants the tag, so staff can
      * hand out paid tags without a balance change. A tag without a price is granted
      * for free.
-     *
-     * @return {@link PurchaseResult#SUCCESS} or the reason the purchase was refused
      */
-    public @NotNull PurchaseResult purchase(@NotNull Player player, @NotNull TagDefinition tag) {
+    public @NotNull CompletableFuture<PurchaseResult> purchase(@NotNull Player player, @NotNull TagDefinition tag) {
         if (tag.getPriceMode() == PriceMode.EXTERNAL)
-            return PurchaseResult.EXTERNAL;
+            return CompletableFuture.completedFuture(PurchaseResult.EXTERNAL);
 
         if (tag.hasPrice()) {
             boolean bypassCost = EconomyUtils.hasBypass(player, NametagsPerms.BYPASS_COST);
             if (!bypassCost) {
                 if (!EconomyUtils.hasCurrency())
-                    return PurchaseResult.NO_ECONOMY;
+                    return CompletableFuture.completedFuture(PurchaseResult.NO_ECONOMY);
                 if (!EconomyUtils.canAfford(player, tag.getPrice()))
-                    return PurchaseResult.NO_FUNDS;
+                    return CompletableFuture.completedFuture(PurchaseResult.NO_FUNDS);
                 EconomyUtils.withdraw(player, tag.getPrice());
             }
         }
 
-        SunUser user = this.userManager.getOrFetch(player);
-        if (!this.grant(user, tag, System.currentTimeMillis()))
-            return PurchaseResult.REFUSED;
-        return PurchaseResult.SUCCESS;
+        return this.userManager.getOrFetch(player).thenApply(user -> {
+            if (!this.grant(user, tag, System.currentTimeMillis()))
+                return PurchaseResult.REFUSED;
+            return PurchaseResult.SUCCESS;
+        });
     }
 
     /**

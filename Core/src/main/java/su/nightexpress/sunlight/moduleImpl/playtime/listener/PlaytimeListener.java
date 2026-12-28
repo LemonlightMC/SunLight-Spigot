@@ -40,7 +40,7 @@ public class PlaytimeListener extends AbstractListener<SunLightPlugin> {
                     return;
                 }
                 try {
-                    final SunUser user = this.module.userManager().getOrFetch(player);
+                    final SunUser user = this.module.userManager().getOrFetch(player).join();
                     if (user == null) {
                         return;
                     }
@@ -60,7 +60,7 @@ public class PlaytimeListener extends AbstractListener<SunLightPlugin> {
         final boolean wasAfk = this.module.getSettings().isExcludeAfkEnabled()
                 && this.plugin.afkProvider().map(provider -> provider.isAfk(player)).orElse(false);
         try {
-            final SunUser user = this.module.userManager().getOrFetch(player);
+            final SunUser user = this.module.userManager().getOrFetch(player).join();
             if (user != null) {
                 user.setProperty(PlaytimeProperties.LAST_SEEN, System.currentTimeMillis());
             }

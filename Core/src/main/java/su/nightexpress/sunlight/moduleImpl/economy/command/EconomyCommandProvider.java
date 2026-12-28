@@ -150,11 +150,11 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         register(new CommandAPICommand("exchange")
                 .withFullDescription(EconomyLang.COMMAND_EXCHANGE_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_EXCHANGE)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
                 .withArguments(
                         CommandArgumentConstants.string(ARG_FROM, info -> currencyIds(module)),
                         CommandArgumentConstants.string(ARG_TO, info -> currencyIds(module)),
                         new DoubleArgument(ARG_AMOUNT, 0.01D))
+                .withOptionalArguments(CommandArgumentConstants.targetArgument())
                 .executes(this::exchange));
 
         register(new CommandAPICommand("confirm")
@@ -171,7 +171,6 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
         register(new CommandAPICommand("transactions")
                 .withFullDescription(EconomyLang.COMMAND_HISTORY_DESC.text())
                 .withPermission(EconomyPerms.COMMAND_HISTORY)
-                .withOptionalArguments(CommandArgumentConstants.targetArgument())
                 .withOptionalArguments(new GreedyStringArgument(ARG_FILTERS))
                 .executes(this::history));
 
@@ -351,12 +350,14 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
     }
 
     private int history(final CommandSender sender, final CommandArguments args) {
-        final Target target = CommandArgumentConstants.target(module, sender, args,
+        final String raw = (String) args.getOptional(ARG_FILTERS).orElse("");
+        final String[] split = splitTargetAndFilters(raw);
+        final Target target = CommandArgumentConstants.target(module, sender, split[0],
                 EconomyPerms.COMMAND_HISTORY_OTHERS);
         if (target == null) {
             return 1;
         }
-        final HistoryFilters parsed = parseHistoryFilters((String) args.getOptional(ARG_FILTERS).orElse(""));
+        final HistoryFilters parsed = parseHistoryFilters(split[1]);
 
         UUID fromId = null;
         if (parsed.from != null) {
@@ -420,6 +421,39 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                 fromTs,
                 toTs), Math.max(1, parsed.page));
         return 1;
+    }
+
+    private static String[] splitTargetAndFilters(final String raw) {
+        if (raw == null || raw.isBlank()) return new String[]{null, ""};
+        final String trimmed = raw.trim();
+        final int space = trimmed.indexOf(' ');
+        final String first = space < 0 ? trimmed : trimmed.substring(0, space);
+        if (isHistoryFilterToken(first)) {
+            return new String[]{null, trimmed};
+        }
+        String rest = space < 0 ? "" : trimmed.substring(space + 1).trim();
+        // Preserve "-s"/"--silent" as part of target (CommandArgumentConstants.target supports it).
+        if (!rest.isEmpty()) {
+            final int space2 = rest.indexOf(' ');
+            final String maybeFlag = space2 < 0 ? rest : rest.substring(0, space2);
+            final String lower = maybeFlag.toLowerCase(Locale.ROOT);
+            if (lower.equals("-s") || lower.equals("--silent") || lower.equals("-silent")) {
+                final String after = space2 < 0 ? "" : rest.substring(space2 + 1).trim();
+                return new String[]{first + " " + maybeFlag, after};
+            }
+        }
+        return new String[]{first, rest};
+    }
+
+    private static boolean isHistoryFilterToken(final String token) {
+        if (token == null || token.isBlank()) return true;
+        final String lower = token.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("--")) return true;
+        if (token.indexOf(':') >= 0 || token.indexOf('=') >= 0) return true;
+        for (int i = 0; i < token.length(); i++) {
+            if (!Character.isDigit(token.charAt(i))) return false;
+        }
+        return true; // integer page
     }
 
     private int itemWithdraw(final CommandSender sender, final CommandArguments args) {

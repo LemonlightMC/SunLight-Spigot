@@ -25,41 +25,7 @@ public class EconomySettings extends AbstractConfig {
                         10,
                         "Transactions per page in history views.");
 
-        // Storage (eco module owns its DB; no backwards compat with old schema).
-        private final ConfigProperty<String> dbType = this.addProperty(ConfigTypes.STRING, "Storage.Type", "SQLITE",
-                        "Database type: SQLITE, MYSQL, or POSTGRES.");
-        private final ConfigProperty<String> dbSqliteFile = this.addProperty(ConfigTypes.STRING, "Storage.Sqlite.File",
-                        "economy.db", "SQLite file name (inside the economy module folder).");
-
-        private final ConfigProperty<String> dbHost = this.addProperty(ConfigTypes.STRING, "Storage.MySQL.Host",
-                        "127.0.0.1", "MySQL host.");
-        private final ConfigProperty<Integer> dbPort = this.addProperty(ConfigTypes.INT, "Storage.MySQL.Port", 3306,
-                        "MySQL port.");
-        private final ConfigProperty<String> dbDatabase = this.addProperty(ConfigTypes.STRING, "Storage.MySQL.Database",
-                        "sunlight", "MySQL database name.");
-        private final ConfigProperty<String> dbUsername = this.addProperty(ConfigTypes.STRING, "Storage.MySQL.Username",
-                        "root", "MySQL username.");
-        private final ConfigProperty<String> dbPassword = this.addProperty(ConfigTypes.STRING, "Storage.MySQL.Password",
-                        "", "MySQL password.");
-        private final ConfigProperty<Boolean> dbSsl = this.addProperty(ConfigTypes.BOOLEAN, "Storage.MySQL.SSL", false,
-                        "Enable SSL for MySQL.");
-        private final ConfigProperty<Integer> dbPoolSize = this.addProperty(ConfigTypes.INT, "Storage.MySQL.PoolSize",
-                        10, "MySQL HikariCP maximum pool size.");
-
-        private final ConfigProperty<String> pgHost = this.addProperty(ConfigTypes.STRING, "Storage.PostgreSQL.Host",
-                        "127.0.0.1", "PostgreSQL host.");
-        private final ConfigProperty<Integer> pgPort = this.addProperty(ConfigTypes.INT, "Storage.PostgreSQL.Port", 5432,
-                        "PostgreSQL port.");
-        private final ConfigProperty<String> pgDatabase = this.addProperty(ConfigTypes.STRING, "Storage.PostgreSQL.Database",
-                        "sunlight", "PostgreSQL database name.");
-        private final ConfigProperty<String> pgUsername = this.addProperty(ConfigTypes.STRING, "Storage.PostgreSQL.Username",
-                        "postgres", "PostgreSQL username.");
-        private final ConfigProperty<String> pgPassword = this.addProperty(ConfigTypes.STRING, "Storage.PostgreSQL.Password",
-                        "", "PostgreSQL password.");
-        private final ConfigProperty<Boolean> pgSsl = this.addProperty(ConfigTypes.BOOLEAN, "Storage.PostgreSQL.SSL", false,
-                        "Enable SSL for PostgreSQL.");
-        private final ConfigProperty<Integer> pgPoolSize = this.addProperty(ConfigTypes.INT, "Storage.PostgreSQL.PoolSize",
-                        10, "PostgreSQL HikariCP maximum pool size.");
+        // Database connection is provided by the plugin's global database settings.
         private final ConfigProperty<Integer> cacheAccountMaxSize = this.addProperty(ConfigTypes.INT,
                         "Storage.Cache.Account_Max_Size", 10000,
                         "Max cached player accounts (LRU eviction; dirty entries are flushed before eviction).");
@@ -252,70 +218,6 @@ public class EconomySettings extends AbstractConfig {
 
         public int dataSaveInterval() {
                 return this.dataSaveInterval.get();
-        }
-
-        public String dbType() {
-                return this.dbType.get();
-        }
-
-        public String dbSqliteFile() {
-                return this.dbSqliteFile.get();
-        }
-
-        public String dbHost() {
-                return this.dbHost.get();
-        }
-
-        public int dbPort() {
-                return this.dbPort.get();
-        }
-
-        public String dbDatabase() {
-                return this.dbDatabase.get();
-        }
-
-        public String dbUsername() {
-                return this.dbUsername.get();
-        }
-
-        public String dbPassword() {
-                return this.dbPassword.get();
-        }
-
-        public boolean dbSsl() {
-                return this.dbSsl.get();
-        }
-
-        public int dbPoolSize() {
-                return this.dbPoolSize.get();
-        }
-
-        public String pgHost() {
-                return this.pgHost.get();
-        }
-
-        public int pgPort() {
-                return this.pgPort.get();
-        }
-
-        public String pgDatabase() {
-                return this.pgDatabase.get();
-        }
-
-        public String pgUsername() {
-                return this.pgUsername.get();
-        }
-
-        public String pgPassword() {
-                return this.pgPassword.get();
-        }
-
-        public boolean pgSsl() {
-                return this.pgSsl.get();
-        }
-
-        public int pgPoolSize() {
-                return this.pgPoolSize.get();
         }
 
         public int cacheAccountMaxSize() {

@@ -140,19 +140,23 @@ public class BansModule extends Module implements su.nightexpress.sunlight.api.p
 
     private void loadData() {
         this.dataLoaded = false;
-        this.plugin.runTaskAsync(task -> {
-            this.dataManager.getPlayerPunishments().forEach(punishment -> {
-                this.getPunishmentRepository(punishment).addPlayerPunishment(punishment);
-            });
-
-            this.dataManager.getInetPunishments().forEach(punishment -> {
-                this.getPunishmentRepository(punishment).addInetPunishment(punishment);
-            });
-
-            this.dataLoaded = true;
-            this.plugin.runTask(this::kickBanned); // Kick banned players in case when there are new database ban
-                                                   // entries for online players.
-        });
+        this.dataManager.getPlayerPunishments()
+                .thenCombine(this.dataManager.getInetPunishments(), (playerPunishments, inetPunishments) -> {
+                    this.clearRepositories();
+                    playerPunishments.forEach(punishment -> this.getPunishmentRepository(punishment).addPlayerPunishment(punishment));
+                    inetPunishments.forEach(punishment -> this.getPunishmentRepository(punishment).addInetPunishment(punishment));
+                    return null;
+                })
+                .thenAcceptAsync(ignored -> {
+                    this.dataLoaded = true;
+                    this.kickBanned(); // Kick banned players in case when there are new database ban entries for online players.
+                }, this.plugin::runTask)
+                .whenComplete((ignored, throwable) -> {
+                    if (throwable != null) {
+                        this.plugin.error("Failed to load bans data: " + throwable.getMessage());
+                        throwable.printStackTrace();
+                    }
+                });
     }
 
     private void savePunishments() {
@@ -168,8 +172,14 @@ public class BansModule extends Module implements su.nightexpress.sunlight.api.p
                     AbstractPunishment::markClean).forEach(inetPunishments::add);
         }
 
-        this.dataManager.updatePlayerPunishments(playerPunishments);
-        this.dataManager.updateInetPunishments(inetPunishments);
+        this.dataManager.updatePlayerPunishments(playerPunishments)
+                .thenCompose(ignored -> this.dataManager.updateInetPunishments(inetPunishments))
+                .whenComplete((ignored, throwable) -> {
+                    if (throwable != null) {
+                        this.plugin.error("Failed to save punishments: " + throwable.getMessage());
+                        throwable.printStackTrace();
+                    }
+                });
     }
 
     private void kickBanned() {
@@ -883,7 +893,7 @@ public class BansModule extends Module implements su.nightexpress.sunlight.api.p
     }
 
     public CompletableFuture<List<UserInfo>> lookupAltProfiles(InetAddress address) {
-        return CompletableFuture.supplyAsync(() -> this.dataHandler.getProfilesByInet(address));
+        return this.plugin.userManager().getProfilesByInet(address);
     }
 
     public void notifyAltProfiles(CommandSender sender, UserInfo profile,

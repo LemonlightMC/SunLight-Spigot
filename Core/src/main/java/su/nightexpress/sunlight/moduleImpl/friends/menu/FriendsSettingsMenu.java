@@ -121,16 +121,19 @@ public class FriendsSettingsMenu extends AbstractMenu {
         }
 
         private void toggle(final Player player, final FriendToggle toggle) {
-                final SunUser user = this.module.userManager().getOrFetch(player);
-                final boolean state = !toggle.get(user);
-
-                this.module.applyToggle(user, toggle, state);
-                this.module.closeInventoryOnAction(player);
-                this.module.userInterface().sendToggle(player, toggle, state, null);
+                this.module.userManager().getOrFetch(player).thenAcceptAsync(user -> {
+                        final boolean state = !toggle.get(user);
+                        this.module.applyToggle(user, toggle, state);
+                        this.module.closeInventoryOnAction(player);
+                        this.module.userInterface().sendToggle(player, toggle, state, null);
+                }, this.module.plugin()::runTask);
         }
 
         private String stateText(final Player player, final FriendToggle toggle) {
-                return toggle.get(this.module.userManager().getOrFetch(player))
+                // Sync boundary: menu render is synchronous; use cached user when available.
+                final SunUser cached = this.module.userManager().getRepository().getById(player.getUniqueId()).orElse(null);
+                final boolean enabled = cached != null ? toggle.get(cached) : false;
+                return enabled
                                 ? TagWrappers.GREEN.wrap("Enabled")
                                 : TagWrappers.RED.wrap("Disabled");
         }

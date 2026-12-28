@@ -102,7 +102,8 @@ public class PlaytimeStatsMenu extends AbstractMenu {
         public void onPrepare(final ViewerContext context, final InventoryView view, final Inventory inventory,
                         final List<MenuItem> list) {
                 final Player viewer = context.getPlayer();
-                final SunUser user = this.module.userManager().getOrFetch(this.targetId).orElse(null);
+                // Sync boundary: synchronous API/caller requires a resolved user here.
+                final SunUser user = this.module.userManager().getOrFetch(this.targetId).join().orElse(null);
                 if (user == null) {
                         list.add(MenuItem.button()
                                         .defaultState(NightItem.fromType(Material.BARRIER)

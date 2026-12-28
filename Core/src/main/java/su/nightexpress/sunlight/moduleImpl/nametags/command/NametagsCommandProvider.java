@@ -246,10 +246,9 @@ public class NametagsCommandProvider extends CommandProvider<NametagsModule> {
         }
 
         return this.loadPlayerWithDataAndRunInMainThread(sender, arguments, (user, target) -> {
-            SunUser online = this.module.userManager().getOrFetch(target);
             boolean done = revoke
-                    ? this.module.getAccess().revoke(online, raw)
-                    : this.module.getAccess().grant(online, tag, System.currentTimeMillis());
+                    ? this.module.getAccess().revoke(user, raw)
+                    : this.module.getAccess().grant(user, tag, System.currentTimeMillis());
             if (!done) {
                 return;
             }

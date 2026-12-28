@@ -174,34 +174,34 @@ public class FriendsModule extends Module implements FriendsProvider {
     private void loadData() {
         this.dataLoaded = false;
         final int generation = this.loadGeneration.incrementAndGet();
-        this.plugin.runTaskAsync(() -> {
-            try {
-                final var friends = this.dataManager.getFriends();
-                final var blocks = this.dataManager.getBlocks();
-                if (generation != this.loadGeneration.get() || !this.plugin.isEnabled()) {
-                    return;
-                }
-                this.plugin.runTask(() -> {
+        this.dataManager.getFriends()
+                .thenCombine(this.dataManager.getBlocks(), (friends, blocks) -> {
                     if (generation != this.loadGeneration.get() || !this.plugin.isEnabled()) {
-                        return;
+                        return false;
                     }
-                    this.repository.clear();
-                    for (final FriendRecord record : friends) {
-                        this.repository.upsert(record);
+                    this.plugin.runTask(() -> {
+                        if (generation != this.loadGeneration.get() || !this.plugin.isEnabled()) {
+                            return;
+                        }
+                        this.repository.clear();
+                        for (final FriendRecord record : friends) {
+                            this.repository.upsert(record);
+                        }
+                        for (final BlockRecord block : blocks) {
+                            this.repository.upsertBlock(block);
+                        }
+                        this.dataLoaded = true;
+                        this.info("Loaded and cached " + this.repository.size() + " friendship rows.");
+                    });
+                    return true;
+                })
+                .whenComplete((ignored, exception) -> {
+                    if (exception != null) {
+                        this.error("Failed to load friends data: " + exception.getMessage());
+                        exception.printStackTrace();
+                        // Keep dataLoaded false on failure to avoid operating on partial/stale cache.
                     }
-                    for (final BlockRecord block : blocks) {
-                        this.repository.upsertBlock(block);
-                    }
-                    this.dataLoaded = true;
-                    this.info("Loaded and cached " + this.repository.size() + " friendship rows.");
                 });
-            }
-            catch (Exception exception) {
-                this.error("Failed to load friends data: " + exception.getMessage());
-                exception.printStackTrace();
-                // Keep dataLoaded false on failure to avoid operating on partial/stale cache.
-            }
-        });
     }
 
     // Placeholders
@@ -355,19 +355,15 @@ public class FriendsModule extends Module implements FriendsProvider {
         this.plugin.getPluginManager().callEvent(new PlayerFriendChangeEvent(first, true));
         this.plugin.getPluginManager().callEvent(new PlayerFriendChangeEvent(second, true));
 
-        this.plugin.runTaskAsync(() -> {
-            try {
-                if (!this.dataManager.existsInDatabase(owner.getId(), friend.getId())) {
-                    this.dataManager.insertFriend(first);
-                }
-                if (!this.dataManager.existsInDatabase(friend.getId(), owner.getId())) {
-                    this.dataManager.insertFriend(second);
-                }
-            }
-            catch (Exception exception) {
-                this.error("Failed to persist friendship between " + owner.getId() + " and " + friend.getId() + ": " + exception.getMessage());
-            }
-        });
+        this.dataManager.existsInDatabase(owner.getId(), friend.getId())
+                .thenCompose(exists -> exists ? java.util.concurrent.CompletableFuture.completedFuture(null) : this.dataManager.insertFriend(first))
+                .thenCompose(ignored -> this.dataManager.existsInDatabase(friend.getId(), owner.getId()))
+                .thenCompose(exists -> exists ? java.util.concurrent.CompletableFuture.completedFuture(null) : this.dataManager.insertFriend(second))
+                .whenComplete((ignored, exception) -> {
+                    if (exception != null) {
+                        this.error("Failed to persist friendship between " + owner.getId() + " and " + friend.getId() + ": " + exception.getMessage());
+                    }
+                });
 
         return true;
     }
@@ -388,16 +384,13 @@ public class FriendsModule extends Module implements FriendsProvider {
 
         this.repository.upsert(record);
         this.plugin.getPluginManager().callEvent(new PlayerFriendChangeEvent(record, true));
-        this.plugin.runTaskAsync(() -> {
-            try {
-                if (!this.dataManager.existsInDatabase(record.getOwnerId(), record.getFriendId())) {
-                    this.dataManager.insertFriend(record);
-                }
-            }
-            catch (Exception exception) {
-                this.error("Failed to persist friend row for " + record.getOwnerId() + ": " + exception.getMessage());
-            }
-        });
+        this.dataManager.existsInDatabase(record.getOwnerId(), record.getFriendId())
+                .thenCompose(exists -> exists ? java.util.concurrent.CompletableFuture.completedFuture(null) : this.dataManager.insertFriend(record))
+                .whenComplete((ignored, exception) -> {
+                    if (exception != null) {
+                        this.error("Failed to persist friend row for " + record.getOwnerId() + ": " + exception.getMessage());
+                    }
+                });
         return true;
     }
 
@@ -571,7 +564,8 @@ public class FriendsModule extends Module implements FriendsProvider {
 
     @Override
     public void setRequestsEnabled(final Player player, final boolean enabled) {
-        FriendToggle.REQUESTS.set(this.userManager.getOrFetch(player), enabled);
+        // Sync boundary: provider API is synchronous; this setter is invoked from sync contexts.
+        FriendToggle.REQUESTS.set(this.userManager.getOrFetch(player).join(), enabled);
     }
 
     @Override
@@ -583,7 +577,8 @@ public class FriendsModule extends Module implements FriendsProvider {
 
     @Override
     public void setLoginAlertsEnabled(final Player player, final boolean enabled) {
-        FriendToggle.LOGIN_ALERTS.set(this.userManager.getOrFetch(player), enabled);
+        // Sync boundary: provider API is synchronous; this setter is invoked from sync contexts.
+        FriendToggle.LOGIN_ALERTS.set(this.userManager.getOrFetch(player).join(), enabled);
     }
 
     @Override
@@ -595,7 +590,8 @@ public class FriendsModule extends Module implements FriendsProvider {
 
     @Override
     public void setFriendTeleportEnabled(final Player player, final boolean enabled) {
-        FriendToggle.TELEPORT.set(this.userManager.getOrFetch(player), enabled);
+        // Sync boundary: provider API is synchronous; this setter is invoked from sync contexts.
+        FriendToggle.TELEPORT.set(this.userManager.getOrFetch(player).join(), enabled);
     }
 
     /**
