@@ -1317,7 +1317,7 @@ public class BankCommandProvider extends CommandProvider<EconomyModule> {
         if (curArg != null && bankArg == null && module.dataManager().getCurrency(curArg) == null
                 && module.bankService().findBank(curArg) != null) {
             // treat as bank, currency default
-            return service.resolveCurrency(null);
+            return resolveCurrency(module, player, (String) null);
         }
         return resolveCurrency(module, player, curArg);
     }

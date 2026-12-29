@@ -18,20 +18,20 @@ public class EconomyPlaceholders {
     public static void registerPlaceholders(final EconomyModule module, final PlaceholderRegistry registry) {
         registry.register("balance", (player, payload) -> {
             final Currency c = resolveCurrency(module, payload);
-            return c == null ? "0" : c.format(balanceOf(module, player, c.id()));
+            return c == null ? "0" : c.format(balanceOf(module, player, c));
         });
         registry.register("balance_raw", (player, payload) -> {
             final Currency c = resolveCurrency(module, payload);
-            return c == null ? "0" : String.valueOf(balanceOf(module, player, c.id()));
+            return c == null ? "0" : String.valueOf(balanceOf(module, player, c));
         });
 
         registry.register("bank_balance", (player, payload) -> {
             final Currency c = resolveCurrency(module, payload);
-            return c == null ? "0" : c.format(bankBalanceOf(module, player, c.id()));
+            return c == null ? "0" : c.format(bankBalanceOf(module, player, c));
         });
         registry.register("bank_balance_raw", (player, payload) -> {
             final Currency c = resolveCurrency(module, payload);
-            return c == null ? "0" : String.valueOf(bankBalanceOf(module, player, c.id()));
+            return c == null ? "0" : String.valueOf(bankBalanceOf(module, player, c));
         });
 
         registry.register("bank_name", (player, payload) -> {
@@ -102,12 +102,14 @@ public class EconomyPlaceholders {
 
         for (final Currency currency : module.dataManager().getCurrencies().values()) {
             final String id = currency.id();
-            registry.register("balance_" + id, (player, payload) -> currency.format(balanceOf(module, player, id)));
-            registry.register("balance_raw_" + id, (player, payload) -> String.valueOf(balanceOf(module, player, id)));
+            registry.register("balance_" + id, (player, payload) -> currency.format(balanceOf(module, player, 
+                    currency)));
+            registry.register("balance_raw_" + id, (player, payload) -> String.valueOf(balanceOf(module, player, 
+                    currency)));
             registry.register("bank_balance_" + id,
-                    (player, payload) -> currency.format(bankBalanceOf(module, player, id)));
+                    (player, payload) -> currency.format(bankBalanceOf(module, player, currency)));
             registry.register("bank_balance_raw_" + id,
-                    (player, payload) -> String.valueOf(bankBalanceOf(module, player, id)));
+                    (player, payload) -> String.valueOf(bankBalanceOf(module, player, currency)));
             registry.register("currency_" + id + "_name", (player, payload) -> currency.name());
             registry.register("currency_" + id + "_symbol", (player, payload) -> currency.symbol());
             registry.register("currency_" + id + "_id", (player, payload) -> currency.id());
@@ -129,21 +131,20 @@ public class EconomyPlaceholders {
         return currency != null ? currency : module.dataManager().getPrimaryCurrency();
     }
 
-    private static BigDecimal balanceOf(final EconomyModule module, final Player player, final String currencyId) {
+    private static BigDecimal balanceOf(final EconomyModule module, final Player player, final Currency currency) {
         if (player == null) {
             return BigDecimal.ZERO;
         }
-        return module.service().getAccount(player.getUniqueId()).getBalance(
-                module.service().resolveCurrency(currencyId));
+        return module.service().getAccount(player.getUniqueId()).getBalance(currency);
     }
 
-    private static BigDecimal bankBalanceOf(final EconomyModule module, final Player player, final String currencyId) {
+    private static BigDecimal bankBalanceOf(final EconomyModule module, final Player player, final Currency currency) {
         if (player == null) {
             return BigDecimal.ZERO;
         }
         final BankAccount bank = module.bankService().primaryBank(player.getUniqueId());
 
-        return bank == null ? BigDecimal.ZERO : bank.getBalance(module.service().resolveCurrency(currencyId));
+        return bank == null ? BigDecimal.ZERO : bank.getBalance(currency);
     }
 
     private static BankAccount primaryBank(final EconomyModule module, final Player player) {

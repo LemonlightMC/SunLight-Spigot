@@ -5,6 +5,16 @@ public final class EconomyPlaceholders {
     public static final String CURRENCY_ID = "%currency_id%";
     public static final String CURRENCY_NAME = "%currency_name%";
     public static final String CURRENCY_SYMBOL = "%currency_symbol%";
+    public static final String CURRENCY_ENABLED = "%currency_enabled%";
+    public static final String CURRENCY_PRIMARY = "%currency_primary%";
+    public static final String CURRENCY_RATE = "%currency_rate%";
+
+    public static final String ITEM_MATERIAL = "%item_material%";
+    public static final String ITEM_NAME = "%item_name%";
+    public static final String ITEM_LORE = "%item_lore%";
+    public static final String ITEM_MODEL = "%item_model%";
+    public static final String ITEM_CUSTOM_MODEL_DATA = "%item_custom_model_data%";
+    public static final String ITEM_GLINT = "%item_glint%";
 
     public static final String AMOUNT = "%amount%";
     public static final String GROSS = "%gross%";

@@ -18,6 +18,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.config.EconomySettings;
 import su.nightexpress.sunlight.moduleImpl.economy.data.EconomyDataManager;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankAmountDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.CurrencyItemTextDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.CurrencyValueDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.BankSettingDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankDepositConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyBankWithdrawConfirmDialog;
@@ -34,6 +35,7 @@ import su.nightexpress.sunlight.moduleImpl.economy.listener.EconomyListener;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.BankListMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.CurrencyItemMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.CurrencyListMenu;
+import su.nightexpress.sunlight.moduleImpl.economy.menu.CurrencySettingsMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.BankMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.ExchangeMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.HistoryMenu;
@@ -69,6 +71,7 @@ public class EconomyModule extends Module {
     private ExchangeMenu exchangeMenu;
     private CurrencyListMenu currencyListMenu;
     private CurrencyItemMenu currencyItemMenu;
+    private CurrencySettingsMenu currencySettingsMenu;
 
     public EconomyModule(final ModuleDefinition<?> definition, final SunLightPlugin plugin) {
         super(definition, plugin);
@@ -207,6 +210,7 @@ public class EconomyModule extends Module {
         this.exchangeMenu = new ExchangeMenu(this.plugin, this);
         this.currencyListMenu = new CurrencyListMenu(this.plugin, this);
         this.currencyItemMenu = new CurrencyItemMenu(this.plugin, this);
+        this.currencySettingsMenu = new CurrencySettingsMenu(this.plugin, this);
     }
 
     private void registerDialogs() {
@@ -222,6 +226,7 @@ public class EconomyModule extends Module {
         this.dialogRegistry.register(BankSettingDialog.KEY, () -> new BankSettingDialog());
         this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
         this.dialogRegistry.register(CurrencyItemTextDialog.KEY, () -> new CurrencyItemTextDialog());
+        this.dialogRegistry.register(CurrencyValueDialog.KEY, () -> new CurrencyValueDialog());
     }
 
     public void openWallet(final Player player) {
@@ -377,6 +382,11 @@ public class EconomyModule extends Module {
             this.currencyItemMenu.open(player, currency);
     }
 
+    public void openCurrencySettingsMenu(final Player player, final Currency currency) {
+        if (this.currencySettingsMenu != null && currency != null)
+            this.currencySettingsMenu.open(player, currency);
+    }
+
     public void openCurrencyItemTextDialog(final Player player, final Currency currency, final String initial,
             final boolean multiline, final java.util.function.BiConsumer<Player, String> onValue) {
         if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
@@ -386,6 +396,17 @@ public class EconomyModule extends Module {
         }
         this.dialogRegistry.show(player, CurrencyItemTextDialog.KEY,
                 new CurrencyItemTextDialog.Data(initial, multiline, onValue), null);
+    }
+
+    public void openCurrencyValueDialog(final Player player, final String initial,
+            final boolean multiline, final java.util.function.BiConsumer<Player, String> onValue) {
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.ADMIN_CURRENCY_INVALID_VALUE, player,
+                    b -> b.with("%error%", () -> "Dialogs are not available on Bedrock. Use /eco currency commands."));
+            return;
+        }
+        this.dialogRegistry.show(player, CurrencyValueDialog.KEY,
+                new CurrencyValueDialog.Data(initial, multiline, onValue), null);
     }
 
     public void openBankAmountDialog(final Player player, final BankAccount bank, final Currency currency,

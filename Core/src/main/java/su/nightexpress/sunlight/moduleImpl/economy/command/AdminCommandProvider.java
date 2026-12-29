@@ -343,13 +343,13 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                                                 "item_lore",
                                                                                                                                                 "item_model",
                                                                                                                                                 "item_custom_model_data",
-                                                                                                                                                "item_glint")),
-                                                                                                CommandArgumentConstants
-                                                                                                                .string(ARG_VALUE,
-                                                                                                                                info -> List.of("true",
-                                                                                                                                                "false",
-                                                                                                                                                "0",
-                                                                                                                                                "1")))
+                                                                                                                                                "item_glint")))
+                                                                                .withOptionalArguments(CommandArgumentConstants
+                                                                                                .string(ARG_VALUE,
+                                                                                                                info -> List.of("true",
+                                                                                                                                "false",
+                                                                                                                                "0",
+                                                                                                                                "1")))
                                                                                 .executes(this::currencyEdit),
                                                                 new CommandAPICommand("info")
                                                                                 .withArguments(CommandArgumentConstants
@@ -414,6 +414,10 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                                                 "1")))
                                                                                 .executes(this::currencyItemMenu))
                                                 .executes((s, a) -> {
+                                                        if (s instanceof final Player player) {
+                                                                module.openCurrencyListMenu(player);
+                                                                return 1;
+                                                        }
                                                         module.sendPrefixed(EconomyLang.ADMIN_CURRENCIES, s,
                                                                         b -> b.with("%list%", () -> String.join(", ",
                                                                                         currencyIds(module))));
@@ -540,7 +544,6 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         private int setCurrencyEnabled(final CommandSender sender, final CommandArguments args, final boolean enabled) {
                 final Currency currency = resolveCurrency(module, sender, args);
                 if (currency == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender);
                         return 0;
                 }
                 currency.setEnabled(enabled);
@@ -557,15 +560,22 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 if (target == null) {
                         return 1;
                 }
-                final Currency currency = resolveCurrency(module, sender, args);
-                EconomyResultAdminTransfer result = null;
-                if (currency == null) {
+
+                final Object rawCurrency = args.get(ARG_CURRENCY);
+                final EconomyResultAdminTransfer result;
+                if (rawCurrency == null || !(rawCurrency instanceof String s) || s.isBlank()) {
                         result = service.adminResetAll(target.targetId(), target.targetName(),
                                         EconomyCommandUtil.note(args));
-                } else {
+                }
+                else {
+                        final Currency currency = resolveCurrency(module, sender, (String) rawCurrency);
+                        if (currency == null) {
+                                return 0;
+                        }
                         result = service.adminReset(target.targetId(), target.targetName(),
                                         currency, EconomyCommandUtil.note(args));
                 }
+
                 if (handleResult(module, sender, result)) {
                         return 1;
                 }
@@ -591,6 +601,7 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 c.sanitize(module);
                 module.dataManager().getCurrencies().put(id, c);
                 module.dataManager().saveCurrencies();
+                module.reloadEconomy();
                 module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_CREATED, sender, b -> b.with("%currency%", () -> id));
                 return 1;
         }
@@ -598,8 +609,6 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         private int currencyRate(final CommandSender sender, final CommandArguments args) {
                 final Currency c = resolveCurrency(module, sender, args);
                 if (c == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender,
-                                        b -> b.with(GENERIC_INPUT, () -> String.valueOf(args.get(ARG_CURRENCY))));
                         return 0;
                 }
                 c.setExchangeRate(BigDecimal.valueOf((Double) args.get(ARG_RATE)));
@@ -613,7 +622,6 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         private int currencyPrimary(final CommandSender sender, final CommandArguments args) {
                 final Currency target = resolveCurrency(module, sender, args);
                 if (target == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender);
                         return 0;
                 }
                 module.dataManager().getCurrencies().values().forEach(c -> c.setPrimary(c == target));
@@ -726,7 +734,6 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         private int currencyDelete(final CommandSender sender, final CommandArguments args) {
                 final Currency c = resolveCurrency(module, sender, args);
                 if (c == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender);
                         return 0;
                 }
                 if (c.isPrimary()) {
@@ -742,36 +749,66 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
         private int currencyInfo(final CommandSender sender, final CommandArguments args) {
                 final Currency c = resolveCurrency(module, sender, args);
                 if (c == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender);
                         return 0;
                 }
                 module.sendPrefixed(EconomyLang.ECO_CURRENCY_INFO, sender, b -> b
                                 .with(EconomyPlaceholders.CURRENCY_NAME, c::name)
-                                .with("%currency_id%", c::id)
-                                .with("%enabled%", () -> String.valueOf(c.isEnabled()))
-                                .with("%primary%", () -> String.valueOf(c.isPrimary()))
+                                .with(EconomyPlaceholders.CURRENCY_ID, c::id)
+                                .with(EconomyPlaceholders.CURRENCY_ENABLED, () -> formatBoolean(c.isEnabled()))
+                                .with(EconomyPlaceholders.CURRENCY_PRIMARY, () -> formatBoolean(c.isPrimary()))
+                                .with(EconomyPlaceholders.CURRENCY_RATE, () -> String.valueOf(c.exchangeRate()))
+                                .with(EconomyPlaceholders.CURRENCY_SYMBOL, () -> formatValue(c.symbol()))
+                                // Legacy placeholders kept for backward compatibility with customized lang files.
+                                .with("%enabled%", () -> formatBoolean(c.isEnabled()))
+                                .with("%primary%", () -> formatBoolean(c.isPrimary()))
                                 .with("%rate%", () -> String.valueOf(c.exchangeRate()))
-                                .with("%symbol%", c::symbol));
-                module.sendPrefixed(EconomyLang.ECO_CURRENCY_ITEM_INFO, sender, b -> b
-                                .with(EconomyPlaceholders.CURRENCY_NAME, c::name)
-                                .with("%item_material%", () -> c.itemMaterial().name())
-                                .with("%item_name%", () -> String.valueOf(c.itemName() != null))
-                                .with("%item_lore%", () -> String.valueOf(c.itemLore() != null))
-                                .with("%item_model%", () -> c.itemModel() == null ? "none" : c.itemModel())
-                                .with("%item_custom_model_data%",
-                                                () -> String.valueOf(c.itemCustomModelData()))
-                                .with("%item_glint%", () -> String.valueOf(c.isItemGlint())));
+                                .with("%symbol%", () -> formatValue(c.symbol()))
+                                .with(EconomyPlaceholders.ITEM_MATERIAL, () -> c.itemMaterial().name())
+                                .with(EconomyPlaceholders.ITEM_NAME, () -> formatValue(c.itemName()))
+                                .with(EconomyPlaceholders.ITEM_LORE, () -> formatLore(c.itemLore()))
+                                .with(EconomyPlaceholders.ITEM_MODEL, () -> formatValue(c.itemModel()))
+                                .with(EconomyPlaceholders.ITEM_CUSTOM_MODEL_DATA,
+                                                () -> formatCustomModelData(c.itemCustomModelData()))
+                                .with(EconomyPlaceholders.ITEM_GLINT, () -> formatBoolean(c.isItemGlint())));
                 return 1;
+        }
+
+        private static String formatBoolean(final boolean value) {
+                return value ? "Yes" : "No";
+        }
+
+        private static String formatValue(final String value) {
+                return value == null || value.isBlank() ? "None" : value;
+        }
+
+        private static String formatLore(final java.util.List<String> lore) {
+                if (lore == null || lore.isEmpty()) {
+                        return "None";
+                }
+                return lore.size() + " line(s)";
+        }
+
+        private static String formatCustomModelData(final Float value) {
+                if (value == null) {
+                        return "None";
+                }
+                if (value % 1.0F == 0.0F) {
+                        return String.valueOf(value.intValue());
+                }
+                return String.valueOf(value);
         }
 
         private int currencyEdit(final CommandSender sender, final CommandArguments args) {
                 final Currency c = resolveCurrency(module, sender, args);
                 if (c == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender);
                         return 0;
                 }
                 final String field = String.valueOf(args.get("field")).toLowerCase(Locale.ROOT);
-                final String value = String.valueOf(args.get(ARG_VALUE));
+                final java.util.Optional<Object> valueArg = args.getOptional(ARG_VALUE);
+                if (valueArg.isEmpty()) {
+                        return showCurrencyField(sender, c, field);
+                }
+                final String value = String.valueOf(valueArg.get());
                 try {
                         switch (field) {
                                 case "name" -> c.setName(value);
@@ -861,6 +898,72 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_UPDATED, sender, b -> b
                                 .with("%currency%", c::id)
                                 .with("%field%", () -> field));
+                return 1;
+        }
+
+        private int showCurrencyField(final CommandSender sender, final Currency c, final String field) {
+                final String value;
+                try {
+                        value = switch (field) {
+                                case "name" -> c.name();
+                                case "symbol" -> c.symbol();
+                                case "format" -> c.format();
+                                case "decimals", "decimal_places", "precision" -> String.valueOf(c.decimalPlaces());
+                                case "enabled" -> formatBoolean(c.isEnabled());
+                                case "exchange" -> formatBoolean(c.isExchangeAllowed());
+                                case "pay_allowed" -> formatBoolean(c.isPayAllowed());
+                                case "bank_deposit_allowed" -> formatBoolean(c.isBankDepositAllowed());
+                                case "bank_withdraw_allowed" -> formatBoolean(c.isBankWithdrawAllowed());
+                                case "item_withdraw_allowed" -> formatBoolean(c.isItemWithdrawAllowed());
+                                case "primary" -> formatBoolean(c.isPrimary());
+                                case "start" -> c.startBalance().toPlainString();
+                                case "min" -> c.minBalance().toPlainString();
+                                case "max" -> c.maxBalance().toPlainString();
+                                case "rate" -> c.exchangeRate().toPlainString();
+                                case "spread" -> c.exchangeSpreadPercent().toPlainString();
+                                case "pay_fee_percent" -> c.payFeePercent().toPlainString();
+                                case "pay_fee_fixed" -> c.payFeeFixed().toPlainString();
+                                case "pay_tax_percent" -> c.payTaxPercent().toPlainString();
+                                case "exchange_fee_percent" -> c.exchangeFeePercent().toPlainString();
+                                case "deposit_fee_percent" -> c.depositFeePercent().toPlainString();
+                                case "withdraw_bank_fee_percent", "withdraw_fee_percent" -> c.withdrawBankFeePercent().toPlainString();
+                                case "withdraw_item_fee_percent" -> c.withdrawItemFeePercent().toPlainString();
+                                case "min_pay" -> c.minPayAmount().toPlainString();
+                                case "max_pay" -> c.maxPayAmount().toPlainString();
+                                case "min_exchange" -> c.minExchangeAmount().toPlainString();
+                                case "max_exchange" -> c.maxExchangeAmount().toPlainString();
+                                case "min_withdraw" -> c.minWithdrawAmount().toPlainString();
+                                case "max_withdraw" -> c.maxWithdrawAmount().toPlainString();
+                                case "min_deposit" -> c.minDepositAmount().toPlainString();
+                                case "max_deposit" -> c.maxDepositAmount().toPlainString();
+                                case "transfer_permission" -> formatValue(c.transferPermission());
+                                case "receive_permission" -> formatValue(c.receivePermission());
+                                case "own_permission" -> formatValue(c.ownPermission());
+                                case "item_material" -> c.itemMaterial().name();
+                                case "item_name" -> formatValue(c.itemName());
+                                case "item_lore" -> c.itemLore() == null || c.itemLore().isEmpty()
+                                                ? "none"
+                                                : String.join(";", c.itemLore());
+                                case "item_model" -> formatValue(c.itemModel());
+                                case "item_custom_model_data" -> formatCustomModelData(c.itemCustomModelData());
+                                case "item_glint" -> formatBoolean(c.isItemGlint());
+                                default -> {
+                                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_UNKNOWN_FIELD, sender);
+                                        yield null;
+                                }
+                        };
+                } catch (final Exception e) {
+                        module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_INVALID_VALUE, sender,
+                                        b -> b.with("%error%", () -> String.valueOf(e.getMessage())));
+                        return 0;
+                }
+                if (value == null) {
+                        return 0;
+                }
+                module.sendPrefixed(EconomyLang.ADMIN_CURRENCY_VALUE, sender, b -> b
+                                .with(EconomyPlaceholders.CURRENCY_NAME, c::name)
+                                .with("%field%", () -> field)
+                                .with("%value%", () -> value));
                 return 1;
         }
 
@@ -1028,12 +1131,13 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 }
                 module.settings().setSalaryRoleAmount(role, amount);
                 module.getConfig().saveChanges();
-                final String currency = module.settings().salaryCurrency();
+                final String currencyId = module.settings().salaryCurrency();
+                final Currency currency = module.service().resolveCurrency(currencyId);
                 module.sendPrefixed(EconomyLang.SALARY_ROLE_SET, sender, b -> b
                                 .with("%role%", role::displayName)
-                                .with("%amount%", () -> String.valueOf(amount))
-                                .with("%currency%", () -> currency)
-                                .with("%currency_name%", () -> currency));
+                                .with("%amount%", () -> currency == null ? amount.toPlainString() : currency.format(amount))
+                                .with("%currency%", () -> currency == null ? currencyId : currency.name())
+                                .with("%currency_name%", () -> currency == null ? currencyId : currency.name()));
                 return 1;
         }
 
@@ -1085,10 +1189,8 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                 }
                 final String currencyId = args.getOptionalByClass(ARG_CURRENCY, String.class)
                                 .orElse(module.settings().salaryCurrency());
-                final Currency currency = service.resolveCurrency(currencyId);
+                final Currency currency = resolveCurrency(module, sender, currencyId);
                 if (currency == null) {
-                        module.sendPrefixed(EconomyLang.ERROR_UNKNOWN_CURRENCY, sender,
-                                        b -> b.with(GENERIC_INPUT, () -> String.valueOf(currencyId)));
                         return 0;
                 }
                 final PlayerAccount account = service.getAccount(targetId);
