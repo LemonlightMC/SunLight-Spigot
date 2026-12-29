@@ -35,7 +35,23 @@ public class WarmupsConfig {
 
     public static final ConfigValue<Boolean> WARMUP_CANCEL_ON_DAMAGE = ConfigValue.create("Warmup.CancelOnDamage",
             true,
-            "Controls whether warmup should be cancelled if player damages or get damaged by something.");
+            "Controls whether warmup should be cancelled if player receives damage.");
+
+    public static final ConfigValue<Boolean> WARMUP_CANCEL_ON_DEAL_DAMAGE = ConfigValue.create("Warmup.CancelOnDealDamage",
+            false,
+            "Controls whether warmup should be cancelled if player deals damage to something.");
+
+    public static final ConfigValue<Boolean> WARMUP_CANCEL_ON_TELEPORT = ConfigValue.create("Warmup.CancelOnTeleport",
+            true,
+            "Controls whether warmup should be cancelled if player teleports.");
+
+    public static final ConfigValue<Boolean> WARMUP_CANCEL_ON_SNEAK = ConfigValue.create("Warmup.CancelOnSneak",
+            false,
+            "Controls whether warmup should be cancelled if player toggles sneak.");
+
+    public static final ConfigValue<Boolean> WARMUP_CANCEL_ON_COMMAND = ConfigValue.create("Warmup.CancelOnCommand",
+            false,
+            "Controls whether warmup should be cancelled if player executes a command.");
 
     public static final ConfigValue<Double> WARMUP_MOVEMENT_THRESHOLD = ConfigValue.create("Warmup.MovementThreshold",
             0.5,

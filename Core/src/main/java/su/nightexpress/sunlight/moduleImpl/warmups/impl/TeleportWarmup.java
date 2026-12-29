@@ -14,8 +14,9 @@ public class TeleportWarmup extends Warmup {
     private final Location destination;
     private final Runnable callback;
 
-    public TeleportWarmup(WarmupsModule module, Player player, int countdown, Location destination,
-            Runnable callback) {
+    public TeleportWarmup(final WarmupsModule module, final Player player, final int countdown,
+            final Location destination,
+            final Runnable callback) {
         super(module, player, countdown);
         this.destination = destination.clone();
         this.callback = callback;
@@ -32,9 +33,10 @@ public class TeleportWarmup extends Warmup {
     }
 
     @Override
-    protected void onCancel(boolean silent) {
-        if (!silent)
+    protected void onCancel(final boolean silent) {
+        if (!silent) {
             this.module.sendPrefixed(WarmupsLang.WARMUP_TELEPORT_CANCEL, this.player);
+        }
     }
 
     @Override

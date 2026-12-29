@@ -5,7 +5,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import su.nightexpress.sunlight.api.provider.dto.WarmupKind;
+import su.nightexpress.sunlight.api.provider.dto.WarmupView;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -40,6 +42,35 @@ public interface WarmupsProvider {
 
     /** Every player with a warmup in progress. */
     @NotNull UUID[] getWarmingPlayers();
+
+    /** A snapshot of the player's current warmup, or {@code null} when there is none. */
+    @Nullable WarmupView getWarmupInfo(@NotNull Player player);
+
+    /** Snapshots of all warmups currently in progress. */
+    @NotNull List<WarmupView> getActiveWarmups();
+
+    /**
+     * Whether the warmup module would handle a teleport of the given type for this player.
+     * The type name is matched case-insensitively against the module's teleport type names.
+     */
+    boolean shouldHandleTeleport(@NotNull Player player, @NotNull String teleportTypeName);
+
+    /**
+     * Starts a teleport warmup for the player. When the countdown finishes, {@code onComplete}
+     * runs on the main thread. If the player already has a warmup, it is cancelled silently first.
+     * A non-positive duration completes immediately.
+     *
+     * @return {@code true} when a warmup was started or completed immediately
+     */
+    boolean addWarmup(@NotNull Player player, @NotNull WarmupKind kind, int seconds, @NotNull Runnable onComplete);
+
+    /** Cancels every warmup currently in progress. */
+    void cancelAllWarmups(boolean silent);
+
+    /** As {@link #cancelAllWarmups(boolean)}, sending the usual cancellation messages. */
+    default void cancelAllWarmups() {
+        this.cancelAllWarmups(false);
+    }
 
     /**
      * Cancels a player's warmup, running its cancellation logic — refunds, notifications, and so

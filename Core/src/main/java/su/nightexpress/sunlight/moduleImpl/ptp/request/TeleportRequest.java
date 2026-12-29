@@ -17,6 +17,7 @@ public class TeleportRequest {
     private final TeleportMode mode;
 
     private long expireDate;
+    private boolean notifiedExpired;
 
     public TeleportRequest(Player sender, Player target, TeleportMode mode, int timeOut) {
         this(sender.getUniqueId(), sender.getName(), target.getUniqueId(), target.getName(), mode, timeOut);
@@ -41,6 +42,14 @@ public class TeleportRequest {
 
     public void setExpired() {
         this.expireDate = System.currentTimeMillis();
+    }
+
+    public boolean isNotifiedExpired() {
+        return this.notifiedExpired;
+    }
+
+    public void markNotifiedExpired() {
+        this.notifiedExpired = true;
     }
 
     public boolean isSender(String name) {

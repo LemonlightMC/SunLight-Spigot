@@ -85,10 +85,10 @@ public class WarpsModule extends Module implements su.nightexpress.sunlight.api.
         this.dialogRegistry.register(WarpsDialogKeys.WARP_SLOTS, WarpSlotsDialog::new);
 
         this.settingsMenu = new WarpOptionsMenu(this);
-        this.settingsMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), WarpsFiles.FILE_WARP_SETTINGS));
+        this.settingsMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), "warp_settings.yml"));
 
         this.listMenu = new WarpListMenu(this);
-        this.listMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), WarpsFiles.FILE_WARP_LIST));
+        this.listMenu.load(this.plugin, FileConfig.load(this.getLocalUIPath(), "warp_list.yml"));
         this.plugin.injectLang(this.listMenu);
 
         this.loadWarps();
@@ -111,10 +111,6 @@ public class WarpsModule extends Module implements su.nightexpress.sunlight.api.
         registry.register("warps_total_amount", (player, payload) -> {
             return NumberUtil.format(this.repository.size());
         });
-    }
-
-    public String getWarpsDirectory() {
-        return WarpsFiles.DIR_WARPS;
     }
 
     public WarpsSettings getSettings() {
@@ -168,7 +164,7 @@ public class WarpsModule extends Module implements su.nightexpress.sunlight.api.
     }
 
     public void loadWarps() {
-        String dir = this.getSystemPath() + this.getWarpsDirectory();
+        String dir = this.getSystemPath() + "/warps/";
 
         FileUtil.findYamlFiles(dir).forEach(file -> {
             String id = FileUtil.getNameWithoutExtension(file);
@@ -278,12 +274,13 @@ public class WarpsModule extends Module implements su.nightexpress.sunlight.api.
             return false;
         }
 
-        Path file = Path.of(this.getSystemPath() + this.getWarpsDirectory(), FileConfig.withExtension(id));
+        Path file = Path.of(this.getSystemPath() + "/warps/", FileConfig.withExtension(id));
         Warp warp = new Warp(file, id);
 
         warp.setName(StringUtil.capitalizeUnderscored(id));
         warp.setIcon(this.getSettings().getDefaultIcon());
         warp.setLocation(location);
+        this.assignMenuPosition(warp);
         su.nightexpress.sunlight.api.event.WarpCreateEvent apiEvent = new su.nightexpress.sunlight.api.event.WarpCreateEvent(id, location);
         try {
             this.plugin.getPluginManager().callEvent(apiEvent);
@@ -308,7 +305,39 @@ public class WarpsModule extends Module implements su.nightexpress.sunlight.api.
         return true;
     }
 
+    public void assignMenuPosition(Warp warp) {
+        final int startSlot = 9;
+        final int endSlot = 44;
+
+        for (int page = 1; page <= 200; page++) {
+            for (int slot = startSlot; slot <= endSlot; slot++) {
+                if (this.isMenuSlotFree(warp, page, slot)) {
+                    warp.setMenuPage(page);
+                    warp.setMenuSlots(slot);
+                    return;
+                }
+            }
+        }
+
+        warp.setMenuPage(1);
+        warp.setMenuSlots(startSlot);
+    }
+
+    private boolean isMenuSlotFree(Warp except, int page, int slot) {
+        for (Warp other : this.getWarps()) {
+            if (other == except) continue;
+            if (other.getMenuPage() != page) continue;
+            for (int used : other.getMenuSlots()) {
+                if (used == slot) return false;
+            }
+        }
+        return true;
+    }
+
     public boolean teleportToWarp(Warp warp, Player player, boolean force) {
+        if (!warp.isActive()) {
+            warp.activate();
+        }
         if (!warp.isActive()) {
             this.sendPrefixed(WarpsLang.ERROR_INACTIVE_WARP, player, builder -> builder.with(warp.placeholders()));
             return false;
@@ -351,6 +380,7 @@ public class WarpsModule extends Module implements su.nightexpress.sunlight.api.
                 })
                 .build();
 
-        return this.teleportManager.teleport(teleportContext, TeleportType.WARP);
+        this.teleportManager.teleportAsync(teleportContext, TeleportType.WARP);
+        return true;
     }
 }

@@ -28,7 +28,7 @@ public abstract class Warmup {
     protected NightBossBar indicator;
     protected long particleStep;
 
-    public Warmup(WarmupsModule module, Player player, int countdown) {
+    public Warmup(final WarmupsModule module, final Player player, final int countdown) {
         this.module = module;
         this.player = player;
         this.value = countdown;
@@ -36,6 +36,12 @@ public abstract class Warmup {
         this.finishTime = TimeUtil.createFutureTimestamp(countdown);
         this.originLocation = player.getLocation().clone();
     }
+
+    protected abstract void onInit();
+
+    protected abstract void onComplete();
+
+    protected abstract void onCancel(boolean silent);
 
     public abstract WarmupType getType();
 
@@ -45,34 +51,17 @@ public abstract class Warmup {
 
     protected abstract NightBarOverlay getIndicatorStyle();
 
-    private void createIndicator() {
-        this.indicator = BossBarUtils.createBossBar("", this.getIndicatorColor(), this.getIndicatorStyle());
-        this.indicator.addViewer(this.player);
-        this.indicator.setProgress(1F);
-        // this.indicator.setVisible(true);
-        this.updateIndicator();
+    public void complete() {
+        this.clear();
+        this.onComplete();
     }
 
-    public void updateIndicator() {
-        if (this.indicator == null)
-            return;
-
-        long current = System.currentTimeMillis();
-        float currentDiff = current - this.initTime;
-        float finishDiff = this.finishTime - this.initTime;
-
-        float diff = currentDiff / finishDiff;
-
-        float progress = Math.max(0, 1F - diff);
-        long timeleft = Math.max(0, (this.finishTime - current));
-
-        String title = this.getIndicatorTitle().replace(SLPlaceholders.GENERIC_TIME, TimeFormats.toSeconds(timeleft));
-
-        this.indicator.setProgress(progress);
-        this.indicator.setName(NightMessage.parse(title));
+    public void cancel(final boolean silent) {
+        this.clear();
+        this.onCancel(silent);
     }
 
-    private void removeIndicator() {
+    protected void clear() {
         if (this.indicator == null)
             return;
 
@@ -81,17 +70,70 @@ public abstract class Warmup {
         this.indicator = null;
     }
 
-    protected abstract void onInit();
+    public void init() {
+        if (WarmupsConfig.BAR_INDICATOR_ENABLED.get()) {
+            this.indicator = BossBarUtils.createBossBar("", this.getIndicatorColor(), this.getIndicatorStyle());
+            this.indicator.addViewer(this.player);
+            this.indicator.setProgress(1F);
+            // this.indicator.setVisible(true);
+            this.updateIndicator();
+        }
 
-    protected abstract void onComplete();
+        this.onInit();
+    }
 
-    protected abstract void onCancel(boolean silent);
+    public Player getPlayer() {
+        return this.player;
+    }
 
-    public void onTick() {
+    public int getValue() {
+        return this.value;
+    }
+
+    public void updateIndicator() {
+        if (this.indicator == null) {
+            return;
+        }
+
+        final long current = System.currentTimeMillis();
+        final long timeleft = Math.max(0, (this.finishTime - current));
+
+        this.indicator.setProgress(Math.max(0, 1F - (current - this.initTime) / (this.finishTime - this.initTime)));
+        this.indicator.setName(NightMessage.parse(this.getIndicatorTitle().replace(SLPlaceholders.GENERIC_TIME,
+                TimeFormats.toSeconds(timeleft))));
+    }
+
+    /**
+     * @return {@code true} if the warmup should continue ticking, {@code false} if it should be cancelled.
+     */
+    public boolean onTick() {
+        if (!this.player.isOnline() || this.player.isDead()) {
+            return false;
+        }
+        if (this.isMovementCancelled()) {
+            return false;
+        }
         if (WarmupsConfig.WARMUP_PARTICLES_ENABLED.get()) {
             this.playParticles();
         }
         this.updateIndicator();
+        return true;
+    }
+
+    protected boolean isMovementCancelled() {
+        if (!WarmupsConfig.WARMUP_CANCEL_ON_MOVE.get()) {
+            return false;
+        }
+
+        final Location current = this.player.getLocation();
+        if (this.originLocation.getWorld() == null || current.getWorld() == null) {
+            return true;
+        }
+        if (!this.originLocation.getWorld().equals(current.getWorld())) {
+            return true;
+        }
+
+        return current.distance(this.originLocation) > WarmupsConfig.WARMUP_MOVEMENT_THRESHOLD.get();
     }
 
     private void playParticles() {
@@ -99,28 +141,19 @@ public abstract class Warmup {
             this.particleStep = 0;
         }
 
-        Location location = this.originLocation.clone().add(0, 0.05D * this.particleStep, 0);
+        final Location location = this.originLocation.clone().add(0, 0.05D * this.particleStep, 0);
 
-        double x = Math.PI / WarmupsConfig.EFFECT_X.get() * this.particleStep;
-        double z = this.particleStep * WarmupsConfig.EFFECT_Z1.get() % WarmupsConfig.EFFECT_Z2.get();
-        double y = WarmupsConfig.EFFECT_Y.get();
+        final double x = Math.PI / WarmupsConfig.EFFECT_X.get() * this.particleStep;
+        final double z = this.particleStep * WarmupsConfig.EFFECT_Z1.get() % WarmupsConfig.EFFECT_Z2.get();
+        final double y = WarmupsConfig.EFFECT_Y.get();
 
-        Location left = getPointOnCircle(location, true, x, y, z);
-        Location right = getPointOnCircle(location, true, x - Math.PI, y, z);
+        final Location left = getPointOnCircle(location, true, x, y, z);
+        final Location right = getPointOnCircle(location, true, x - Math.PI, y, z);
 
         WarmupsConfig.WARMUP_PARTICLES_LEFT.get().play(player, left, 0, 1);
         WarmupsConfig.WARMUP_PARTICLES_RIGHT.get().play(player, right, 0, 1);
 
         this.particleStep++;
-    }
-
-    public boolean isMoved() {
-        try {
-            if (!this.player.isOnline() || this.player.isDead()) return false;
-            return this.player.getLocation().distance(this.originLocation) > WarmupsConfig.WARMUP_MOVEMENT_THRESHOLD.get();
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     public boolean isCompleted() {
@@ -137,37 +170,8 @@ public abstract class Warmup {
         return (int) Math.max(0L, TimeUnit.MILLISECONDS.toSeconds(this.finishTime - System.currentTimeMillis()));
     }
 
-    public void init() {
-        if (WarmupsConfig.BAR_INDICATOR_ENABLED.get()) {
-            this.createIndicator();
-        }
-
-        this.onInit();
-    }
-
-    public void complete() {
-        this.clear();
-        this.onComplete();
-    }
-
-    public void cancel(boolean silent) {
-        this.clear();
-        this.onCancel(silent);
-    }
-
-    protected void clear() {
-        this.removeIndicator();
-    }
-
-    public Player getPlayer() {
-        return this.player;
-    }
-
-    public int getValue() {
-        return this.value;
-    }
-
-    private static Location getPointOnCircle(Location location, boolean doCopy, double x, double z, double y) {
+    private static Location getPointOnCircle(final Location location, final boolean doCopy, final double x,
+            final double z, final double y) {
         return (doCopy ? location.clone() : location).add(Math.cos(x) * z, y, Math.sin(x) * z);
     }
 }

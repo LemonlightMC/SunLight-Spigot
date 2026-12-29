@@ -29,7 +29,7 @@ public class Warp implements PlaceholderResolvable {
     private String name;
     private List<String> description;
     private String worldName;
-    private ExactPos blockPos;
+    private Location location;
     private NightItem icon;
 
     private int menuPage;
@@ -60,8 +60,20 @@ public class Warp implements PlaceholderResolvable {
     }
 
     public void loadFromConfig(FileConfig config) {
-        this.blockPos = ExactPos.read(config, "BlockPos");
         this.worldName = config.getString("World");
+        this.location = config.getLocation("Location");
+
+        if (this.location == null) {
+            ExactPos legacy = ExactPos.read(config, "BlockPos");
+            if (legacy != null) {
+                World resolved = this.worldName == null ? null : Bukkit.getWorld(this.worldName);
+                this.location = new Location(resolved, legacy.getX(), legacy.getY(), legacy.getZ(), legacy.getYaw(), legacy.getPitch());
+            }
+        }
+
+        if (this.location != null && this.location.getWorld() != null) {
+            this.worldName = this.location.getWorld().getName();
+        }
 
         this.setIcon(config.getCosmeticItem("Icon"));
         this.setName(config.getString("Name", this.getId()));
@@ -88,7 +100,8 @@ public class Warp implements PlaceholderResolvable {
 
     private void writeToConfig(FileConfig config) {
         config.set("World", this.worldName);
-        config.set("BlockPos", this.blockPos);
+        config.remove("BlockPos");
+        config.set("Location", this.location == null ? null : this.location.clone());
         config.set("Name", this.name);
         config.set("Description", this.description);
         config.set("Icon", this.icon);
@@ -122,7 +135,7 @@ public class Warp implements PlaceholderResolvable {
     }
 
     public boolean isWorld(World world) {
-        return this.worldName.equalsIgnoreCase(world.getName());
+        return this.worldName != null && this.worldName.equalsIgnoreCase(world.getName());
     }
 
     public boolean hasPermission(Player player) {
@@ -138,20 +151,27 @@ public class Warp implements PlaceholderResolvable {
     }
 
     public void activate() {
-        World world = Bukkit.getWorld(this.worldName);
-        if (world != null) {
-            this.activate(world);
+        if (this.worldName == null) return;
+        World resolved = Bukkit.getWorld(this.worldName);
+        if (resolved != null) {
+            this.activate(resolved);
         }
     }
 
     public void activate(World world) {
-        if (this.worldName.equalsIgnoreCase(world.getName())) {
+        if (this.worldName != null && this.worldName.equalsIgnoreCase(world.getName())) {
             this.world = world;
+            if (this.location != null) {
+                this.location.setWorld(world);
+            }
         }
     }
 
     public void deactivate() {
         this.world = null;
+        if (this.location != null) {
+            this.location.setWorld(null);
+        }
     }
 
     public void clearCommand() {
@@ -168,7 +188,14 @@ public class Warp implements PlaceholderResolvable {
     }
 
     public Location getLocation() {
-        return this.blockPos.toLocation(this.getWorld());
+        if (this.location == null)
+            throw new IllegalStateException("Warp's location is not set");
+
+        Location copy = this.location.clone();
+        if (copy.getWorld() == null && this.world != null) {
+            copy.setWorld(this.world);
+        }
+        return copy;
     }
 
     public void setLocation(Location location) {
@@ -177,7 +204,8 @@ public class Warp implements PlaceholderResolvable {
             return;
 
         this.worldName = locWorld.getName();
-        this.blockPos = ExactPos.from(location);
+        this.location = location.clone();
+        this.world = locWorld;
     }
 
     public void setCommand(NightCommand command) {
@@ -206,10 +234,6 @@ public class Warp implements PlaceholderResolvable {
 
     public String getWorldName() {
         return this.worldName;
-    }
-
-    public ExactPos getBlockPos() {
-        return this.blockPos;
     }
 
     public String getName() {
@@ -273,6 +297,6 @@ public class Warp implements PlaceholderResolvable {
     }
 
     public void setCommandLabel(String commandLabel) {
-        this.commandLabel = Strings.varStyle(commandLabel).orElse(this.id);
+        this.commandLabel = commandLabel;
     }
 }

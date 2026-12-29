@@ -979,7 +979,8 @@ public class BankService {
         if (idOrName == null || idOrName.isBlank()) {
             return primaryBank(target);
         }
-        final BankAccount bank = dataManager.getBanks().get(Utils.resolveUUID(idOrName));
+        final UUID parsed = Utils.resolveUUID(idOrName);
+        final BankAccount bank = parsed == null ? null : dataManager.getBanks().get(parsed);
         if (bank != null) {
             return bank;
         }
@@ -996,7 +997,8 @@ public class BankService {
         if (idOrName == null || idOrName.isBlank()) {
             return null;
         }
-        final BankAccount bank = dataManager.getBanks().get(Utils.resolveUUID(idOrName));
+        final UUID parsed = Utils.resolveUUID(idOrName);
+        final BankAccount bank = parsed == null ? null : dataManager.getBanks().get(parsed);
         if (bank != null) {
             return bank;
         }

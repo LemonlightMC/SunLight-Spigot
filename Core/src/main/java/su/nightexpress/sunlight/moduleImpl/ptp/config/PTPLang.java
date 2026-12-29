@@ -13,14 +13,14 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class PTPLang implements LangContainer {
 
-    public static final TextLocale COMMAND_PTP_DESC             = LangEntry.builder("PTP.Command.Root.Desc").text("PTP commands.");
-    public static final TextLocale COMMAND_INVITE_DESC          = LangEntry.builder("PTP.Command.Teleport.Invite.Desc").text("Ask player to be summoned.");
-    public static final TextLocale COMMAND_REQUEST_DESC         = LangEntry.builder("PTP.Command.Teleport.Request.Desc").text("Ask player to teleport you.");
-    public static final TextLocale COMMAND_ACCEPT_DESC          = LangEntry.builder("PTP.Command.Teleport.Accept.Desc").text("Accept teleport request.");
-    public static final TextLocale COMMAND_DECLINE_DESC         = LangEntry.builder("PTP.Command.Teleport.Decline.Desc").text("Decline teleport request.");
+    public static final TextLocale COMMAND_INVITE_DESC          = LangEntry.builder("PTP.Command.Teleport.Invite.Desc").text("Ask a player to teleport to you.");
+    public static final TextLocale COMMAND_REQUEST_DESC         = LangEntry.builder("PTP.Command.Teleport.Request.Desc").text("Request to teleport to a player.");
+    public static final TextLocale COMMAND_ACCEPT_DESC          = LangEntry.builder("PTP.Command.Teleport.Accept.Desc").text("Accept a teleport request.");
+    public static final TextLocale COMMAND_DECLINE_DESC         = LangEntry.builder("PTP.Command.Teleport.Decline.Desc").text("Decline a teleport request.");
     public static final TextLocale COMMAND_REQUESTS_TOGGLE_DESC = LangEntry.builder("PTP.Command.Requests.Toggle.Desc").text("Toggle teleport requests.");
-    public static final TextLocale COMMAND_REQUESTS_ON_DESC     = LangEntry.builder("PTP.Command.Requests.On.Desc").text("Enable teleport requests.");
-    public static final TextLocale COMMAND_REQUESTS_OFF_DESC    = LangEntry.builder("PTP.Command.Requests.Off.Desc").text("Disable teleport requests.");
+    public static final TextLocale COMMAND_AUTO_ACCEPT_DESC     = LangEntry.builder("PTP.Command.AutoAccept.Desc").text("Toggle auto-accept for teleport requests.");
+    public static final TextLocale COMMAND_CANCEL_DESC          = LangEntry.builder("PTP.Command.Cancel.Desc").text("Cancel an outgoing teleport request.");
+    public static final TextLocale COMMAND_REQUESTS_LIST_DESC   = LangEntry.builder("PTP.Command.Requests.List.Desc").text("List pending teleport requests.");
 
 
 
@@ -30,6 +30,10 @@ public class PTPLang implements LangContainer {
 
     public static final MessageLocale REQUESTS_TOGGLE_NOTIFY = LangEntry.builder("PTP.Command.Toggle.Notify").chatMessage(
         GRAY.wrap("You have set " + ORANGE.wrap("Teleport Requests") + " to: " + WHITE.wrap(GENERIC_STATE) + ".")
+    );
+
+    public static final MessageLocale AUTO_ACCEPT_TOGGLE_NOTIFY = LangEntry.builder("PTP.Command.AutoAccept.Notify").chatMessage(
+        GRAY.wrap("You have set " + ORANGE.wrap("Teleport Auto-Accept") + " to: " + WHITE.wrap(GENERIC_STATE) + ".")
     );
 
 
@@ -73,6 +77,16 @@ public class PTPLang implements LangContainer {
         GRAY.wrap("You can send another request in " + ORANGE.wrap(GENERIC_TIME))
     );
 
+    public static final MessageLocale REQUEST_SEND_ERROR_ALREADY_SENT = LangEntry.builder("PTP.Request.Send.Error.AlreadySent").chatMessage(
+        Sound.ENTITY_VILLAGER_NO,
+        GRAY.wrap("You already sent a request to " + ORANGE.wrap(PLAYER_NAME) + ". Wait " + WHITE.wrap(GENERIC_TIME) + ".")
+    );
+
+    public static final MessageLocale REQUEST_SEND_ERROR_MAX_INCOMING = LangEntry.builder("PTP.Request.Send.Error.MaxIncoming").chatMessage(
+        Sound.ENTITY_VILLAGER_NO,
+        GRAY.wrap(ORANGE.wrap(PLAYER_NAME) + " already has too many pending requests.")
+    );
+
     public static final MessageLocale REQUEST_SEND_ERROR_DISABLED = LangEntry.builder("PTP.Request.Send.Error.Disabled").chatMessage(
         Sound.ENTITY_VILLAGER_NO,
         GRAY.wrap("You can't send teleport requests to " + ORANGE.wrap(PLAYER_NAME) + ".")
@@ -104,6 +118,64 @@ public class PTPLang implements LangContainer {
     public static final MessageLocale REQUEST_SENT = LangEntry.builder("PTP.Request.Sent").chatMessage(
         Sound.ENTITY_ENDER_PEARL_THROW,
         GRAY.wrap("Sent teleport request to " + ORANGE.wrap(PLAYER_DISPLAY_NAME) + ".")
+    );
+
+    public static final MessageLocale REQUEST_CANCEL_NOTHING = LangEntry.builder("PTP.Request.Cancel.Nothing").chatMessage(
+        Sound.ENTITY_VILLAGER_NO,
+        GRAY.wrap("You don't have any outgoing requests.")
+    );
+
+    public static final MessageLocale REQUEST_CANCEL_DONE = LangEntry.builder("PTP.Request.Cancel.Done").chatMessage(
+        Sound.UI_BUTTON_CLICK,
+        GRAY.wrap("You cancelled your teleport request to " + ORANGE.wrap(GENERIC_TARGET) + ".")
+    );
+
+    public static final MessageLocale REQUEST_CANCEL_NOTIFY = LangEntry.builder("PTP.Request.Cancel.Notify").chatMessage(
+        Sound.UI_BUTTON_CLICK,
+        GRAY.wrap(ORANGE.wrap(PLAYER_DISPLAY_NAME) + " cancelled their teleport request.")
+    );
+
+    public static final MessageLocale REQUEST_EXPIRED_SENDER = LangEntry.builder("PTP.Request.Expired.Sender").chatMessage(
+        GRAY.wrap("Your teleport request to " + ORANGE.wrap(GENERIC_TARGET) + " expired.")
+    );
+
+    public static final MessageLocale REQUEST_EXPIRED_TARGET = LangEntry.builder("PTP.Request.Expired.Target").chatMessage(
+        GRAY.wrap("Teleport request from " + ORANGE.wrap(GENERIC_TARGET) + " expired.")
+    );
+
+    public static final MessageLocale REQUEST_ERROR_UNSAFE = LangEntry.builder("PTP.Request.Error.Unsafe").chatMessage(
+        Sound.ENTITY_VILLAGER_NO,
+        GRAY.wrap("Teleport denied: " + ORANGE.wrap(GENERIC_MESSAGE))
+    );
+
+    public static final MessageLocale REQUEST_ERROR_CROSS_WORLD = LangEntry.builder("PTP.Request.Error.CrossWorld").chatMessage(
+        Sound.ENTITY_VILLAGER_NO,
+        GRAY.wrap("Teleport requests are not allowed across worlds.")
+    );
+
+    public static final MessageLocale REQUEST_ERROR_WORLD_BLOCKED = LangEntry.builder("PTP.Request.Error.WorldBlocked").chatMessage(
+        Sound.ENTITY_VILLAGER_NO,
+        GRAY.wrap("Teleport requests are not allowed in this world.")
+    );
+
+    public static final MessageLocale REQUEST_LIST_EMPTY = LangEntry.builder("PTP.Request.List.Empty").chatMessage(
+        GRAY.wrap("You don't have any pending teleport requests.")
+    );
+
+    public static final MessageLocale REQUEST_LIST_INCOMING_HEADER = LangEntry.builder("PTP.Request.List.Incoming.Header").chatMessage(
+        ORANGE.wrap("Incoming requests: ") + WHITE.wrap(GENERIC_AMOUNT)
+    );
+
+    public static final MessageLocale REQUEST_LIST_INCOMING_ENTRY = LangEntry.builder("PTP.Request.List.Incoming.Entry").chatMessage(
+        GRAY.wrap(" - " + ORANGE.wrap(GENERIC_TARGET) + " (" + WHITE.wrap(GENERIC_TYPE) + ", " + WHITE.wrap(GENERIC_TIME) + ")")
+    );
+
+    public static final MessageLocale REQUEST_LIST_OUTGOING_HEADER = LangEntry.builder("PTP.Request.List.Outgoing.Header").chatMessage(
+        ORANGE.wrap("Outgoing requests: ") + WHITE.wrap(GENERIC_AMOUNT)
+    );
+
+    public static final MessageLocale REQUEST_LIST_OUTGOING_ENTRY = LangEntry.builder("PTP.Request.List.Outgoing.Entry").chatMessage(
+        GRAY.wrap(" - " + ORANGE.wrap(GENERIC_TARGET) + " (" + WHITE.wrap(GENERIC_TYPE) + ", " + WHITE.wrap(GENERIC_TIME) + ")")
     );
 
     public static final MessageLocale REQUEST_NOTIFY = LangEntry.builder("PTP.Request.Notify").message(

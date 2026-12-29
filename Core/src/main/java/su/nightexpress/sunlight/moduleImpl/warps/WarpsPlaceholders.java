@@ -18,9 +18,9 @@ public class WarpsPlaceholders {
         .with(WARP_ID, Warp::getId)
         .with(WARP_NAME, Warp::getName)
         .with(WARP_DESCRIPTION, warp -> String.join("\n", warp.getDescription()))
-        .with(WARP_LOCATION_X, warp -> NumberUtil.format(warp.getBlockPos().getX()))
-        .with(WARP_LOCATION_Y, warp -> NumberUtil.format(warp.getBlockPos().getY()))
-        .with(WARP_LOCATION_Z, warp -> NumberUtil.format(warp.getBlockPos().getZ()))
+        .with(WARP_LOCATION_X, warp -> NumberUtil.format(warp.getLocation().getX()))
+        .with(WARP_LOCATION_Y, warp -> NumberUtil.format(warp.getLocation().getY()))
+        .with(WARP_LOCATION_Z, warp -> NumberUtil.format(warp.getLocation().getZ()))
         .with(WARP_WORLD, warp -> warp.isActive() ? LangAssets.get(warp.getWorld()) : warp.getWorldName())
         .build();
 }

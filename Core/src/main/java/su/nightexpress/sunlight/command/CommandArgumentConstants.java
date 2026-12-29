@@ -118,12 +118,12 @@ public final class CommandArgumentConstants {
      * arguments.
      */
     public static Argument<String> targetArgument() {
-        return greedy("target", info -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList());
+        return string("target", info -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList());
     }
 
     public static Argument<String> targetArgument(
             final Function<SuggestionInfo<CommandSender>, Collection<String>> suggestions) {
-        return greedy("target", suggestions);
+        return string("target", suggestions);
     }
 
     public static Target target(final Module module,

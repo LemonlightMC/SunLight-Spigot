@@ -16,6 +16,6 @@ public class WarmupsLang implements LangContainer {
 
     public static final MessageLocale WARMUP_TELEPORT_CANCEL = LangEntry.builder("Warmup.Teleport.Cancel").titleMessage(
             RED.wrap(BOLD.wrap("Teleport Cancelled")),
-            GRAY.wrap("Teleport cancelled due to movement."),
+            GRAY.wrap("Teleport cancelled due to interruption."),
             Sound.ENTITY_VILLAGER_NO);
 }

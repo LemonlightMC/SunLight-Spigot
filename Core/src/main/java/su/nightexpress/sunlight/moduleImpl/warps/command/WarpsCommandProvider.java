@@ -39,6 +39,9 @@ public class WarpsCommandProvider extends CommandProvider<WarpsModule> {
                 .withFullDescription(WarpsLang.COMMAND_WARPS_ROOT_DESC.text())
                 .withPermission(WarpsPerms.COMMAND_WARPS_ROOT)
                 .withAliases("warp")
+                .withOptionalArguments(CommandArgumentConstants.string(ARGUMENT_WARP,
+                        info -> this.jumpSuggestions(info.sender())))
+                .executes(this::warpShortcut)
                 .withSubcommands(
                         new CommandAPICommand(COMMAND_CREATE)
                                 .withFullDescription(WarpsLang.COMMAND_WARPS_CREATE_DESC.text())
@@ -86,6 +89,36 @@ public class WarpsCommandProvider extends CommandProvider<WarpsModule> {
             return this.module.getWarps().stream().map(Warp::getId).toList();
         }
         return this.module.getAvailableWarps(player).stream().map(Warp::getId).toList();
+    }
+
+    private int warpShortcut(final CommandSender sender, final CommandArguments arguments) {
+        final Object warpObj = arguments.get(ARGUMENT_WARP);
+        if (warpObj instanceof final String warpId && !warpId.isBlank()) {
+            if (!(sender instanceof final Player player)) {
+                this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+                return 0;
+            }
+            if (!sender.hasPermission(WarpsPerms.COMMAND_WARPS_JUMP)) {
+                return 0;
+            }
+
+            final Warp warp = this.module.getWarpById(warpId);
+            if (warp == null || !warp.isActive()) {
+                this.module.sendPrefixed(WarpsLang.COMMAND_SYNTAX_INVALID_WARP, sender);
+                return 0;
+            }
+
+            return this.module.teleportToWarp(warp, player, false) ? 1 : 0;
+        }
+
+        if (sender instanceof final Player player) {
+            if (!sender.hasPermission(WarpsPerms.COMMAND_WARPS_LIST)) {
+                return 0;
+            }
+            return this.module.openWarpsMenu(player) ? 1 : 0;
+        }
+
+        return 0;
     }
 
     private Warp getWarp(final CommandArguments arguments, final CommandSender sender) {
