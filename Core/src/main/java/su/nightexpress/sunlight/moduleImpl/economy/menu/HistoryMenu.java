@@ -52,6 +52,7 @@ public class HistoryMenu extends AbstractMenu {
     private final Map<UUID, Boolean> bankOnlyByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, Long> fromTsByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, Long> toTsByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, Boolean> returnToWalletByViewer = new ConcurrentHashMap<>();
 
     public HistoryMenu(final SunLightPlugin plugin, final EconomyModule module) {
         super(MenuType.GENERIC_9X6, GOLD.wrap("Transaction History"));
@@ -61,6 +62,10 @@ public class HistoryMenu extends AbstractMenu {
     }
 
     public boolean open(final Player viewer, final HistoryService.Filter filter, final int page) {
+        return this.open(viewer, filter, page, false);
+    }
+
+    public boolean open(final Player viewer, final HistoryService.Filter filter, final int page, final boolean returnToWallet) {
         final UUID viewerId = viewer.getUniqueId();
         final UUID owner = filter == null || filter.owner() == null ? viewerId : filter.owner();
         this.ownerByViewer.put(viewerId, owner);
@@ -72,6 +77,7 @@ public class HistoryMenu extends AbstractMenu {
         setOrRemove(this.bankOnlyByViewer, viewerId, filter != null && filter.bankOnly() ? Boolean.TRUE : null);
         setOrRemove(this.fromTsByViewer, viewerId, filter == null ? null : filter.fromTs());
         setOrRemove(this.toTsByViewer, viewerId, filter == null ? null : filter.toTs());
+        if (returnToWallet) this.returnToWalletByViewer.put(viewerId, Boolean.TRUE); else this.returnToWalletByViewer.remove(viewerId);
 
         final boolean ok = this.show(this.plugin, viewer);
         if (ok) {
@@ -122,13 +128,17 @@ public class HistoryMenu extends AbstractMenu {
         this.bankOnlyByViewer.remove(id);
         this.fromTsByViewer.remove(id);
         this.toTsByViewer.remove(id);
+        final boolean returnToWallet = Boolean.TRUE.equals(this.returnToWalletByViewer.remove(id));
+        if (returnToWallet && event.getReason() == InventoryCloseEvent.Reason.PLAYER) {
+            this.plugin.runTask(() -> this.module.openWallet(context.getPlayer()));
+        }
     }
 
     @Override
     public void defineDefaultLayout() {
         this.addBackgroundItem(Material.BLACK_STAINED_GLASS_PANE, IntStream.range(45, 54).toArray());
-        this.addNextPageButton(53);
         this.addPreviousPageButton(45);
+        this.addNextPageButton(52);
     }
 
     @Override
@@ -200,22 +210,31 @@ public class HistoryMenu extends AbstractMenu {
                                 viewer.setCurrentPage(1);
                                 this.plugin.runTask(() -> this.show(this.plugin, player));
                             })
-                    .slots(49).build());
+                    .slots(50).build());
         }
 
         list.add(MenuItem.builder()
                 .defaultState(NightItem.fromType(Material.BARRIER)
-                        .setDisplayName(RED.wrap("Close")), e -> e.getViewer().closeMenu())
-                .slots(50).build());
+                        .setDisplayName(RED.wrap(Boolean.TRUE.equals(this.returnToWalletByViewer.get(viewerId)) ? "Back" : "Close")),
+                        e -> {
+                            if (Boolean.TRUE.equals(this.returnToWalletByViewer.remove(viewerId))) {
+                                this.plugin.runTask(() -> this.module.openWallet(player));
+                                e.getViewer().closeMenu();
+                                return;
+                            }
+                            e.getViewer().closeMenu();
+                        })
+                .slots(53).build());
     }
 
     private MenuItem buildRecordItem(final TransactionRecord record, final UUID ownerId, final int slot) {
         final Currency currency = this.module.dataManager().getCurrency(record.currencyId());
-        final String currencyName = currency == null ? safe(record.currencyId()) : currency.name();
+        final String currencyName = currency == null ? safe(record.currencyId()) : (currency.displayName().isBlank() ? currency.name() : currency.displayName());
         final String gross = currency == null ? formatAmount(record.gross()) : currency.format(record.gross());
         final String net = currency == null ? formatAmount(record.net()) : currency.format(record.net());
         final String fee = currency == null ? formatAmount(record.fee()) : currency.format(record.fee());
         final String tax = currency == null ? formatAmount(record.tax()) : currency.format(record.tax());
+        final String amount = gross;
 
         final boolean outgoing = ownerId != null && ownerId.equals(record.fromId());
         final boolean incoming = ownerId != null && ownerId.equals(record.toId());
@@ -234,11 +253,22 @@ public class HistoryMenu extends AbstractMenu {
 
         final List<String> lore = new ArrayList<>();
         lore.add(GRAY.wrap("Direction: ") + direction);
-        lore.add(GRAY.wrap("Type: ") + WHITE.wrap(record.type() == null ? "OTHER" : record.type().name()));
+        lore.add(GRAY.wrap("Type: ") + WHITE.wrap(displayType(record.type())));
         lore.add(GRAY.wrap("Time: ")
                 + WHITE.wrap(record.timestamp() == null ? "unknown" : TIME_FORMAT.format(record.timestamp())));
-        lore.add(GRAY.wrap("From: ") + WHITE.wrap(blankToDash(record.fromName())));
-        lore.add(GRAY.wrap("To: ") + WHITE.wrap(blankToDash(record.toName())));
+
+        final String fromName = displayPartyName(record.fromName());
+        final String toName = displayPartyName(record.toName());
+        if (fromName != null) {
+            lore.add(GRAY.wrap("From: ") + AQUA.wrap(fromName));
+        }
+        if (fromName != null && toName != null) {
+            lore.add("");
+        }
+        if (toName != null) {
+            lore.add(GRAY.wrap("To: ") + AQUA.wrap(toName));
+        }
+
         lore.add("");
         lore.add(GRAY.wrap("Gross: ") + YELLOW.wrap(gross) + DARK_GRAY.wrap(" " + currencyName));
         lore.add(GRAY.wrap("Fee: ") + RED.wrap(fee) + DARK_GRAY.wrap(" | Tax: ") + RED.wrap(tax));
@@ -249,7 +279,7 @@ public class HistoryMenu extends AbstractMenu {
         }
 
         final String title = (incoming ? GREEN : outgoing ? ORANGE : YELLOW)
-                .wrap(record.type() == null ? "Transaction" : prettify(record.type().name()));
+                .wrap(buildRecordTitle(record, currency, amount, net, incoming, outgoing));
         final NightItem item = NightItem.fromType(material)
                 .setDisplayName(title)
                 .setLore(lore);
@@ -280,7 +310,7 @@ public class HistoryMenu extends AbstractMenu {
         return MenuItem.builder().defaultState(
                 NightItem.fromType(Material.BOOK).setDisplayName(GOLD.wrap("History Overview")).setLore(lore),
                 e -> {
-                }).slots(4).build();
+                }).slots(51).build();
     }
 
     private MenuItem buildDateFilterItem(final MenuViewer viewer, final UUID viewerId, final Long fromTs,
@@ -304,7 +334,7 @@ public class HistoryMenu extends AbstractMenu {
                     }
                     viewer.setCurrentPage(1);
                     this.plugin.runTask(() -> this.show(this.plugin, e.getViewer().getPlayer()));
-                }).slots(51).build();
+                }).slots(48).build();
     }
 
     private void cycleDatePreset(final UUID viewerId, final Long fromTs, final Long toTs) {
@@ -441,7 +471,7 @@ public class HistoryMenu extends AbstractMenu {
                     }
                     viewer.setCurrentPage(1);
                     this.plugin.runTask(() -> this.show(this.plugin, e.getViewer().getPlayer()));
-                }).slots(48).build();
+                }).slots(49).build();
     }
 
     private <T> void cycleValue(final Map<UUID, T> map, final UUID viewerId, final T current, final List<T> values) {
@@ -459,6 +489,55 @@ public class HistoryMenu extends AbstractMenu {
         } else {
             map.put(viewerId, values.get(index + 1));
         }
+    }
+
+    private static String displayType(final TransactionType type) {
+        return type == null ? "Other" : prettify(type.name());
+    }
+
+    private static String displayPartyName(final String value) {
+        if (value == null) return null;
+        final String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.equals("-")) return null;
+        if (trimmed.equalsIgnoreCase("server") || trimmed.equalsIgnoreCase("console")) return null;
+        return trimmed;
+    }
+
+    private static String buildRecordTitle(final TransactionRecord record, final Currency currency, final String gross,
+            final String net, final boolean incoming, final boolean outgoing) {
+        final TransactionType type = record.type();
+        final String typeName = displayType(type);
+        final String amount = gross;
+        final String other = incoming ? displayPartyName(record.fromName()) : displayPartyName(record.toName());
+
+        if (type == null) {
+            return typeName + " " + amount;
+        }
+
+        return switch (type) {
+            case PAY -> {
+                if (incoming && other != null) yield "Pay from " + other + " " + amount;
+                if (outgoing && other != null) yield "Pay " + other + " " + amount;
+                yield "Pay " + amount;
+            }
+            case ADMIN_GIVE -> "Admin Give: " + amount;
+            case ADMIN_TAKE -> "Admin Take: " + amount;
+            case ADMIN_SET -> "Admin Set: " + amount;
+            case ADMIN_RESET -> "Admin Reset" + (currency == null ? "" : ": " + currency.displayName());
+            case EXCHANGE -> "Exchange " + gross + " -> " + net;
+            case BANK_DEPOSIT -> "Bank Deposit " + amount;
+            case BANK_WITHDRAW -> "Bank Withdraw " + amount;
+            case BANK_TRANSFER -> "Bank Transfer " + amount;
+            case ITEM_WITHDRAW -> "Item Withdraw " + amount;
+            case ITEM_REDEEM -> "Item Redeem " + amount;
+            case INTEREST -> "Interest " + net;
+            case FEE -> "Fee " + amount;
+            case TAX -> "Tax " + amount;
+            case SALARY -> "Salary " + amount;
+            case DEPOSIT -> "Deposit " + amount;
+            case WITHDRAW -> "Withdraw " + amount;
+            case OTHER -> (other != null ? typeName + " " + other + " " + amount : typeName + " " + amount);
+        };
     }
 
     private static Material materialFor(final TransactionType type, final boolean incoming, final boolean outgoing) {

@@ -26,6 +26,8 @@ import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyExchangeConfirm
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyItemWithdrawConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.EconomyPayConfirmDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.dialog.ExchangeAmountDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.PayAmountDialog;
+import su.nightexpress.sunlight.moduleImpl.economy.dialog.ItemWithdrawAmountDialog;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
@@ -40,6 +42,8 @@ import su.nightexpress.sunlight.moduleImpl.economy.menu.BankMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.ExchangeMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.HistoryMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.menu.WalletMenu;
+import su.nightexpress.sunlight.moduleImpl.economy.menu.WalletPayPlayerMenu;
+import su.nightexpress.sunlight.moduleImpl.economy.menu.WalletWithdrawMenu;
 import su.nightexpress.sunlight.moduleImpl.economy.service.EconomyService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.HistoryService;
 import su.nightexpress.sunlight.moduleImpl.economy.service.TransactionLogger;
@@ -69,6 +73,8 @@ public class EconomyModule extends Module {
     private BankListMenu bankListMenu;
     private HistoryMenu historyMenu;
     private ExchangeMenu exchangeMenu;
+    private WalletPayPlayerMenu walletPayPlayerMenu;
+    private WalletWithdrawMenu walletWithdrawMenu;
     private CurrencyListMenu currencyListMenu;
     private CurrencyItemMenu currencyItemMenu;
     private CurrencySettingsMenu currencySettingsMenu;
@@ -211,6 +217,8 @@ public class EconomyModule extends Module {
         this.currencyListMenu = new CurrencyListMenu(this.plugin, this);
         this.currencyItemMenu = new CurrencyItemMenu(this.plugin, this);
         this.currencySettingsMenu = new CurrencySettingsMenu(this.plugin, this);
+        this.walletPayPlayerMenu = new WalletPayPlayerMenu(this.plugin, this);
+        this.walletWithdrawMenu = new WalletWithdrawMenu(this.plugin, this);
     }
 
     private void registerDialogs() {
@@ -225,6 +233,8 @@ public class EconomyModule extends Module {
         this.dialogRegistry.register(BankAmountDialog.KEY, () -> new BankAmountDialog());
         this.dialogRegistry.register(BankSettingDialog.KEY, () -> new BankSettingDialog());
         this.dialogRegistry.register(ExchangeAmountDialog.KEY, () -> new ExchangeAmountDialog(this));
+        this.dialogRegistry.register(PayAmountDialog.KEY, () -> new PayAmountDialog(this));
+        this.dialogRegistry.register(ItemWithdrawAmountDialog.KEY, () -> new ItemWithdrawAmountDialog(this));
         this.dialogRegistry.register(CurrencyItemTextDialog.KEY, () -> new CurrencyItemTextDialog());
         this.dialogRegistry.register(CurrencyValueDialog.KEY, () -> new CurrencyValueDialog());
     }
@@ -247,6 +257,10 @@ public class EconomyModule extends Module {
     }
 
     public BankAccount openBank(final Player player) {
+        return this.openBank(player, false);
+    }
+
+    public BankAccount openBank(final Player player, final boolean returnToWallet) {
         BankAccount bank = bankService.primaryBank(player.getUniqueId());
         if (bank == null) {
             if (bankService.ownedBankCount(player.getUniqueId()) >= settings.maxBanksPerPlayer()) {
@@ -262,15 +276,19 @@ public class EconomyModule extends Module {
             final BankAccount created = bank;
             this.sendPrefixed(EconomyLang.BANK_CREATED, player, b -> b.with("%bank%", created::name));
         }
-        return openBank(player, bank);
+        return openBank(player, bank, returnToWallet);
     }
 
     public BankAccount openBank(final Player player, final BankAccount bank) {
+        return this.openBank(player, bank, false);
+    }
+
+    public BankAccount openBank(final Player player, final BankAccount bank, final boolean returnToWallet) {
         if (bank == null) {
-            return openBank(player);
+            return openBank(player, returnToWallet);
         }
         bankService.selectBank(player, bank);
-        if (this.bankMenu.open(player, bank)) {
+        if (this.bankMenu.open(player, bank, returnToWallet)) {
             return bank;
         }
         this.sendPrefixed(EconomyLang.BANK_VIEW_HEADER, player, b -> b
@@ -307,8 +325,12 @@ public class EconomyModule extends Module {
     }
 
     public void openHistory(final CommandSender sender, final HistoryService.Filter filter, final int page) {
+        this.openHistory(sender, filter, page, false);
+    }
+
+    public void openHistory(final CommandSender sender, final HistoryService.Filter filter, final int page, final boolean returnToWallet) {
         if (sender instanceof final Player player && this.historyMenu != null
-                && this.historyMenu.open(player, filter, page)) {
+                && this.historyMenu.open(player, filter, page, returnToWallet)) {
             return;
         }
 
@@ -368,8 +390,12 @@ public class EconomyModule extends Module {
     }
 
     public void openExchange(final Player player) {
+        this.openExchange(player, null, false);
+    }
+
+    public void openExchange(final Player player, final Currency from, final boolean returnToWallet) {
         if (this.exchangeMenu != null)
-            this.exchangeMenu.open(player);
+            this.exchangeMenu.open(player, from, returnToWallet);
     }
 
     public void openCurrencyListMenu(final Player player) {
@@ -447,6 +473,46 @@ public class EconomyModule extends Module {
             return;
         }
         this.dialogRegistry.show(player, ExchangeAmountDialog.KEY, new ExchangeAmountDialog.Data(from, to), null);
+    }
+
+    public void openPayPlayerMenu(final Player player, final Currency currency) {
+        if (currency == null) return;
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.WALLET_PAY_HINT, player, b -> b.with("%currency%", currency::id));
+            return;
+        }
+        if (this.walletPayPlayerMenu != null && this.walletPayPlayerMenu.open(player, currency)) {
+            return;
+        }
+        this.sendPrefixed(EconomyLang.WALLET_PAY_HINT, player, b -> b.with("%currency%", currency::id));
+    }
+
+    public void openPayAmountDialog(final Player player, final UUID targetId, final String targetName, final Currency currency) {
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.WALLET_PAY_HINT, player, b -> b.with("%currency%", currency::id));
+            return;
+        }
+        this.dialogRegistry.show(player, PayAmountDialog.KEY, new PayAmountDialog.Data(targetId, targetName, currency), null);
+    }
+
+    public void openItemWithdrawMenu(final Player player, final Currency currency) {
+        if (currency == null) return;
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.WALLET_ITEMWITHDRAW_HINT, player, b -> b.with("%currency%", currency::id));
+            return;
+        }
+        if (this.walletWithdrawMenu != null && this.walletWithdrawMenu.open(player, currency)) {
+            return;
+        }
+        this.openItemWithdrawAmountDialog(player, currency);
+    }
+
+    public void openItemWithdrawAmountDialog(final Player player, final Currency currency) {
+        if (su.nightexpress.nightcore.util.Players.isBedrock(player)) {
+            this.sendPrefixed(EconomyLang.WALLET_ITEMWITHDRAW_HINT, player, b -> b.with("%currency%", currency::id));
+            return;
+        }
+        this.dialogRegistry.show(player, ItemWithdrawAmountDialog.KEY, new ItemWithdrawAmountDialog.Data(currency), null);
     }
 
 }

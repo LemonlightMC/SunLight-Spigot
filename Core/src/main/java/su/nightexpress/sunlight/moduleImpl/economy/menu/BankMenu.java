@@ -36,6 +36,7 @@ public class BankMenu extends AbstractMenu {
 
         private final SunLightPlugin plugin;
         private final EconomyModule module;
+        private final java.util.Map<java.util.UUID, Boolean> returnToWalletByViewer = new java.util.concurrent.ConcurrentHashMap<>();
 
         public BankMenu(final SunLightPlugin plugin, final EconomyModule module) {
                 super(MenuType.GENERIC_9X6, AQUA.wrap("Bank"));
@@ -45,8 +46,18 @@ public class BankMenu extends AbstractMenu {
         }
 
         public boolean open(final Player player, final BankAccount bank) {
+                return this.open(player, bank, false);
+        }
+
+        public boolean open(final Player player, final BankAccount bank, final boolean returnToWallet) {
                 if (bank != null) {
                         module.bankService().selectBank(player, bank);
+                }
+                final java.util.UUID id = player.getUniqueId();
+                if (returnToWallet) {
+                        this.returnToWalletByViewer.put(id, Boolean.TRUE);
+                } else {
+                        this.returnToWalletByViewer.remove(id);
                 }
                 return this.show(this.plugin, player);
         }
@@ -73,6 +84,11 @@ public class BankMenu extends AbstractMenu {
 
         @Override
         protected void onClose(final ViewerContext context, final InventoryCloseEvent event) {
+                final java.util.UUID id = context.getPlayer().getUniqueId();
+                final boolean returnToWallet = Boolean.TRUE.equals(this.returnToWalletByViewer.remove(id));
+                if (returnToWallet && event.getReason() == InventoryCloseEvent.Reason.PLAYER) {
+                        this.plugin.runTask(() -> this.module.openWallet(context.getPlayer()));
+                }
         }
 
         @Override
@@ -94,8 +110,15 @@ public class BankMenu extends AbstractMenu {
                                         .slots(22).build());
                         list.add(MenuItem.builder()
                                         .defaultState(NightItem.fromType(Material.BARRIER)
-                                                        .setDisplayName(GRAY.wrap("Close")),
-                                                        e -> e.getViewer().closeMenu())
+                                                        .setDisplayName(GRAY.wrap(Boolean.TRUE.equals(this.returnToWalletByViewer.get(player.getUniqueId())) ? "Back" : "Close")),
+                                                        e -> {
+                                                                if (Boolean.TRUE.equals(this.returnToWalletByViewer.remove(player.getUniqueId()))) {
+                                                                        this.plugin.runTask(() -> this.module.openWallet(player));
+                                                                        e.getViewer().closeMenu();
+                                                                        return;
+                                                                }
+                                                                e.getViewer().closeMenu();
+                                                        })
                                         .slots(49).build());
                         return;
                 }
@@ -351,8 +374,15 @@ public class BankMenu extends AbstractMenu {
                 list.add(
                                 MenuItem.builder()
                                                 .defaultState(NightItem.fromType(Material.BARRIER)
-                                                                .setDisplayName(GRAY.wrap("Close")),
-                                                                e -> e.getViewer().closeMenu())
+                                                                .setDisplayName(GRAY.wrap(Boolean.TRUE.equals(this.returnToWalletByViewer.get(player.getUniqueId())) ? "Back" : "Close")),
+                                                                e -> {
+                                                                        if (Boolean.TRUE.equals(this.returnToWalletByViewer.remove(player.getUniqueId()))) {
+                                                                                this.plugin.runTask(() -> this.module.openWallet(player));
+                                                                                e.getViewer().closeMenu();
+                                                                                return;
+                                                                        }
+                                                                        e.getViewer().closeMenu();
+                                                                })
                                                 .slots(49).build());
         }
 

@@ -308,7 +308,6 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                                                 "symbol",
                                                                                                                                                 "format",
                                                                                                                                                 "decimals",
-                                                                                                                                                "decimal_places",
                                                                                                                                                 "enabled",
                                                                                                                                                 "exchange",
                                                                                                                                                 "pay_allowed",
@@ -345,11 +344,14 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                                                                                                                                 "item_custom_model_data",
                                                                                                                                                 "item_glint")))
                                                                                 .withOptionalArguments(CommandArgumentConstants
-                                                                                                .string(ARG_VALUE,
+                                                                                                .greedy(ARG_VALUE,
                                                                                                                 info -> List.of("true",
                                                                                                                                 "false",
                                                                                                                                 "0",
-                                                                                                                                "1")))
+                                                                                                                                "1",
+                                                                                                                                "none",
+                                                                                                                                "%amount% %symbol%",
+                                                                                                                                "%amount% %name%")))
                                                                                 .executes(this::currencyEdit),
                                                                 new CommandAPICommand("info")
                                                                                 .withArguments(CommandArgumentConstants
@@ -814,8 +816,13 @@ public class AdminCommandProvider extends CommandProvider<EconomyModule> {
                                 case "name" -> c.setName(value);
                                 case "symbol" -> c.setSymbol(value);
                                 case "format" -> c.setFormat(value);
-                                case "decimals", "decimal_places", "precision" ->
-                                        c.setDecimalPlaces(Integer.parseInt(value));
+                                case "decimals", "decimal_places", "precision" -> {
+                                        final int decimals = Integer.parseInt(value);
+                                        if (decimals < 0) {
+                                                throw new IllegalArgumentException("Decimals must be a whole number 0 or greater.");
+                                        }
+                                        c.setDecimalPlaces(decimals);
+                                }
                                 case "enabled" -> c.setEnabled(Boolean.parseBoolean(value));
                                 case "exchange" -> c.setExchangeAllowed(Boolean.parseBoolean(value));
                                 case "pay_allowed" -> c.setPayAllowed(Boolean.parseBoolean(value));

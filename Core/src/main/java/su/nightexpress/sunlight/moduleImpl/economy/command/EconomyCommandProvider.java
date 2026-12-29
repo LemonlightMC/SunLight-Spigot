@@ -17,8 +17,10 @@ import su.nightexpress.sunlight.moduleImpl.economy.command.EconomyCommandUtil.Hi
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyLang;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPerms;
 import su.nightexpress.sunlight.moduleImpl.economy.config.EconomyPlaceholders;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.PlayerAccount;
+import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionRecord;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.TransactionType;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultExchange;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyResult.EconomyResultItemWithdraw;
@@ -103,7 +105,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        register(new CommandAPICommand("trust")
+        register(new CommandAPICommand("paytrust")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
                 .withRequirement(s -> s instanceof Player)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PLAYER,
@@ -127,7 +129,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
                     return 1;
                 }));
 
-        register(new CommandAPICommand("trustedmode")
+        register(new CommandAPICommand("paytrustedmode")
                 .withPermission(EconomyPerms.COMMAND_PAY_TOGGLE)
                 .withRequirement(s -> s instanceof Player)
                 .executesPlayer((p, args) -> {
@@ -222,28 +224,148 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
     }
 
     private int balance(final CommandSender sender, final CommandArguments args) {
-        final Currency currency = resolveCurrency(module, sender, args);
-        if (currency == null) {
-            return 0;
+        final Object rawCurrency = args.get(ARG_CURRENCY);
+        final String currencyArg = rawCurrency instanceof String s && !s.isBlank() ? s : null;
+        final Currency selected = currencyArg == null ? null : module.service().resolveCurrency(currencyArg);
+
+        if (currencyArg != null && selected == null) {
+            // Backward-compatible: /balance <player>
+            final Target target = CommandArgumentConstants.target(module, sender, currencyArg,
+                    EconomyPerms.COMMAND_BALANCE_OTHERS);
+            if (target == null) {
+                return 1;
+            }
+            return showAllBalances(sender, target);
         }
+
         final Target target = CommandArgumentConstants.target(module, sender, args,
                 EconomyPerms.COMMAND_BALANCE_OTHERS);
         if (target == null) {
             return 1;
         }
 
-        final String formatted = currency.format(service.getAccount(target.targetId()).getBalance(currency));
+        if (selected != null) {
+            return showBalance(sender, target, selected);
+        }
+        return showAllBalances(sender, target);
+    }
+
+    private int showBalance(final CommandSender sender, final Target target, final Currency currency) {
         if (target.isSameAsSender()) {
-            module.sendPrefixed(EconomyLang.BALANCE_SELF, sender, b -> b
-                    .with(EconomyPlaceholders.BALANCE, () -> formatted)
-                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::name));
+            module.sendPrefixed(EconomyLang.BALANCE_SELF_LIST_HEADER, sender);
         } else {
-            module.sendPrefixed(EconomyLang.BALANCE_OTHER, sender, b -> b
-                    .with(EconomyPlaceholders.PLAYER, () -> target.targetName())
-                    .with(EconomyPlaceholders.BALANCE, () -> formatted)
-                    .with(EconomyPlaceholders.CURRENCY_NAME, currency::name));
+            module.sendPrefixed(EconomyLang.BALANCE_OTHER_LIST_HEADER, sender,
+                    b -> b.with(EconomyPlaceholders.PLAYER, target::targetName));
+        }
+        sendBalanceSummary(sender, target, currency);
+        return 1;
+    }
+
+    private int showAllBalances(final CommandSender sender, final Target target) {
+        final java.util.List<Currency> currencies = module.dataManager().getCurrencies().values().stream()
+                .filter(Currency::isEnabled)
+                .sorted(java.util.Comparator.comparing(Currency::id, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        if (currencies.isEmpty()) {
+            module.sendPrefixed(EconomyLang.ERROR_NO_CURRENCIES, sender);
+            return 0;
+        }
+
+        if (target.isSameAsSender()) {
+            module.sendPrefixed(EconomyLang.BALANCE_SELF_LIST_HEADER, sender);
+        } else {
+            module.sendPrefixed(EconomyLang.BALANCE_OTHER_LIST_HEADER, sender,
+                    b -> b.with(EconomyPlaceholders.PLAYER, target::targetName));
+        }
+
+        for (final Currency currency : currencies) {
+            sendBalanceSummary(sender, target, currency);
         }
         return 1;
+    }
+
+    private void sendBalanceSummary(final CommandSender sender, final Target target, final Currency currency) {
+        final java.util.UUID targetId = target.targetId();
+        final java.math.BigDecimal wallet = service.getAccount(targetId).getBalance(currency);
+        final java.math.BigDecimal bankTotal = bankTotal(targetId, currency);
+        final java.math.BigDecimal total = wallet.add(bankTotal);
+
+        final long since = System.currentTimeMillis() - java.time.Duration.ofHours(24).toMillis();
+        final HistoryService.Filter recentFilter = HistoryService.Filter.forOwner(targetId)
+                .withCurrency(currency.id())
+                .withDateRange(since, null);
+        final HistoryService.Page recentPage = module.historyService().query(recentFilter, 1, 100);
+
+        java.math.BigDecimal gain = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal loss = java.math.BigDecimal.ZERO;
+        for (final TransactionRecord record : recentPage.records()) {
+            if (targetId.equals(record.toId())) {
+                gain = gain.add(record.net() == null ? java.math.BigDecimal.ZERO : record.net());
+            }
+            if (targetId.equals(record.fromId())) {
+                final java.math.BigDecimal gross = record.gross() == null ? java.math.BigDecimal.ZERO : record.gross();
+                final java.math.BigDecimal fee = record.fee() == null ? java.math.BigDecimal.ZERO : record.fee();
+                loss = loss.add(gross.add(fee));
+            }
+        }
+
+        final HistoryService.Page lastPage = module.historyService().query(
+                HistoryService.Filter.forOwner(targetId).withCurrency(currency.id()), 1, 1);
+        final String lastTx = lastPage.records().isEmpty() ? "None"
+                : formatLastTransaction(targetId, currency, lastPage.records().get(0));
+
+        final String gainText = "+" + currency.format(gain);
+        final String lossText = "-" + currency.format(loss);
+
+        module.sendPrefixed(EconomyLang.BALANCE_SUMMARY, sender, b -> b
+                .with(EconomyPlaceholders.CURRENCY_NAME, currency::name)
+                .with(EconomyPlaceholders.CURRENCY_ID, currency::id)
+                .with("%wallet%", () -> currency.format(wallet))
+                .with("%bank_total%", () -> currency.format(bankTotal))
+                .with("%total%", () -> currency.format(total))
+                .with("%gain_24h%", () -> gainText)
+                .with("%loss_24h%", () -> lossText)
+                .with("%last_tx%", () -> lastTx));
+    }
+
+    private java.math.BigDecimal bankTotal(final java.util.UUID playerId, final Currency currency) {
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        for (final BankAccount bank : module.bankService().banksOf(playerId)) {
+            total = total.add(bank.getBalance(currency));
+        }
+        return total;
+    }
+
+    private static String formatLastTransaction(final java.util.UUID targetId, final Currency currency,
+            final TransactionRecord record) {
+        final String type = record.type() == null ? "UNKNOWN" : record.type().name();
+        final java.time.Instant ts = record.timestamp();
+        final String when = ts == null ? "unknown time"
+                : java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                        .withZone(java.time.ZoneId.systemDefault())
+                        .format(ts);
+
+        final boolean incoming = targetId.equals(record.toId());
+        final boolean outgoing = targetId.equals(record.fromId());
+        final String direction;
+        final String counterparty;
+        final java.math.BigDecimal amount;
+        if (incoming && !outgoing) {
+            direction = "received";
+            counterparty = record.fromName() == null || record.fromName().isBlank() ? "unknown" : record.fromName();
+            amount = record.net() == null ? java.math.BigDecimal.ZERO : record.net();
+        } else if (outgoing && !incoming) {
+            direction = "sent";
+            counterparty = record.toName() == null || record.toName().isBlank() ? "unknown" : record.toName();
+            amount = record.gross() == null ? java.math.BigDecimal.ZERO : record.gross();
+        } else {
+            direction = "recorded";
+            counterparty = record.toName() == null || record.toName().isBlank() ? record.fromName() : record.toName();
+            amount = record.net() == null ? java.math.BigDecimal.ZERO : record.net();
+        }
+
+        return when + " • " + type + " • " + direction + " " + currency.format(amount)
+                + (counterparty == null || counterparty.isBlank() ? "" : " (" + counterparty + ")");
     }
 
     private int pay(final Player player, final CommandArguments args) {
@@ -424,34 +546,40 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
     }
 
     private static String[] splitTargetAndFilters(final String raw) {
-        if (raw == null || raw.isBlank()) return new String[]{null, ""};
+        if (raw == null || raw.isBlank())
+            return new String[] { null, "" };
         final String trimmed = raw.trim();
         final int space = trimmed.indexOf(' ');
         final String first = space < 0 ? trimmed : trimmed.substring(0, space);
         if (isHistoryFilterToken(first)) {
-            return new String[]{null, trimmed};
+            return new String[] { null, trimmed };
         }
         String rest = space < 0 ? "" : trimmed.substring(space + 1).trim();
-        // Preserve "-s"/"--silent" as part of target (CommandArgumentConstants.target supports it).
+        // Preserve "-s"/"--silent" as part of target (CommandArgumentConstants.target
+        // supports it).
         if (!rest.isEmpty()) {
             final int space2 = rest.indexOf(' ');
             final String maybeFlag = space2 < 0 ? rest : rest.substring(0, space2);
             final String lower = maybeFlag.toLowerCase(Locale.ROOT);
             if (lower.equals("-s") || lower.equals("--silent") || lower.equals("-silent")) {
                 final String after = space2 < 0 ? "" : rest.substring(space2 + 1).trim();
-                return new String[]{first + " " + maybeFlag, after};
+                return new String[] { first + " " + maybeFlag, after };
             }
         }
-        return new String[]{first, rest};
+        return new String[] { first, rest };
     }
 
     private static boolean isHistoryFilterToken(final String token) {
-        if (token == null || token.isBlank()) return true;
+        if (token == null || token.isBlank())
+            return true;
         final String lower = token.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("--")) return true;
-        if (token.indexOf(':') >= 0 || token.indexOf('=') >= 0) return true;
+        if (lower.startsWith("--"))
+            return true;
+        if (token.indexOf(':') >= 0 || token.indexOf('=') >= 0)
+            return true;
         for (int i = 0; i < token.length(); i++) {
-            if (!Character.isDigit(token.charAt(i))) return false;
+            if (!Character.isDigit(token.charAt(i)))
+                return false;
         }
         return true; // integer page
     }

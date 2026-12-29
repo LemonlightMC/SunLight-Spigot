@@ -32,6 +32,7 @@ public class ExchangeMenu extends AbstractMenu {
     private final EconomyModule module;
     private final Map<UUID, String> fromByViewer = new ConcurrentHashMap<>();
     private final Map<UUID, String> toByViewer = new ConcurrentHashMap<>();
+    private final Map<UUID, Boolean> returnToWalletByViewer = new ConcurrentHashMap<>();
 
     public ExchangeMenu(final SunLightPlugin plugin, final EconomyModule module) {
         super(MenuType.GENERIC_9X5, LIGHT_PURPLE.wrap("Exchange"));
@@ -41,6 +42,21 @@ public class ExchangeMenu extends AbstractMenu {
     }
 
     public boolean open(final Player player) {
+        return this.open(player, null, false);
+    }
+
+    public boolean open(final Player player, final Currency from, final boolean returnToWallet) {
+        final UUID id = player.getUniqueId();
+        this.fromByViewer.remove(id);
+        this.toByViewer.remove(id);
+        if (from != null) {
+            this.fromByViewer.put(id, from.id());
+        }
+        if (returnToWallet) {
+            this.returnToWalletByViewer.put(id, Boolean.TRUE);
+        } else {
+            this.returnToWalletByViewer.remove(id);
+        }
         return this.show(this.plugin, player);
     }
 
@@ -69,6 +85,10 @@ public class ExchangeMenu extends AbstractMenu {
         final UUID id = context.getPlayer().getUniqueId();
         fromByViewer.remove(id);
         toByViewer.remove(id);
+        final boolean returnToWallet = Boolean.TRUE.equals(this.returnToWalletByViewer.remove(id));
+        if (returnToWallet && event.getReason() == InventoryCloseEvent.Reason.PLAYER) {
+            this.plugin.runTask(() -> this.module.openWallet(context.getPlayer()));
+        }
     }
 
     @Override
@@ -87,8 +107,8 @@ public class ExchangeMenu extends AbstractMenu {
         final Currency to = toId == null ? null : module.dataManager().getCurrency(toId);
 
         final List<String> infoLore = new ArrayList<>();
-        infoLore.add(GRAY.wrap("From: ") + WHITE.wrap(from == null ? "select" : from.name()));
-        infoLore.add(GRAY.wrap("To: ") + WHITE.wrap(to == null ? "select" : to.name()));
+        infoLore.add(GRAY.wrap("From: ") + WHITE.wrap(from == null ? "select" : from.displayName()));
+        infoLore.add(GRAY.wrap("To: ") + WHITE.wrap(to == null ? "select" : to.displayName()));
         if (from != null && to != null) {
             final BigDecimal divisor = to.exchangeRate() == null || to.exchangeRate().compareTo(new BigDecimal("0.0000001")) < 0
                     ? new BigDecimal("0.0000001") : to.exchangeRate();
@@ -125,7 +145,7 @@ public class ExchangeMenu extends AbstractMenu {
             lore.add(YELLOW.wrap("Right-click: set TO"));
             final Material mat = isFrom ? Material.LIME_DYE : isTo ? Material.LIGHT_BLUE_DYE : Material.EMERALD;
             list.add(MenuItem.builder()
-                    .defaultState(NightItem.fromType(mat).setDisplayName(LIGHT_PURPLE.wrap(c.name())).setLore(lore),
+                    .defaultState(NightItem.fromType(mat).setDisplayName(LIGHT_PURPLE.wrap(c.displayName())).setLore(lore),
                             e -> {
                                 if (e.getEvent().isRightClick())
                                     toByViewer.put(vid, c.id());
@@ -165,8 +185,15 @@ public class ExchangeMenu extends AbstractMenu {
                 .slots(40).build());
 
         list.add(
-                MenuItem.builder().defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close")),
-                        e -> e.getViewer().closeMenu()).slots(44).build());
+                MenuItem.builder().defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap(Boolean.TRUE.equals(this.returnToWalletByViewer.get(vid)) ? "Back" : "Close")),
+                        e -> {
+                            if (Boolean.TRUE.equals(this.returnToWalletByViewer.remove(vid))) {
+                                this.plugin.runTask(() -> this.module.openWallet(player));
+                                e.getViewer().closeMenu();
+                                return;
+                            }
+                            e.getViewer().closeMenu();
+                        }).slots(44).build());
     }
 
     @Override

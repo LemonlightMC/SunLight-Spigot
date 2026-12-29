@@ -86,17 +86,18 @@ public class CurrencyListMenu extends AbstractMenu {
                 break;
             }
             final List<String> lore = new ArrayList<>();
-            lore.add(GRAY.wrap("ID: ") + WHITE.wrap(currency.id()));
             lore.add(GRAY.wrap("Symbol: ") + WHITE.wrap(currency.symbol()));
             lore.add(GRAY.wrap("Format: ") + WHITE.wrap(currency.format()));
             lore.add(GRAY.wrap("Example: ") + WHITE.wrap(currency.format(BigDecimal.valueOf(1234))));
             lore.add(GRAY.wrap("Enabled: ") + (currency.isEnabled() ? GREEN.wrap("Yes") : RED.wrap("No")));
-            lore.add(GRAY.wrap("Primary: ") + (currency.isPrimary() ? GREEN.wrap("Yes") : RED.wrap("No")));
+            if (currency.isPrimary()) {
+                lore.add(GRAY.wrap("Primary: ") + GREEN.wrap("Yes"));
+            }
             lore.add(GRAY.wrap("Exchange: ") + (currency.isExchangeAllowed() ? GREEN.wrap("Yes") : RED.wrap("No")));
             lore.add("");
             lore.add(YELLOW.wrap("Click to edit this currency"));
             final NightItem item = NightItem.fromType(currency.itemMaterial())
-                    .setDisplayName(GOLD.wrap(currency.name()) + DARK_GRAY.wrap(" (" + currency.id() + ")"))
+                    .setDisplayName(GOLD.wrap(capitalizeName(currency.name())) + DARK_GRAY.wrap(" (" + currency.id() + ")"))
                     .setLore(lore);
             list.add(MenuItem.builder().defaultState(item, e -> this.module.openCurrencySettingsMenu(player, currency))
                     .slots(slot++).build());
@@ -154,6 +155,15 @@ public class CurrencyListMenu extends AbstractMenu {
                 .defaultState(NightItem.fromType(Material.BARRIER).setDisplayName(GRAY.wrap("Close")),
                         e -> e.getViewer().closeMenu())
                 .slots(35).build());
+    }
+
+    private static String capitalizeName(final String value) {
+        if (value == null || value.isBlank()) {
+            return value;
+        }
+        final int first = value.offsetByCodePoints(0, 0);
+        final int second = value.offsetByCodePoints(first, 1);
+        return value.substring(first, second).toUpperCase(Locale.ROOT) + value.substring(second);
     }
 
     @Override

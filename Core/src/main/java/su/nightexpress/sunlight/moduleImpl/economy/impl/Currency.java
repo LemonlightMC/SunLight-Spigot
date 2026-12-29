@@ -236,50 +236,41 @@ public class Currency {
         return v == null || v.signum() < 0 ? def : v;
     }
 
-    public String format(final BigDecimal amount) {
-        final BigDecimal normalized = this.normalizeForDisplay(amount);
+    public String format(BigDecimal amount) {
+        if (amount == null) {
+            amount = BigDecimal.ZERO;
+        }
         final String num;
         if (this.decimalPlaces() <= 0) {
-            num = normalized.setScale(0, RoundingMode.DOWN).toPlainString();
+            num = amount.setScale(0, RoundingMode.DOWN).toPlainString();
         } else {
-            num = normalized.setScale(this.decimalPlaces(), RoundingMode.HALF_UP).toPlainString();
+            num = amount.setScale(this.decimalPlaces(), RoundingMode.HALF_UP).toPlainString();
         }
-        final BigDecimal one = BigDecimal.ONE.setScale(Math.max(0, this.decimalPlaces()), RoundingMode.DOWN);
-        final boolean singular = normalized.compareTo(one) == 0;
+        final BigDecimal one = BigDecimal.ONE.setScale(this.decimalPlaces(), RoundingMode.DOWN);
+        final boolean singular = amount.compareTo(one) == 0;
         return this.format.replace("%symbol%", this.symbol == null ? "" : this.symbol)
                 .replace("%amount%", num)
                 .replace("%name%", singular ? this.name : this.namePlural)
                 .replace("%id%", this.id);
     }
 
-    public BigDecimal normalize(final BigDecimal amount) {
+    public BigDecimal normalize(BigDecimal amount) {
         if (amount == null) {
             return this.minBalance;
         }
         final int places = this.decimalPlaces();
-        BigDecimal value;
         if (places <= 0) {
-            value = amount.setScale(0, RoundingMode.DOWN);
+            amount = amount.setScale(0, RoundingMode.DOWN);
         } else {
-            value = amount.setScale(places, RoundingMode.HALF_UP);
+            amount = amount.setScale(places, RoundingMode.HALF_UP);
         }
-        if (value.compareTo(this.minBalance) < 0) {
-            value = this.minBalance;
+        if (amount.compareTo(this.minBalance) < 0) {
+            amount = this.minBalance;
         }
-        if (value.compareTo(this.maxBalance) > 0) {
-            value = this.maxBalance;
+        if (amount.compareTo(this.maxBalance) > 0) {
+            amount = this.maxBalance;
         }
-        return value;
-    }
-
-    private BigDecimal normalizeForDisplay(final BigDecimal amount) {
-        if (amount == null) {
-            return BigDecimal.ZERO;
-        }
-        if (decimalPlaces == 0) {
-            return amount.setScale(0, RoundingMode.DOWN);
-        }
-        return amount.setScale(decimalPlaces, RoundingMode.HALF_UP);
+        return amount;
     }
 
     public boolean isUsable() {
@@ -309,6 +300,15 @@ public class Currency {
 
     public String name() {
         return name;
+    }
+
+    public String displayName() {
+        if (this.name == null || this.name.isBlank()) {
+            return this.name;
+        }
+        final int first = this.name.offsetByCodePoints(0, 0);
+        final int second = this.name.offsetByCodePoints(first, 1);
+        return this.name.substring(first, second).toUpperCase(Locale.ROOT) + this.name.substring(second);
     }
 
     public void setName(final String name) {
