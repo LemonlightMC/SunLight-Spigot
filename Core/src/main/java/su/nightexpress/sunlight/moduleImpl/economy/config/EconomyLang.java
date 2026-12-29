@@ -132,14 +132,9 @@ public class EconomyLang extends Lang {
                         .chatMessage(GRAY.wrap("Account summary for " + WHITE.wrap(PLR) + ":"));
         public static final MessageLocale BALANCE_LIST_ENTRY = LangEntry.builder("Economy.Balance.List.Entry")
                         .chatMessage(DARK_GRAY.wrap("• ") + WHITE.wrap(CUR) + GRAY.wrap(": ") + GREEN.wrap(BAL));
-        public static final MessageLocale BALANCE_SUMMARY = LangEntry.builder("Economy.Balance.Summary")
-                        .chatMessage(GRAY.wrap("Currency: " + WHITE.wrap(CUR) + " " + DARK_GRAY.wrap("(" + "%currency_id%" + ")"))
-                                        + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Wallet: " + GREEN.wrap("%wallet%"))
-                                        + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Bank total: " + GREEN.wrap("%bank_total%"))
-                                        + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Total: " + GREEN.wrap("%total%"))
-                                        + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Recent gain/loss (24h): " + GREEN.wrap("%gain_24h%")
-                                                        + GRAY.wrap(" / ") + SOFT_RED.wrap("%loss_24h%"))
-                                        + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Last transaction: " + WHITE.wrap("%last_tx%")));
+        public static final MessageLocale BALANCE_REPORT = LangEntry.builder("Economy.Balance.Report")
+                        .chatMessage("%report%");
+
         public static final MessageLocale PAY_SENT = LangEntry.builder("Economy.Pay.Sent").chatMessage(
                         Sound.ENTITY_EXPERIENCE_ORB_PICKUP,
                         GRAY.wrap("You sent " + GREEN.wrap(NET) + " to " + WHITE.wrap(TGT) + " "

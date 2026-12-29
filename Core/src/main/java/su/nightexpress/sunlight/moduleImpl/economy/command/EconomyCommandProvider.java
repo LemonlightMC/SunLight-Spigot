@@ -251,14 +251,7 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
     }
 
     private int showBalance(final CommandSender sender, final Target target, final Currency currency) {
-        if (target.isSameAsSender()) {
-            module.sendPrefixed(EconomyLang.BALANCE_SELF_LIST_HEADER, sender);
-        } else {
-            module.sendPrefixed(EconomyLang.BALANCE_OTHER_LIST_HEADER, sender,
-                    b -> b.with(EconomyPlaceholders.PLAYER, target::targetName));
-        }
-        sendBalanceSummary(sender, target, currency);
-        return 1;
+        return this.showBalanceReport(sender, target, java.util.List.of(currency));
     }
 
     private int showAllBalances(final CommandSender sender, final Target target) {
@@ -270,21 +263,30 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
             module.sendPrefixed(EconomyLang.ERROR_NO_CURRENCIES, sender);
             return 0;
         }
+        return this.showBalanceReport(sender, target, currencies);
+    }
 
-        if (target.isSameAsSender()) {
-            module.sendPrefixed(EconomyLang.BALANCE_SELF_LIST_HEADER, sender);
-        } else {
-            module.sendPrefixed(EconomyLang.BALANCE_OTHER_LIST_HEADER, sender,
-                    b -> b.with(EconomyPlaceholders.PLAYER, target::targetName));
+    private int showBalanceReport(final CommandSender sender, final Target target, final java.util.List<Currency> currencies) {
+        final StringBuilder report = new StringBuilder();
+        final String header = target.isSameAsSender()
+                ? "Account summary:"
+                : "Account summary for " + target.targetName() + ":";
+        report.append(su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GRAY.wrap(header));
+
+        for (int i = 0; i < currencies.size(); i++) {
+            final Currency currency = currencies.get(i);
+            report.append("\n");
+            if (i > 0) {
+                report.append("\n");
+            }
+            report.append(this.formatBalanceBlock(target, currency));
         }
 
-        for (final Currency currency : currencies) {
-            sendBalanceSummary(sender, target, currency);
-        }
+        module.sendPrefixed(EconomyLang.BALANCE_REPORT, sender, b -> b.with("%report%", report::toString));
         return 1;
     }
 
-    private void sendBalanceSummary(final CommandSender sender, final Target target, final Currency currency) {
+    private String formatBalanceBlock(final Target target, final Currency currency) {
         final java.util.UUID targetId = target.targetId();
         final java.math.BigDecimal wallet = service.getAccount(targetId).getBalance(currency);
         final java.math.BigDecimal bankTotal = bankTotal(targetId, currency);
@@ -316,16 +318,32 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
         final String gainText = "+" + currency.format(gain);
         final String lossText = "-" + currency.format(loss);
+        final String currencyLabel = formatCurrencyLabel(currency);
 
-        module.sendPrefixed(EconomyLang.BALANCE_SUMMARY, sender, b -> b
-                .with(EconomyPlaceholders.CURRENCY_NAME, currency::name)
-                .with(EconomyPlaceholders.CURRENCY_ID, currency::id)
-                .with("%wallet%", () -> currency.format(wallet))
-                .with("%bank_total%", () -> currency.format(bankTotal))
-                .with("%total%", () -> currency.format(total))
-                .with("%gain_24h%", () -> gainText)
-                .with("%loss_24h%", () -> lossText)
-                .with("%last_tx%", () -> lastTx));
+        final var GRAY = su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GRAY;
+        final var DARK_GRAY = su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.DARK_GRAY;
+        final var WHITE = su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.WHITE;
+        final var GREEN = su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GREEN;
+        final var SOFT_RED = su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.SOFT_RED;
+
+        return GRAY.wrap("Currency: " + WHITE.wrap(currencyLabel))
+                + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Wallet: " + GREEN.wrap(currency.format(wallet)))
+                + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Bank total: " + GREEN.wrap(currency.format(bankTotal)))
+                + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Total: " + GREEN.wrap(currency.format(total)))
+                + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("24h: " + GREEN.wrap(gainText) + GRAY.wrap(" / ") + SOFT_RED.wrap(lossText))
+                + "\n" + DARK_GRAY.wrap("• ") + GRAY.wrap("Last: " + WHITE.wrap(lastTx));
+    }
+
+    private static String formatCurrencyLabel(final Currency currency) {
+        final String name = currency.displayName();
+        final String id = currency.id();
+        if (name == null || name.isBlank()) {
+            return id == null ? "Unknown" : id;
+        }
+        if (id == null || id.isBlank() || name.equalsIgnoreCase(id)) {
+            return name;
+        }
+        return name + " (" + id + ")";
     }
 
     private java.math.BigDecimal bankTotal(final java.util.UUID playerId, final Currency currency) {
@@ -338,34 +356,55 @@ public class EconomyCommandProvider extends CommandProvider<EconomyModule> {
 
     private static String formatLastTransaction(final java.util.UUID targetId, final Currency currency,
             final TransactionRecord record) {
-        final String type = record.type() == null ? "UNKNOWN" : record.type().name();
+        final String type = record.type() == null ? "Other" : prettify(record.type().name());
         final java.time.Instant ts = record.timestamp();
-        final String when = ts == null ? "unknown time"
-                : java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        final String when = ts == null ? "unknown"
+                : java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm")
                         .withZone(java.time.ZoneId.systemDefault())
                         .format(ts);
 
         final boolean incoming = targetId.equals(record.toId());
         final boolean outgoing = targetId.equals(record.fromId());
-        final String direction;
-        final String counterparty;
+        final String counterpartyRaw;
         final java.math.BigDecimal amount;
+        final String direction;
         if (incoming && !outgoing) {
-            direction = "received";
-            counterparty = record.fromName() == null || record.fromName().isBlank() ? "unknown" : record.fromName();
+            direction = "from";
+            counterpartyRaw = record.fromName();
             amount = record.net() == null ? java.math.BigDecimal.ZERO : record.net();
         } else if (outgoing && !incoming) {
-            direction = "sent";
-            counterparty = record.toName() == null || record.toName().isBlank() ? "unknown" : record.toName();
+            direction = "to";
+            counterpartyRaw = record.toName();
             amount = record.gross() == null ? java.math.BigDecimal.ZERO : record.gross();
         } else {
-            direction = "recorded";
-            counterparty = record.toName() == null || record.toName().isBlank() ? record.fromName() : record.toName();
+            direction = "";
+            counterpartyRaw = record.toName() == null || record.toName().isBlank() ? record.fromName() : record.toName();
             amount = record.net() == null ? java.math.BigDecimal.ZERO : record.net();
         }
 
-        return when + " • " + type + " • " + direction + " " + currency.format(amount)
-                + (counterparty == null || counterparty.isBlank() ? "" : " (" + counterparty + ")");
+        final String counterparty = cleanParty(counterpartyRaw);
+        final String who = counterparty == null || direction.isEmpty() ? "" : " " + direction + " " + counterparty;
+        return when + " • " + type + who + " • " + currency.format(amount);
+    }
+
+    private static String cleanParty(final String value) {
+        if (value == null) return null;
+        final String trimmed = value.trim();
+        if (trimmed.isEmpty() || trimmed.equals("-")) return null;
+        if (trimmed.equalsIgnoreCase("server") || trimmed.equalsIgnoreCase("console")) return null;
+        return trimmed;
+    }
+
+    private static String prettify(final String raw) {
+        final String[] parts = raw.toLowerCase().split("_");
+        final StringBuilder builder = new StringBuilder();
+        for (final String part : parts) {
+            if (part.isEmpty()) continue;
+            if (builder.length() > 0) builder.append(' ');
+            builder.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) builder.append(part.substring(1));
+        }
+        return builder.toString();
     }
 
     private int pay(final Player player, final CommandArguments args) {
