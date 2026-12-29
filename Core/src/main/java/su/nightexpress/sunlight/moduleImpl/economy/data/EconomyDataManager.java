@@ -8,8 +8,7 @@ import org.bukkit.Bukkit;
 import su.nightexpress.sunlight.data.serialize.EnumSetSerializer;
 import su.nightexpress.sunlight.data.DataHandler;
 import su.nightexpress.sunlight.moduleImpl.economy.EconomyModule;
-import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoDatabase;
-import su.nightexpress.sunlight.moduleImpl.economy.data.storage.EcoSchema;
+import su.nightexpress.nightcore.db.config.DatabaseType;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.BankAccount;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.Currency;
 import su.nightexpress.sunlight.moduleImpl.economy.impl.EconomyAccount;
@@ -22,6 +21,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ public class EconomyDataManager {
             .create();
 
     private final EconomyModule module;
-    private final EcoDatabase db;
+    private final DataHandler dataHandler;
 
     // Caches (currencies/banks are small and fully cached; accounts are cached by
     // id and also fully preloaded for compat).
@@ -66,7 +66,7 @@ public class EconomyDataManager {
 
     public EconomyDataManager(final EconomyModule module, final DataHandler dataHandler) {
         this.module = module;
-        this.db = new EcoDatabase(module, dataHandler);
+        this.dataHandler = dataHandler;
         final int baltopTtl = Math.max(30, module.settings().baltopRefreshInterval());
         this.baltopCache = Caffeine.newBuilder()
                 .maximumSize(256)
@@ -74,12 +74,7 @@ public class EconomyDataManager {
                 .build();
         this.active = true;
 
-        try {
-            EcoSchema.init(this.db);
-        } catch (final SQLException e) {
-            throw new IllegalStateException("Failed to initialize economy database schema", e);
-        }
-
+        this.initSchema();
         this.loadCurrencies();
         this.loadBanks();
         this.loadAccounts();
@@ -98,7 +93,6 @@ public class EconomyDataManager {
         }
         this.active = false;
         this.flushQueryCache();
-        this.db.shutdown();
     }
 
     private boolean isInactive() {
@@ -110,7 +104,7 @@ public class EconomyDataManager {
     // -------------------------
 
     public void loadCurrencies() {
-        final List<Currency> list = this.db.call(c -> this.db.queryList(c,
+        final List<Currency> list = this.callDb(c -> this.queryList(c,
                 "SELECT payload FROM eco_currencies",
                 null,
                 rs -> fromJson(rs.getString("payload"), Currency.class)));
@@ -159,7 +153,7 @@ public class EconomyDataManager {
         this.flushQueryCache();
         final String payload = toJson(currency);
         final long now = System.currentTimeMillis();
-        return this.db.runAsync(c -> this.upsertCurrencyRow(c, currency.id(), payload, now));
+        return this.dataHandler.runDb(c -> this.upsertCurrencyRow(c, currency.id(), payload, now));
     }
 
     public CompletableFuture<Void> deleteCurrency(final Currency currency) {
@@ -174,19 +168,19 @@ public class EconomyDataManager {
         if (this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.db.runAsync(c -> this.db.executeUpdate(c,
+        return this.dataHandler.runDb(c -> this.executeUpdate(c,
                 "DELETE FROM eco_currencies WHERE currency_id=?",
                 ps -> ps.setString(1, currency.id())));
     }
 
     private void upsertCurrencyRow(final Connection c, final String id, final String payload, final long now)
             throws SQLException {
-        final String sql = this.db.isMySql()
+        final String sql = (this.dataHandler.databaseType() == DatabaseType.MYSQL)
                 ? "INSERT INTO eco_currencies(currency_id,payload,updated_at,version) VALUES(?,?,?,1) " +
                         "ON DUPLICATE KEY UPDATE payload=VALUES(payload), updated_at=VALUES(updated_at), version=version+1"
                 : "INSERT INTO eco_currencies(currency_id,payload,updated_at,version) VALUES(?,?,?,1) " +
                         "ON CONFLICT(currency_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at, version=eco_currencies.version+1";
-        this.db.executeUpdate(c, sql, ps -> {
+        this.executeUpdate(c, sql, ps -> {
             ps.setString(1, id);
             ps.setString(2, payload);
             ps.setLong(3, now);
@@ -198,7 +192,7 @@ public class EconomyDataManager {
     // -------------------------
 
     public void loadAccounts() {
-        final List<PlayerAccount> list = this.db.call(this::loadAllAccounts);
+        final List<PlayerAccount> list = this.callDb(this::loadAllAccounts);
         this.accounts.clear();
         for (final PlayerAccount acc : list) {
             if (acc != null && acc.id() != null) {
@@ -209,7 +203,7 @@ public class EconomyDataManager {
     }
 
     private List<PlayerAccount> loadAllAccounts(final Connection c) throws SQLException {
-        final List<AccountRow> rows = this.db.queryList(c,
+        final List<AccountRow> rows = this.queryList(c,
                 "SELECT player_id,name,payload,version FROM eco_accounts",
                 null,
                 rs -> new AccountRow(rs.getString("player_id"), rs.getString("name"), rs.getString("payload"),
@@ -249,7 +243,7 @@ public class EconomyDataManager {
         if (snapshot.isEmpty()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+        return this.dataHandler.runDb(c -> this.inTransaction(c, conn -> {
             for (final PlayerAccount acc : snapshot) {
                 this.upsertAccountRow(conn, acc);
             }
@@ -286,7 +280,7 @@ public class EconomyDataManager {
         final String name = account.name();
         final UUID id = account.id();
         final Map<String, BigDecimal> balancesSnapshot = snapshotBalances(account);
-        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+        return this.dataHandler.runDb(c -> this.inTransaction(c, conn -> {
             this.upsertAccountRow(conn, id, name, payload, expectedVersion, balancesSnapshot, account);
         })).whenComplete((v, ex) -> {
             if (ex != null) {
@@ -310,12 +304,12 @@ public class EconomyDataManager {
             final long expectedVersion, final Map<String, BigDecimal> balances, final PlayerAccount account)
             throws SQLException {
         final long now = System.currentTimeMillis();
-        final String sql = this.db.isMySql()
+        final String sql = (this.dataHandler.databaseType() == DatabaseType.MYSQL)
                 ? "INSERT INTO eco_accounts(player_id,name,payload,updated_at,version) VALUES(?,?,?,?,1) " +
                         "ON DUPLICATE KEY UPDATE name=VALUES(name), payload=VALUES(payload), updated_at=VALUES(updated_at), version=version+1"
                 : "INSERT INTO eco_accounts(player_id,name,payload,updated_at,version) VALUES(?,?,?,?,1) " +
                         "ON CONFLICT(player_id) DO UPDATE SET name=excluded.name, payload=excluded.payload, updated_at=excluded.updated_at, version=eco_accounts.version+1";
-        this.db.executeUpdate(c, sql, ps -> {
+        this.executeUpdate(c, sql, ps -> {
             ps.setString(1, id.toString());
             ps.setString(2, safeName(name));
             ps.setString(3, payload);
@@ -335,10 +329,10 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         final String id = account.id().toString();
-        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
-            this.db.executeUpdate(conn, "DELETE FROM eco_account_balances WHERE account_id=?",
+        return this.dataHandler.runDb(c -> this.inTransaction(c, conn -> {
+            this.executeUpdate(conn, "DELETE FROM eco_account_balances WHERE account_id=?",
                     ps -> ps.setString(1, id));
-            this.db.executeUpdate(conn, "DELETE FROM eco_accounts WHERE player_id=?", ps -> ps.setString(1, id));
+            this.executeUpdate(conn, "DELETE FROM eco_accounts WHERE player_id=?", ps -> ps.setString(1, id));
         }));
     }
 
@@ -356,7 +350,7 @@ public class EconomyDataManager {
                 return again;
             }
 
-            final PlayerAccount loaded = this.db.call(c -> this.loadAccount(c, id));
+            final PlayerAccount loaded = this.callDb(c -> this.loadAccount(c, id));
             if (loaded != null) {
                 this.accounts.put(id, loaded);
                 this.refreshName(loaded, name);
@@ -375,7 +369,7 @@ public class EconomyDataManager {
     }
 
     private PlayerAccount loadAccount(final Connection c, final UUID id) throws SQLException {
-        final AccountRow row = this.db.queryOne(c,
+        final AccountRow row = this.queryOne(c,
                 "SELECT player_id,name,payload,version FROM eco_accounts WHERE player_id=?",
                 ps -> ps.setString(1, id.toString()),
                 rs -> new AccountRow(rs.getString("player_id"), rs.getString("name"), rs.getString("payload"),
@@ -427,7 +421,7 @@ public class EconomyDataManager {
     // -------------------------
 
     public void loadBanks() {
-        final List<BankAccount> list = this.db.call(this::loadAllBanks);
+        final List<BankAccount> list = this.callDb(this::loadAllBanks);
         this.banks.clear();
         for (final BankAccount bank : list) {
             if (bank != null && bank.id() != null) {
@@ -438,7 +432,7 @@ public class EconomyDataManager {
     }
 
     private List<BankAccount> loadAllBanks(final Connection c) throws SQLException {
-        final List<BankRow> rows = this.db.queryList(c,
+        final List<BankRow> rows = this.queryList(c,
                 "SELECT bank_id,owner_id,name,type,payload,version FROM eco_banks",
                 null,
                 rs -> new BankRow(rs.getString("bank_id"), rs.getString("owner_id"), rs.getString("name"),
@@ -472,7 +466,7 @@ public class EconomyDataManager {
         if (snapshot.isEmpty()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+        return this.dataHandler.runDb(c -> this.inTransaction(c, conn -> {
             for (final BankAccount bank : snapshot) {
                 this.upsertBankRow(conn, bank);
             }
@@ -506,7 +500,7 @@ public class EconomyDataManager {
         final long mutationSnapshot = bank.mutationVersion();
         final String payload = toJson(bank);
         final Map<String, BigDecimal> balancesSnapshot = snapshotBalances(bank);
-        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
+        return this.dataHandler.runDb(c -> this.inTransaction(c, conn -> {
             this.upsertBankRow(conn, bank, expectedVersion, payload, balancesSnapshot);
         })).whenComplete((v, ex) -> {
             if (ex != null) {
@@ -525,14 +519,14 @@ public class EconomyDataManager {
     private void upsertBankRow(final Connection c, final BankAccount bank, final long expectedVersion,
             final String payload, final Map<String, BigDecimal> balances) throws SQLException {
         final long now = System.currentTimeMillis();
-        final String sql = this.db.isMySql()
+        final String sql = (this.dataHandler.databaseType() == DatabaseType.MYSQL)
                 ? "INSERT INTO eco_banks(bank_id,owner_id,name,type,payload,updated_at,version) VALUES(?,?,?,?,?,?,1) "
                         +
                         "ON DUPLICATE KEY UPDATE owner_id=VALUES(owner_id), name=VALUES(name), type=VALUES(type), payload=VALUES(payload), updated_at=VALUES(updated_at), version=version+1"
                 : "INSERT INTO eco_banks(bank_id,owner_id,name,type,payload,updated_at,version) VALUES(?,?,?,?,?,?,1) "
                         +
                         "ON CONFLICT(bank_id) DO UPDATE SET owner_id=excluded.owner_id, name=excluded.name, type=excluded.type, payload=excluded.payload, updated_at=excluded.updated_at, version=eco_banks.version+1";
-        this.db.executeUpdate(c, sql, ps -> {
+        this.executeUpdate(c, sql, ps -> {
             ps.setString(1, bank.id().toString());
             ps.setString(2, bank.ownerId() == null ? "" : bank.ownerId().toString());
             ps.setString(3, safeName(bank.name()));
@@ -554,9 +548,9 @@ public class EconomyDataManager {
             return CompletableFuture.completedFuture(null);
         }
         final String id = bank.id().toString();
-        return this.db.runAsync(c -> this.inTransaction(c, conn -> {
-            this.db.executeUpdate(conn, "DELETE FROM eco_bank_balances WHERE bank_id=?", ps -> ps.setString(1, id));
-            this.db.executeUpdate(conn, "DELETE FROM eco_banks WHERE bank_id=?", ps -> ps.setString(1, id));
+        return this.dataHandler.runDb(c -> this.inTransaction(c, conn -> {
+            this.executeUpdate(conn, "DELETE FROM eco_bank_balances WHERE bank_id=?", ps -> ps.setString(1, id));
+            this.executeUpdate(conn, "DELETE FROM eco_banks WHERE bank_id=?", ps -> ps.setString(1, id));
         }));
     }
 
@@ -568,7 +562,7 @@ public class EconomyDataManager {
         if (record == null || this.isInactive()) {
             return CompletableFuture.completedFuture(null);
         }
-        return this.db.runAsync(c -> this.insertTransactionRow(c, record))
+        return this.dataHandler.runDb(c -> this.insertTransactionRow(c, record))
                 .whenComplete((v, ex) -> {
                     if (ex != null) {
                         this.module.plugin()
@@ -584,7 +578,7 @@ public class EconomyDataManager {
         final String sql = "INSERT INTO eco_transactions(tx_id,ts,server,type,currency_id,from_id,from_name,to_id,to_name,gross,fee,tax,net,note) "
                 +
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-        this.db.executeUpdate(c, sql, ps -> {
+        this.executeUpdate(c, sql, ps -> {
             ps.setString(1, record.id().toString());
             ps.setLong(2, record.timestamp() == null ? 0L : record.timestamp().toEpochMilli());
             ps.setString(3, safe(record.server()));
@@ -607,7 +601,7 @@ public class EconomyDataManager {
             return List.of();
         }
         final String key = "tx:player:" + playerId;
-        return this.queryCached(key, 5, TimeUnit.SECONDS, () -> this.db.call(c -> this.db.queryList(c,
+        return this.queryCached(key, 5, TimeUnit.SECONDS, () -> this.callDb(c -> this.queryList(c,
                 "SELECT * FROM eco_transactions WHERE from_id=? OR to_id=? ORDER BY ts DESC LIMIT 500",
                 ps -> {
                     final String id = playerId.toString();
@@ -618,7 +612,7 @@ public class EconomyDataManager {
     }
 
     public List<TransactionRecord> getAllTransactions() {
-        return this.db.call(c -> this.db.queryList(c,
+        return this.callDb(c -> this.queryList(c,
                 "SELECT * FROM eco_transactions ORDER BY ts DESC LIMIT 5000",
                 null,
                 this::mapTransaction));
@@ -629,7 +623,7 @@ public class EconomyDataManager {
         return this.queryCached(key, 30, TimeUnit.SECONDS, () -> {
             final SqlQuery built = buildTransactionQuery("SELECT * FROM eco_transactions", query,
                     " ORDER BY ts DESC LIMIT ? OFFSET ?", limit, offset);
-            return this.db.call(c -> this.db.queryList(c, built.sql(), built.binder(), this::mapTransaction));
+            return this.callDb(c -> this.queryList(c, built.sql(), built.binder(), this::mapTransaction));
         });
     }
 
@@ -639,8 +633,7 @@ public class EconomyDataManager {
             final SqlQuery built = buildTransactionQuery("SELECT COUNT(*) AS cnt FROM eco_transactions", query, "",
                     null,
                     null);
-            final Integer count = this.db
-                    .call(c -> this.db.queryOne(c, built.sql(), built.binder(), rs -> rs.getInt("cnt")));
+            final Integer count = this.callDb(c -> this.queryOne(c, built.sql(), built.binder(), rs -> rs.getInt("cnt")));
             return count == null ? 0 : count;
         });
     }
@@ -649,7 +642,7 @@ public class EconomyDataManager {
         if (olderThanEpochMs <= 0L) {
             return;
         }
-        this.db.run(c -> this.db.executeUpdate(c,
+        this.runDbSync(c -> this.executeUpdate(c,
                 "DELETE FROM eco_transactions WHERE ts < ?",
                 ps -> ps.setLong(1, olderThanEpochMs)));
         this.flushQueryCache();
@@ -661,7 +654,7 @@ public class EconomyDataManager {
     }
 
     private record SqlQuery(String sql, List<Binder> binders, Integer limit, Integer offset) {
-        EcoDatabase.SqlConsumer<PreparedStatement> binder() {
+        SqlConsumer<PreparedStatement> binder() {
             return ps -> {
                 int i = 1;
                 for (final Binder b : binders) {
@@ -767,13 +760,13 @@ public class EconomyDataManager {
         if (cached != null) {
             return cached;
         }
-        final List<Map.Entry<UUID, BigDecimal>> computed = this.db.call(c -> {
+        final List<Map.Entry<UUID, BigDecimal>> computed = this.callDb(c -> {
             final List<Map.Entry<UUID, BigDecimal>> out = new ArrayList<>();
             final String sql = "SELECT b.account_id, b.amount FROM eco_account_balances b " +
                     "INNER JOIN eco_accounts a ON a.player_id = b.account_id " +
                     "WHERE b.currency_id=? " +
                     "ORDER BY b.amount DESC LIMIT ?";
-            final List<AccountBalanceRow> rows = this.db.queryList(c, sql, ps -> {
+            final List<AccountBalanceRow> rows = this.queryList(c, sql, ps -> {
                 ps.setString(1, currency.id());
                 ps.setInt(2, Math.max(lim * 3, lim)); // overfetch; filter hidden/frozen in memory
             }, rs -> new AccountBalanceRow(rs.getString("account_id"), decimalOrZero(rs.getBigDecimal("amount"))));
@@ -799,13 +792,92 @@ public class EconomyDataManager {
         return safe;
     }
 
+    private void initSchema() {
+        // Sync boundary: schema migration must complete during module init.
+        this.dataHandler.runDb(connection -> {
+            try (Statement st = connection.createStatement()) {
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS eco_currencies (" +
+                        "currency_id VARCHAR(64) PRIMARY KEY," +
+                        "payload TEXT NOT NULL," +
+                        "updated_at BIGINT NOT NULL DEFAULT 0," +
+                        "version BIGINT NOT NULL DEFAULT 0" +
+                        ")");
+
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS eco_accounts (" +
+                        "player_id VARCHAR(36) PRIMARY KEY," +
+                        "name VARCHAR(64) NOT NULL DEFAULT ''," +
+                        "payload TEXT NOT NULL," +
+                        "updated_at BIGINT NOT NULL DEFAULT 0," +
+                        "version BIGINT NOT NULL DEFAULT 0" +
+                        ")");
+
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS eco_account_balances (" +
+                        "account_id VARCHAR(36) NOT NULL," +
+                        "currency_id VARCHAR(64) NOT NULL," +
+                        "amount NUMERIC(32,8) NOT NULL DEFAULT 0," +
+                        "PRIMARY KEY(account_id, currency_id)" +
+                        ")");
+
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS eco_banks (" +
+                        "bank_id VARCHAR(36) PRIMARY KEY," +
+                        "owner_id VARCHAR(36) NOT NULL DEFAULT ''," +
+                        "name VARCHAR(64) NOT NULL DEFAULT ''," +
+                        "type VARCHAR(32) NOT NULL DEFAULT 'PERSONAL'," +
+                        "payload TEXT NOT NULL," +
+                        "updated_at BIGINT NOT NULL DEFAULT 0," +
+                        "version BIGINT NOT NULL DEFAULT 0" +
+                        ")");
+
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS eco_bank_balances (" +
+                        "bank_id VARCHAR(36) NOT NULL," +
+                        "currency_id VARCHAR(64) NOT NULL," +
+                        "amount NUMERIC(32,8) NOT NULL DEFAULT 0," +
+                        "PRIMARY KEY(bank_id, currency_id)" +
+                        ")");
+
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS eco_transactions (" +
+                        "tx_id VARCHAR(36) PRIMARY KEY," +
+                        "ts BIGINT NOT NULL," +
+                        "server VARCHAR(64) NOT NULL DEFAULT ''," +
+                        "type VARCHAR(32) NOT NULL DEFAULT 'OTHER'," +
+                        "currency_id VARCHAR(64) NOT NULL DEFAULT ''," +
+                        "from_id VARCHAR(36)," +
+                        "from_name VARCHAR(64) NOT NULL DEFAULT ''," +
+                        "to_id VARCHAR(36)," +
+                        "to_name VARCHAR(64) NOT NULL DEFAULT ''," +
+                        "gross NUMERIC(32,8) NOT NULL DEFAULT 0," +
+                        "fee NUMERIC(32,8) NOT NULL DEFAULT 0," +
+                        "tax NUMERIC(32,8) NOT NULL DEFAULT 0," +
+                        "net NUMERIC(32,8) NOT NULL DEFAULT 0," +
+                        "note TEXT NOT NULL" +
+                        ")");
+
+                createIndex(st, "CREATE INDEX idx_eco_tx_from_ts ON eco_transactions(from_id, ts)");
+                createIndex(st, "CREATE INDEX idx_eco_tx_to_ts ON eco_transactions(to_id, ts)");
+                createIndex(st, "CREATE INDEX idx_eco_tx_ts ON eco_transactions(ts)");
+                createIndex(st, "CREATE INDEX idx_eco_tx_currency_ts ON eco_transactions(currency_id, ts)");
+                createIndex(st, "CREATE INDEX idx_eco_acc_bal_currency ON eco_account_balances(currency_id, amount)");
+                createIndex(st, "CREATE INDEX idx_eco_bank_owner ON eco_banks(owner_id)");
+                createIndex(st, "CREATE INDEX idx_eco_accounts_name ON eco_accounts(name)");
+            }
+        }).join();
+    }
+
+    private static void createIndex(final Statement st, final String sql) {
+        try {
+            st.executeUpdate(sql);
+        } catch (final SQLException ignored) {
+            // Index already exists (or DB doesn't support IF NOT EXISTS for indexes in this form) - safe to ignore.
+        }
+    }
+
     // -------------------------
     // Helpers
     // -------------------------
 
     private void replaceBalances(final Connection c, final String table, final String idColumn, final String id,
             final Map<String, BigDecimal> balances) throws SQLException {
-        this.db.executeUpdate(c, "DELETE FROM " + table + " WHERE " + idColumn + "=?", ps -> ps.setString(1, id));
+        this.executeUpdate(c, "DELETE FROM " + table + " WHERE " + idColumn + "=?", ps -> ps.setString(1, id));
         if (balances.isEmpty()) {
             return;
         }
@@ -827,7 +899,7 @@ public class EconomyDataManager {
     private Map<String, Map<String, BigDecimal>> loadBalanceMap(final Connection c, final String table,
             final String idColumn) throws SQLException {
         final Map<String, Map<String, BigDecimal>> out = new ConcurrentHashMap<>();
-        this.db.queryList(c, "SELECT " + idColumn + " AS owner_id, currency_id, amount FROM " + table, null, rs -> {
+        this.queryList(c, "SELECT " + idColumn + " AS owner_id, currency_id, amount FROM " + table, null, rs -> {
             final String owner = rs.getString("owner_id");
             final String currency = rs.getString("currency_id");
             if (owner == null || currency == null) {
@@ -843,7 +915,7 @@ public class EconomyDataManager {
     private Map<String, BigDecimal> loadBalancesFor(final Connection c, final String table, final String idColumn,
             final String id) throws SQLException {
         final Map<String, BigDecimal> out = new ConcurrentHashMap<>();
-        this.db.queryList(c, "SELECT currency_id, amount FROM " + table + " WHERE " + idColumn + "=?",
+        this.queryList(c, "SELECT currency_id, amount FROM " + table + " WHERE " + idColumn + "=?",
                 ps -> ps.setString(1, id), rs -> {
                     final String currency = rs.getString("currency_id");
                     if (currency != null) {
@@ -953,6 +1025,82 @@ public class EconomyDataManager {
         return out;
     }
 
+
+    private <T> T callDb(final SqlFunction<Connection, T> work) {
+        try {
+            return this.dataHandler.supplyDb(connection -> work.apply(connection)).join();
+        } catch (final java.util.concurrent.CompletionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new RuntimeException(cause == null ? e : cause);
+        }
+    }
+
+    private void runDbSync(final SqlConsumer<Connection> work) {
+        try {
+            this.dataHandler.runDb(connection -> work.accept(connection)).join();
+        } catch (final java.util.concurrent.CompletionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new RuntimeException(cause == null ? e : cause);
+        }
+    }
+
+    private int executeUpdate(final Connection c, final String sql, final SqlConsumer<PreparedStatement> binder)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            binder.accept(ps);
+            return ps.executeUpdate();
+        }
+    }
+
+    private <T> List<T> queryList(final Connection c, final String sql, final SqlConsumer<PreparedStatement> binder,
+            final SqlFunction<ResultSet, T> mapper) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            if (binder != null) {
+                binder.accept(ps);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                final List<T> out = new ArrayList<>();
+                while (rs.next()) {
+                    final T value = mapper.apply(rs);
+                    if (value != null) {
+                        out.add(value);
+                    }
+                }
+                return out;
+            }
+        }
+    }
+
+    private <T> T queryOne(final Connection c, final String sql, final SqlConsumer<PreparedStatement> binder,
+            final SqlFunction<ResultSet, T> mapper) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            if (binder != null) {
+                binder.accept(ps);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return mapper.apply(rs);
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlFunction<T, R> {
+        R apply(T value) throws SQLException;
+    }
+
+    @FunctionalInterface
+    private interface SqlConsumer<T> {
+        void accept(T value) throws SQLException;
+    }
     private void inTransaction(final Connection c, final SqlTxWork work) throws SQLException {
         final boolean oldAutoCommit = c.getAutoCommit();
         c.setAutoCommit(false);
@@ -1026,9 +1174,6 @@ public class EconomyDataManager {
         return this.primaryCurrency;
     }
 
-    public EcoDatabase database() {
-        return this.db;
-    }
 
     public static Gson gson() {
         return GSON;
