@@ -38,7 +38,7 @@ public class AltsCommandProvider extends CommandProvider<BansModule> {
             return 0;
         }
 
-        this.module.userManager().loadTargetProfile(playerName).thenCompose(profile -> {
+        this.module.userManager().getOrFetchUserInfo(playerName).thenCompose(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);

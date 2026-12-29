@@ -50,6 +50,7 @@ public class ProfileListMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X5, ProfilesLang.MENU_TITLE.text());
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(Player player) {

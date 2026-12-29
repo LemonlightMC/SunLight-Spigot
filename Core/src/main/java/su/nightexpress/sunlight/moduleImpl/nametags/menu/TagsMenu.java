@@ -52,6 +52,7 @@ public class TagsMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X5, NametagsLang.MENU_TAGS_TITLE.text());
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(Player player) {

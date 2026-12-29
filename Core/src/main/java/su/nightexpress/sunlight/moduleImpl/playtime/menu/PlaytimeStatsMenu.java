@@ -62,6 +62,7 @@ public class PlaytimeStatsMenu extends AbstractMenu {
                 super(MenuType.GENERIC_9X5, PlaytimeLang.MENU_TITLE_STATS.text());
                 this.module = module;
                 this.targetId = targetId;
+                this.load(module.plugin());
         }
 
         public boolean open(final SunLightPlugin plugin, final Player viewer) {

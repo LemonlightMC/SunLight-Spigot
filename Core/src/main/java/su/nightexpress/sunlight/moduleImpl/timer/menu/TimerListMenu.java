@@ -55,6 +55,7 @@ public class TimerListMenu extends AbstractMenu implements LangContainer {
                 .slots(IntStream.range(0, 45).toArray())
                 .build();
         plugin.injectLang(this);
+        this.load(plugin);
     }
 
     @Override public void registerActions() {}

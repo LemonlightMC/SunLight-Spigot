@@ -105,6 +105,7 @@ public class PlayerWarpsMainMenu extends AbstractMenu implements LangContainer {
 
                 this.viewOwnAction = this::viewOwnWarps;
                 this.viewAllAction = this::viewAllWarps;
+                this.load(module.plugin());
         }
 
         @Override

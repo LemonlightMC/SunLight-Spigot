@@ -55,6 +55,7 @@ public class AdminTagMenu extends AbstractMenu {
         this.plugin = plugin;
         this.module = module;
         this.tagId = tagId;
+        this.load(plugin);
     }
 
     public boolean open(Player player) {

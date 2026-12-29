@@ -40,6 +40,7 @@ public class AdminMainMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X3, NametagsLang.MENU_ADMIN_TITLE.text());
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(@NotNull Player player) {

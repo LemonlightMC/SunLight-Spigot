@@ -57,6 +57,7 @@ public class HistoryMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X6, GOLD.wrap("Transaction History"));
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(final Player viewer, final HistoryService.Filter filter, final int page) {

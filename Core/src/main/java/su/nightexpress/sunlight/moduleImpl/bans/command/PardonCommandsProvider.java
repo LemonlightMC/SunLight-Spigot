@@ -97,7 +97,7 @@ public class PardonCommandsProvider extends CommandProvider<BansModule> {
         final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, null);
         final boolean silent = target != null && target.silent();
 
-        this.module.userManager().loadTargetProfile(targetName).thenAcceptAsync(profile -> {
+        this.module.userManager().getOrFetchUserInfo(targetName).thenAcceptAsync(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return;

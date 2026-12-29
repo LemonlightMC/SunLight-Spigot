@@ -41,6 +41,7 @@ public class BankMenu extends AbstractMenu {
                 super(MenuType.GENERIC_9X6, AQUA.wrap("Bank"));
                 this.plugin = plugin;
                 this.module = module;
+                this.load(plugin);
         }
 
         public boolean open(final Player player, final BankAccount bank) {

@@ -212,7 +212,7 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
             return 0;
         }
 
-        this.module.userManager().loadTargetProfile(target.targetName()).thenCompose(profile -> {
+        this.module.userManager().getOrFetchUserInfo(target.targetName()).thenCompose(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);
@@ -256,7 +256,7 @@ public class KitsCommandProvider extends CommandProvider<KitsModule> {
             return 0;
         }
 
-        this.module.userManager().loadTargetProfile(target.targetName()).thenCompose(profile -> {
+        this.module.userManager().getOrFetchUserInfo(target.targetName()).thenCompose(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);

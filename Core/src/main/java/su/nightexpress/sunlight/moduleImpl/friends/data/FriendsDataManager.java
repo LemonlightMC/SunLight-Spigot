@@ -54,8 +54,11 @@ public class FriendsDataManager {
     }
 
     private SunUser resolveUser(UUID userId, String name) {
-        if (userId == null) return null;
-        SunUser cached = this.module.userManager().getRepository().getById(userId).orElse(null);
+        if (userId == null) {
+            return null;
+        }
+
+        final SunUser cached = this.module.userManager().getRepository().getById(userId).orElse(null);
         if (cached != null) {
             if (name != null && !name.isBlank() && !name.equalsIgnoreCase(cached.getName())) {
                 cached.setName(name);
@@ -63,8 +66,8 @@ public class FriendsDataManager {
             return cached;
         }
 
-        String safeName = (name == null || name.isBlank()) ? "Unknown" : name;
-        long now = System.currentTimeMillis();
+        final String safeName = (name == null || name.isBlank()) ? "Unknown" : name;
+        final long now = System.currentTimeMillis();
         return new SunUser(userId, safeName, now, 0L, null, new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
     }
 
@@ -199,7 +202,8 @@ public class FriendsDataManager {
      * Re-reads one row and reports whether it is still there.
      * <p>
      * This is the cross-server half of the friendship guard: another server in the
-     * same sync window may already have made them friends, in which case this server's own row would
+     * same sync window may already have made them friends, in which case this
+     * server's own row would
      * be a duplicate.
      */
     public CompletableFuture<Boolean> existsInDatabase(final UUID ownerId, final UUID friendId) {
@@ -271,7 +275,8 @@ public class FriendsDataManager {
      * account does not leave a friendship that nothing can ever resolve again.
      * <p>
      * Off by default, because the users table is not the only record of a player: a
-     * row may name somebody whose user record is written by another server in the same sync
+     * row may name somebody whose user record is written by another server in the
+     * same sync
      * window. Turning this on is only safe on a single-server setup.
      */
     public CompletableFuture<Void> purgeOrphans() {

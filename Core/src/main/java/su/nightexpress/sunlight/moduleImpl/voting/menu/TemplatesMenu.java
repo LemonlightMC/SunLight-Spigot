@@ -39,6 +39,7 @@ public class TemplatesMenu extends AbstractMenu {
     public TemplatesMenu(VotingModule module) {
         super(MenuType.GENERIC_9X5, "Vote Templates");
         this.module = module;
+        this.load(module.plugin());
     }
 
     public boolean open(Player player) {

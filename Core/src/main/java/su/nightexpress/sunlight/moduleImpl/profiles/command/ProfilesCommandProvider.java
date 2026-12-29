@@ -476,7 +476,7 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
                 return 1;
             }
             case "delete" -> {
-                this.module.userManager().loadByNameAsync(name).thenAccept(optional -> {
+                this.module.userManager().getOrFetch(name).thenAccept(optional -> {
                     SunUser loaded = optional.orElse(null);
                     String activeId = loaded == null ? null : manager.getActiveId(loaded);
                     ProfileManager.DeleteResult result = manager.deleteById(uuid, activeId, profileQuery);
@@ -501,7 +501,6 @@ public class ProfilesCommandProvider extends CommandProvider<ProfilesModule> {
     }
 
     private void sendAdminList(CommandSender sender, String ownerName, List<PlayerProfile> profiles, String activeId) {
-        ProfileManager manager = this.module.getManager();
         this.module.sendPrefixed(ProfilesLang.LIST_HEADER, sender, builder -> builder
                 .with(SLPlaceholders.GENERIC_CURRENT, () -> String.valueOf(profiles.size()))
                 .with(SLPlaceholders.GENERIC_MAX, () -> ownerName));

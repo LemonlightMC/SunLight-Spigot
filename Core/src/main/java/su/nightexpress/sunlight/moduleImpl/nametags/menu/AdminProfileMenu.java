@@ -55,6 +55,7 @@ public class AdminProfileMenu extends AbstractMenu {
         this.plugin = plugin;
         this.module = module;
         this.profileId = profileId;
+        this.load(plugin);
     }
 
     public boolean open(@NotNull Player player) {

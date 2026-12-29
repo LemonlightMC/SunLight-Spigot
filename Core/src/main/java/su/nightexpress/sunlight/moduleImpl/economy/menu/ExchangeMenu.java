@@ -37,6 +37,7 @@ public class ExchangeMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X5, LIGHT_PURPLE.wrap("Exchange"));
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(final Player player) {

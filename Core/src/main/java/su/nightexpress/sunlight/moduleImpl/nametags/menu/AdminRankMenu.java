@@ -54,6 +54,7 @@ public class AdminRankMenu extends AbstractMenu {
         this.plugin = plugin;
         this.module = module;
         this.rankId = rankId;
+        this.load(plugin);
     }
 
     public boolean open(@NotNull Player player) {

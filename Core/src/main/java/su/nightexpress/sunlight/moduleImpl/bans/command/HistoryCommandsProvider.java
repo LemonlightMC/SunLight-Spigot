@@ -63,7 +63,7 @@ public class HistoryCommandsProvider extends CommandProvider<BansModule> {
             return 0;
         }
 
-        this.module.userManager().loadTargetProfile(targetName).thenAcceptAsync(profile -> {
+        this.module.userManager().getOrFetchUserInfo(targetName).thenAcceptAsync(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return;

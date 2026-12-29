@@ -41,6 +41,7 @@ public class CurrencyItemMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X4, GOLD.wrap("Currency Item"));
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(final Player viewer, final Currency currency) {

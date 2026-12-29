@@ -113,7 +113,7 @@ public class HomeAdminCommandProvider extends CommandProvider<HomesModule> {
             return 0;
         }
 
-        this.module.userManager().loadByNameAsync(userName).thenAccept(userOptional -> {
+        this.module.userManager().getOrFetch(userName).thenAccept(userOptional -> {
             final SunUser user = userOptional.orElse(null);
             if (user == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);

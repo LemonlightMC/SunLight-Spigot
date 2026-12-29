@@ -67,7 +67,7 @@ public class FriendAddDialog extends Dialog<String> {
                         return;
                     }
 
-                    this.module.userManager().loadTargetProfile(name).thenAcceptAsync(profile -> {
+                    this.module.userManager().getOrFetchUserInfo(name).thenAcceptAsync(profile -> {
                         final Player target = profile == null ? null : Utils.getPlayer(profile.id());
                         if (target == null) {
                             // Requests are a conversation between two online players, so an offline

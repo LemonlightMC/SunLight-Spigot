@@ -33,6 +33,7 @@ public class BankListMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X4, AQUA.wrap("Your Banks"));
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(final Player viewer, final UUID targetId) {

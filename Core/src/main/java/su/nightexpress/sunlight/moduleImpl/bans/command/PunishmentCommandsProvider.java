@@ -144,7 +144,7 @@ public class PunishmentCommandsProvider extends CommandProvider<BansModule> {
                         banTime = BanTime.temporary(timeUnit, duration);
                 }
 
-                this.module.userManager().loadTargetProfile(playerName).thenCompose(profile -> {
+                this.module.userManager().getOrFetchUserInfo(playerName).thenCompose(profile -> {
                         if (profile == null) {
                                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                                 return CompletableFuture.completedFuture(null);

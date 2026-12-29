@@ -62,7 +62,7 @@ public class HomeInvitePlayerDialog extends Dialog<Home> {
                     if (name.isBlank())
                         return;
 
-                    this.userManager.loadTargetProfile(name).thenAcceptAsync(profile -> {
+                    this.userManager.getOrFetchUserInfo(name).thenAcceptAsync(profile -> {
                         if (profile == null) {
                             this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, player);
                             return;

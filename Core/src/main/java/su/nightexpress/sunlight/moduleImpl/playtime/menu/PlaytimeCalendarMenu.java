@@ -62,6 +62,7 @@ public class PlaytimeCalendarMenu extends AbstractMenu {
                 this.module = module;
                 this.targetId = targetId;
                 this.month = month == null ? java.time.YearMonth.now(TimeUtil.getZoneId()) : month;
+                this.load(module.plugin());
         }
 
         @Override

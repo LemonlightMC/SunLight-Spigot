@@ -49,6 +49,7 @@ public class GlowMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X5, GlowLang.MENU_TITLE.text());
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(final Player player) {

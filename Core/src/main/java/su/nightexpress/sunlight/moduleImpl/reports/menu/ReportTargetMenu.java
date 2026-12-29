@@ -35,6 +35,7 @@ public class ReportTargetMenu extends AbstractMenu {
     public ReportTargetMenu(ReportsModule module) {
         super(MenuType.GENERIC_9X5, BLACK.wrap("Report a Player"));
         this.module = module;
+        this.load(module.plugin());
     }
 
     @Override

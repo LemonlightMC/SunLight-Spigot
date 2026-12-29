@@ -41,6 +41,7 @@ public class ReportsStatsMenu extends AbstractMenu {
     public ReportsStatsMenu(ReportsModule module) {
         super(MenuType.GENERIC_9X5, BLACK.wrap("Report Statistics"));
         this.module = module;
+        this.load(module.plugin());
     }
 
     public boolean open(Player player) {

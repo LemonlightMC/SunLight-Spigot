@@ -55,6 +55,7 @@ public class WarpListMenu extends AbstractMenu implements LangContainer {
     public WarpListMenu(WarpsModule module) {
         super(MenuType.GENERIC_9X6, "Server Warps");
         this.module = module;
+        this.load(module.plugin());
     }
 
     @Override

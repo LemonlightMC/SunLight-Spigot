@@ -61,6 +61,7 @@ public class PlaytimeTopMenu extends AbstractMenu {
         this.module = module;
         this.period = period == null ? PlaytimePeriod.ALLTIME : period;
         this.initialPage = Math.max(1, initialPage);
+        this.load(module.plugin());
     }
 
     public boolean open(final SunLightPlugin plugin, final Player viewer) {

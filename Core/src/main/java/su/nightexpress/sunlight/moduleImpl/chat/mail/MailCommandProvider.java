@@ -61,7 +61,7 @@ public class MailCommandProvider extends CommandProvider<ChatModule> {
         if (message == null || message.isBlank())
             return 0;
 
-        this.module.userManager().loadTargetProfile(targetName).thenCompose(profile -> {
+        this.module.userManager().getOrFetchUserInfo(targetName).thenCompose(profile -> {
             if (profile == null) {
                 this.module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);

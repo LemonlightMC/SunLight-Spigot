@@ -45,6 +45,7 @@ public class AdminRanksMenu extends AbstractMenu {
         super(MenuType.GENERIC_9X5, NametagsLang.MENU_ADMIN_RANKS_TITLE.text());
         this.plugin = plugin;
         this.module = module;
+        this.load(plugin);
     }
 
     public boolean open(@NotNull Player player) {
