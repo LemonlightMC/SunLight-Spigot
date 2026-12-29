@@ -259,14 +259,14 @@ public final class CommandArgumentConstants {
          */
         public int runAs(final Module module, final CommandSender sender, final BiConsumer<SunUser, Player> consumer) {
 
-            module.userManager().loadByNameAsync(targetName).thenCompose(userOptional -> {
+            module.userManager().getOrFetch(targetName).thenCompose(userOptional -> {
                 final SunUser user = userOptional.orElse(null);
                 if (user == null) {
                     module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                     return CompletableFuture.completedFuture(null);
                 }
 
-                return module.userManager().loadTargetPlayer(user).thenComposeAsync(targetUser -> {
+                return module.userManager().getOrFetchPlayer(user).thenComposeAsync(targetUser -> {
                     if (targetUser == null
                             || !(!(sender instanceof final Player player) || player.canSee(targetUser))) {
                         module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);

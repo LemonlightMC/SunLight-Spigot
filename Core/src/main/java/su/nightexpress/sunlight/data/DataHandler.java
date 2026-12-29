@@ -303,7 +303,8 @@ public class DataHandler {
                 } catch (final Exception exception) {
                     try {
                         connection.rollback();
-                    } catch (final SQLException ignored) {
+                    } catch (final SQLException rollbackException) {
+                        exception.addSuppressed(rollbackException);
                     }
                     if (exception instanceof final RuntimeException runtime) {
                         throw runtime;
@@ -312,7 +313,9 @@ public class DataHandler {
                 } finally {
                     try {
                         connection.setAutoCommit(old);
-                    } catch (final SQLException ignored) {
+                    } catch (final SQLException restoreException) {
+                        this.plugin.error("[DB] Failed to restore autoCommit after transaction: "
+                                + restoreException.getMessage());
                     }
                 }
             } catch (final SQLException exception) {
@@ -445,7 +448,7 @@ public class DataHandler {
                 }
             } catch (final SQLException exception) {
                 this.plugin.error("[DB] Select failed for table '" + table + "': " + exception.getMessage());
-                exception.printStackTrace();
+                throw new RuntimeException(exception);
             }
 
             return results;
@@ -578,7 +581,7 @@ public class DataHandler {
                 statement.executeBatch();
             } catch (final SQLException exception) {
                 this.plugin.error("[DB] Batch execution failed for table '" + table + "': " + exception.getMessage());
-                exception.printStackTrace();
+                throw new RuntimeException(exception);
             }
         });
     }
@@ -612,7 +615,7 @@ public class DataHandler {
                 }
             } catch (final SQLException exception) {
                 this.plugin.error("[DB] Batch execution failed for table '" + table + "': " + exception.getMessage());
-                exception.printStackTrace();
+                throw new RuntimeException(exception);
             }
         });
     }
@@ -691,12 +694,8 @@ public class DataHandler {
     }
 
     public void addTableSync(final Table table, final Consumer<ResultSet> consumer) {
-        this.addTableSync(table.getName(), consumer);
-    }
-
-    public void addTableSync(final String tableName, final Consumer<ResultSet> consumer) {
         if (this.config.getSyncInterval() > 0 && this.databaseType == DatabaseType.MYSQL) {
-            this.synchronizer.addTable(tableName, consumer);
+            this.synchronizer.addTable(table.getName(), consumer);
         }
     }
 
@@ -717,29 +716,7 @@ public class DataHandler {
             } catch (final SQLException exception) {
                 this.plugin.error(
                         "[DB] Failed to create/update table '" + table.getName() + "': " + exception.getMessage());
-                exception.printStackTrace();
-            }
-        });
-    }
-
-    public CompletableFuture<Void> renameColumn(final Table table, final Column<?> column, final String targetName) {
-        return this.renameColumn(table, column.getQuotedName(), targetName);
-    }
-
-    public CompletableFuture<Void> renameColumn(final Table table, final String sourceName, final String targetName) {
-        return this.runDb(() -> {
-            try (Connection connection = this.getConnection()) {
-                if (!this.hasColumn(connection, table.getName(), sourceName)) {
-                    return;
-                }
-
-                try (Statement statement = connection.createStatement()) {
-                    statement.executeUpdate(table.toSqlRenameColumn(this.databaseType, sourceName, targetName));
-                }
-            } catch (final SQLException exception) {
-                this.plugin.error("[DB] Failed to rename column '" + sourceName + "' to '" + targetName + "' in table '"
-                        + table.getName() + "': " + exception.getMessage());
-                exception.printStackTrace();
+                throw new RuntimeException(exception);
             }
         });
     }
@@ -757,12 +734,13 @@ public class DataHandler {
                     } catch (final SQLException exception) {
                         this.plugin.error("[DB] Failed to drop column '" + columnName + "' from table '"
                                 + table.getName() + "': " + exception.getMessage());
+                        throw new RuntimeException(exception);
                     }
                 }
             } catch (final SQLException exception) {
                 this.plugin.error(
                         "[DB] Failed to drop columns from table '" + table.getName() + "': " + exception.getMessage());
-                exception.printStackTrace();
+                throw new RuntimeException(exception);
             }
         });
     }

@@ -42,34 +42,38 @@ public class DataSynchronizer {
     }
 
     public void addTable(final String tableName, final Consumer<ResultSet> consumer) {
-        dataHandler.runDb(c -> {
-            if (!dataHandler.hasColumn(c, tableName, LAST_UPDATED_TIME_COLUMN.getName())) {
-                dataHandler.executeUpdate(c,
+        this.dataHandler.runDb(c -> {
+            if (!this.dataHandler.hasColumn(c, tableName, LAST_UPDATED_TIME_COLUMN.getName())) {
+                this.dataHandler.executeUpdate(c,
                         "ALTER TABLE %s ADD COLUMN %s DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)"
                                 .formatted(tableName,
                                         LAST_UPDATED_TIME_COLUMN.toSqlNameType(this.dataHandler.databaseType())));
             }
 
-            if (!dataHandler.hasColumn(c, tableName, "last_updated_by")) {
-                dataHandler.executeUpdate(c,
+            if (!this.dataHandler.hasColumn(c, tableName, "last_updated_by")) {
+                this.dataHandler.executeUpdate(c,
                         "ALTER TABLE %s ADD COLUMN %s"
                                 .formatted(tableName,
                                         LAST_UPDATED_BY_COLUMN.toSqlWithDefault(this.dataHandler.databaseType())));
             }
 
             // Create BEFORE UPDATE & INSERT Triggers
-            dataHandler.executeUpdate(c, TRIGGER_TEMPLATE
+            this.dataHandler.executeUpdate(c, TRIGGER_TEMPLATE
                     .formatted(tableName, "insert", "INSERT", tableName,
                             DatabaseConstants.SQL_VAR_SERVER_INSTANCE,
                             DatabaseConstants.UNKNOWN_INSTANCE));
 
-            dataHandler.executeUpdate(c, TRIGGER_TEMPLATE
+            this.dataHandler.executeUpdate(c, TRIGGER_TEMPLATE
                     .formatted(tableName, "update", "UPDATE", tableName,
                             DatabaseConstants.SQL_VAR_SERVER_INSTANCE,
                             DatabaseConstants.UNKNOWN_INSTANCE));
 
             this.synchronics.put(tableName, consumer);
             this.lastSyncTimes.put(tableName, this.fetchMaxTimestamp(c, tableName));
+        }).exceptionally(throwable -> {
+            this.dataHandler.plugin().error("[DB] Failed to register sync table '" + tableName + "': " + throwable.getMessage());
+            throwable.printStackTrace();
+            return null;
         });
     }
 
@@ -97,8 +101,8 @@ public class DataSynchronizer {
 
     public void syncTable(final String tableName, final Consumer<ResultSet> consumer) {
         final Timestamp lastTimestamp = this.lastSyncTimes.getOrDefault(tableName, new Timestamp(0L));
-        final String query = "SELECT * FROM %s WHERE %s > ? AND %s != ?"
-                .formatted(tableName, LAST_UPDATED_TIME_COLUMN.getName(), LAST_UPDATED_BY_COLUMN.getName());
+        final String query = "SELECT * FROM %s WHERE %s > ? AND %s != ? ORDER BY %s ASC"
+                .formatted(tableName, LAST_UPDATED_TIME_COLUMN.getName(), LAST_UPDATED_BY_COLUMN.getName(), LAST_UPDATED_TIME_COLUMN.getName());
 
         this.dataHandler.runDbStatement(query, (connection, statement) -> {
             Timestamp highestTimestamp = lastTimestamp;
@@ -109,19 +113,26 @@ public class DataSynchronizer {
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
                     final Timestamp timestamp = LAST_UPDATED_TIME_COLUMN.read(resultSet).orElse(lastTimestamp);
-                    if (timestamp.after(highestTimestamp)) {
-                        highestTimestamp = timestamp;
-                    }
 
                     try {
                         consumer.accept(resultSet);
+                        if (timestamp.after(highestTimestamp)) {
+                            highestTimestamp = timestamp;
+                        }
                     } catch (final Exception exception) {
+                        this.dataHandler.plugin().error("[DB] Failed to sync row from table '" + tableName + "': " + exception.getMessage());
                         exception.printStackTrace();
+                        // Stop advancing past a failed row so it can be retried on the next sync pass.
+                        break;
                     }
                 }
             }
 
             this.lastSyncTimes.put(tableName, highestTimestamp);
+        }).exceptionally(throwable -> {
+            this.dataHandler.plugin().error("[DB] Failed to sync table '" + tableName + "': " + throwable.getMessage());
+            throwable.printStackTrace();
+            return null;
         });
     }
 }

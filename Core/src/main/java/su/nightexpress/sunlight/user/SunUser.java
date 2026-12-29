@@ -1,5 +1,6 @@
 package su.nightexpress.sunlight.user;
 
+import su.nightexpress.nightcore.user.UserInfo;
 import su.nightexpress.nightcore.user.UserTemplate;
 import su.nightexpress.sunlight.command.CommandKey;
 import su.nightexpress.sunlight.user.cache.UserCacheContainer;
@@ -38,14 +39,33 @@ public class SunUser extends UserTemplate implements su.nightexpress.sunlight.ap
             Map<String, Object> properties) {
         super(uuid, name);
 
-        this.commandCooldowns = new ConcurrentHashMap<>(commandCooldowns);
-        this.properties = new ConcurrentHashMap<>(properties);
+        this.commandCooldowns = commandCooldowns == null ? new ConcurrentHashMap<>() : new ConcurrentHashMap<>(commandCooldowns);
+        this.properties = properties == null ? new ConcurrentHashMap<>() : new ConcurrentHashMap<>(properties);
         this.latestAddress = latestAddress;
 
         this.dateCreated = dateCreated;
         this.lastOnline = lastOnline;
 
         this.caches = new ConcurrentHashMap<>();
+    }
+
+    public SunUser(UUID uuid,
+            String name,
+            InetAddress latestAddress) {
+        super(uuid, name);
+
+        this.commandCooldowns = new ConcurrentHashMap<>();
+        this.properties = new ConcurrentHashMap<>();
+        this.latestAddress = latestAddress;
+
+        this.dateCreated = System.currentTimeMillis();
+        this.lastOnline = this.dateCreated;
+
+        this.caches = new ConcurrentHashMap<>();
+    }
+
+    public UserInfo toUserInfo() {
+        return new UserInfo(uuid, name);
     }
 
     public synchronized void updateFrom(SunUser other) {
@@ -82,10 +102,6 @@ public class SunUser extends UserTemplate implements su.nightexpress.sunlight.ap
     public void clearCaches() {
         this.caches.values().forEach(UserCacheContainer::clear);
         this.caches.clear();
-    }
-
-    public void pruneExpiredCooldowns() {
-        this.commandCooldowns.values().removeIf(TimeUtil::isPassed);
     }
 
     public Map<String, Object> getProperties() {
@@ -177,8 +193,12 @@ public class SunUser extends UserTemplate implements su.nightexpress.sunlight.ap
     }
 
     public Map<CommandKey, Long> getCommandCooldownsToSave() {
-        this.pruneExpiredCooldowns();
+        this.commandCooldowns.values().removeIf(TimeUtil::isPassed);
         return new HashMap<>(this.commandCooldowns);
+    }
+
+    public void pruneExpiredCooldowns() {
+        this.commandCooldowns.values().removeIf(TimeUtil::isPassed);
     }
 
     public void setFirstTimeJoined(boolean firstTimeJoined) {

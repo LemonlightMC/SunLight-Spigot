@@ -51,14 +51,14 @@ public abstract class CommandProvider<T extends Module> extends AbstractCommandP
 
         final String playerName = arguments.getOrDefaultUnchecked(CommandArgumentConstants.PLAYER, sender.getName());
 
-        module.userManager().loadByNameAsync(playerName).thenCompose(userOptional -> {
+        module.userManager().getOrFetch(playerName).thenCompose(userOptional -> {
             final SunUser user = userOptional.orElse(null);
             if (user == null) {
                 module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);
             }
 
-            return module.userManager().loadTargetPlayer(user).thenComposeAsync(target -> {
+            return module.userManager().getOrFetchPlayer(user).thenComposeAsync(target -> {
                 if (target == null || !this.canSee(sender, target)) {
                     module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                     return CompletableFuture.completedFuture(null);
@@ -85,7 +85,7 @@ public abstract class CommandProvider<T extends Module> extends AbstractCommandP
 
     protected boolean loadPlayerAndRunInMainThread(final CommandSender sender, final String playerName,
             final Consumer<Player> consumer) {
-        module.userManager().loadTargetPlayer(playerName).thenComposeAsync(target -> {
+        module.userManager().getOrFetchPlayer(playerName).thenComposeAsync(target -> {
             if (target == null || !this.canSee(sender, target)) {
                 module.sendPrefixed(CoreLang.ERROR_INVALID_PLAYER, sender);
                 return CompletableFuture.completedFuture(null);
