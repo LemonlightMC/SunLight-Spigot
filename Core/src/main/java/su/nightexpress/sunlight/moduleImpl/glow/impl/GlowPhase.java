@@ -1,12 +1,13 @@
-package su.nightexpress.sunlight.moduleImpl.glow;
-
-import org.bukkit.Material;
+package su.nightexpress.sunlight.moduleImpl.glow.impl;
 
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Material;
+
+import java.util.Locale;
 
 /**
- * One step of a phased glow effect: a single vanilla color shown for a fixed
- * amount of ticks before hard-switching to the next phase (looping).
+ * One step of a glow effect: a single vanilla color shown for a fixed
+ * amount of ticks before switching to the next phase.
  */
 public record GlowPhase(NamedTextColor color, long durationTicks) {
 
@@ -19,32 +20,29 @@ public record GlowPhase(NamedTextColor color, long durationTicks) {
         if (color == null) {
             throw new IllegalArgumentException("color must not be null");
         }
-        if (durationTicks != -1) {
+        if (durationTicks != INFINITE_DURATION) {
             durationTicks = Math.clamp(durationTicks, MIN_DURATION, MAX_DURATION);
         }
     }
 
     /**
-     * Parses a single phase token, e.g. {@code RED}, {@code RED@40} or
-     * {@code red:40}.
+     * Parses a phase token, e.g. {@code RED}, {@code RED@40} or {@code red:40}.
      *
-     * @return null when the color part is unknown or the token is blank.
+     * @return null when the color is unknown or the token is blank.
      */
-    public static GlowPhase parse(final String raw) {
-        return parse(raw, DEFAULT_DURATION);
-    }
-
-    public static GlowPhase parse(String token, long duration) {
-        if (token == null || token.isBlank()) {
+    public static GlowPhase parse(String raw) {
+        if (raw == null || raw.isBlank()) {
             return null;
         }
-        token = token.trim();
-        String colorPart = token;
+        raw = raw.trim();
 
-        final int sep = Math.max(token.lastIndexOf('@'), token.lastIndexOf(':'));
+        String colorPart = raw;
+        long duration = DEFAULT_DURATION;
+
+        final int sep = Math.max(raw.lastIndexOf('@'), raw.lastIndexOf(':'));
         if (sep >= 0) {
-            colorPart = token.substring(0, sep).trim();
-            final String durationPart = token.substring(sep + 1).trim();
+            colorPart = raw.substring(0, sep).trim();
+            final String durationPart = raw.substring(sep + 1).trim();
             if (!durationPart.isEmpty()) {
                 try {
                     duration = Long.parseLong(durationPart);
@@ -62,7 +60,7 @@ public record GlowPhase(NamedTextColor color, long durationTicks) {
     }
 
     public String encode() {
-        return this.color.toString() + "@" + this.durationTicks;
+        return this.color.toString().toLowerCase(Locale.ROOT) + "@" + this.durationTicks;
     }
 
     public Material material() {
@@ -78,10 +76,7 @@ public record GlowPhase(NamedTextColor color, long durationTicks) {
         if (color.equals(NamedTextColor.BLACK)) {
             return Material.BLACK_WOOL;
         }
-        if (color.equals(NamedTextColor.RED)) {
-            return Material.RED_WOOL;
-        }
-        if (color.equals(NamedTextColor.DARK_RED)) {
+        if (color.equals(NamedTextColor.RED) || color.equals(NamedTextColor.DARK_RED)) {
             return Material.RED_WOOL;
         }
         if (color.equals(NamedTextColor.GOLD)) {
@@ -102,10 +97,7 @@ public record GlowPhase(NamedTextColor color, long durationTicks) {
         if (color.equals(NamedTextColor.DARK_AQUA)) {
             return Material.CYAN_WOOL;
         }
-        if (color.equals(NamedTextColor.BLUE)) {
-            return Material.BLUE_WOOL;
-        }
-        if (color.equals(NamedTextColor.DARK_BLUE)) {
+        if (color.equals(NamedTextColor.BLUE) || color.equals(NamedTextColor.DARK_BLUE)) {
             return Material.BLUE_WOOL;
         }
         if (color.equals(NamedTextColor.LIGHT_PURPLE)) {
@@ -119,6 +111,6 @@ public record GlowPhase(NamedTextColor color, long durationTicks) {
 
     @Override
     public String toString() {
-        return this.color.toString() + "@" + this.durationTicks;
+        return this.color.toString().toLowerCase(Locale.ROOT) + "@" + this.durationTicks;
     }
 }

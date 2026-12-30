@@ -55,8 +55,20 @@ Core placeholders are registered by SunLight's core placeholder/hook integration
 - Essential utility placeholders are registered by the Essential module.
 
 ### Glow
-- `%glow_state%`
-- `%glow_color%`
+- `%glow_state%` — whether glow is enabled (`yes`/`no`)
+- `%glow_active%` — whether glow is currently active (enabled + effect selected)
+- `%glow_color%` — selected glow effect display name
+- `%glow_color_name%` — current phase vanilla color name (for example `red`)
+- `%glow_color_code%` — current phase legacy color code (for example `§c`); useful in TAB formats
+- `%glow_color_hex%` — current phase hex color (for example `#ff5555`)
+- `%glow_effect_id%` — selected glow effect id
+- `%glow_effect_name%` — selected glow effect display name
+- `%glow_effect_type%` — selected effect type (`static` or `phased`)
+- `%glow_animated%` — whether the selected effect is animated
+- `%glow_phase%` — current phase number (1-based)
+- `%glow_phase_count%` — total number of phases in the selected effect
+
+Tip: to apply the glow color directly in TAB, use `%sunlight_glow_color_code%` in your TAB format (for example `customtabname: "%sunlight_glow_color_code%%player%"`).
 
 ### Homes
 - `%homes_limit%`

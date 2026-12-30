@@ -5,32 +5,22 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.player.PlayerEvent;
 
-import su.nightexpress.sunlight.moduleImpl.glow.GlowEffect;
+import su.nightexpress.sunlight.moduleImpl.glow.impl.GlowEffect;
 
 public class PlayerGlowChangeEvent extends PlayerEvent implements Cancellable {
 
     private static final HandlerList HANDLERS = new HandlerList();
 
-    private final GlowEffect oldEffect;
-    private GlowEffect newEffect;
+    private final GlowEffect effect;
     private boolean cancelled;
 
-    public PlayerGlowChangeEvent(Player player, GlowEffect oldEffect, GlowEffect newEffect) {
+    public PlayerGlowChangeEvent(Player player, GlowEffect effect) {
         super(player);
-        this.oldEffect = oldEffect;
-        this.newEffect = newEffect;
+        this.effect = effect;
     }
 
-    public GlowEffect getOldEffect() {
-        return this.oldEffect;
-    }
-
-    public GlowEffect getNewEffect() {
-        return this.newEffect;
-    }
-
-    public void setNewEffect(GlowEffect newEffect) {
-        this.newEffect = newEffect;
+    public GlowEffect getEffect() {
+        return this.effect;
     }
 
     @Override

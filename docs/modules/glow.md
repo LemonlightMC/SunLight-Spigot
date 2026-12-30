@@ -57,8 +57,33 @@ Source: `moduleImpl/glow/GlowSettings.java`
 
 ## Placeholders
 
-* `%glow_state%`
-* `%glow_color%`
+All placeholders are registered under the `sunlight` PlaceholderAPI namespace (for example `%sunlight_glow_color_code%`).
+
+| Placeholder | Description |
+| --- | --- |
+| `%sunlight_glow_state%` | Whether glow is enabled for the player (`yes`/`no`). |
+| `%sunlight_glow_active%` | Whether glow is currently active (enabled and an effect is selected). |
+| `%sunlight_glow_color%` | Selected glow effect display name. |
+| `%sunlight_glow_color_name%` | Current phase vanilla color name (for example `red`). Empty when not active. |
+| `%sunlight_glow_color_code%` | Current phase legacy color code (for example `§c`). Empty when not active. |
+| `%sunlight_glow_color_hex%` | Current phase hex color (for example `#ff5555`). Empty when not active. |
+| `%sunlight_glow_effect_id%` | Selected glow effect id. |
+| `%sunlight_glow_effect_name%` | Selected glow effect display name. |
+| `%sunlight_glow_effect_type%` | Selected effect type (`static` or `phased`). |
+| `%sunlight_glow_animated%` | Whether the selected effect is animated. |
+| `%sunlight_glow_phase%` | Current phase number (1-based). Empty when not active. |
+| `%sunlight_glow_phase_count%` | Total number of phases in the selected effect. |
+
+### Using Glow in TAB
+
+To show the glow color directly in TAB (for example in the tablist or nametag format) without the Nametags module, put `%sunlight_glow_color_code%` where TAB expects a color code:
+
+```yaml
+# TAB config example
+customtabname: "%sunlight_glow_color_code%%player%"
+```
+
+When the player has no active glow, the placeholder resolves to an empty string, so it does not affect formatting.
 
 ## GUI and implementation
 

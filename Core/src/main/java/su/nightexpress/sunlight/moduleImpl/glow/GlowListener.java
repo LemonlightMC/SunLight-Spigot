@@ -13,13 +13,13 @@ public class GlowListener extends AbstractListener<SunLightPlugin> {
 
     private final GlowModule module;
 
-    public GlowListener(final SunLightPlugin plugin, final GlowModule module) {
+    public GlowListener(SunLightPlugin plugin, GlowModule module) {
         super(plugin);
         this.module = module;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onJoin(final PlayerJoinEvent event) {
+    public void onJoin(PlayerJoinEvent event) {
         if (!this.module.settings().isRestoreOnJoin()) {
             return;
         }
@@ -27,17 +27,17 @@ public class GlowListener extends AbstractListener<SunLightPlugin> {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onQuit(final PlayerQuitEvent event) {
+    public void onQuit(PlayerQuitEvent event) {
         this.module.handler().handleQuit(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onRespawn(final PlayerRespawnEvent event) {
+    public void onRespawn(PlayerRespawnEvent event) {
         this.plugin.runTask(() -> this.module.handler().applyGlow(event.getPlayer()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onWorldChange(final PlayerChangedWorldEvent event) {
+    public void onWorldChange(PlayerChangedWorldEvent event) {
         this.plugin.runTask(() -> this.module.handler().applyGlow(event.getPlayer()));
     }
 }

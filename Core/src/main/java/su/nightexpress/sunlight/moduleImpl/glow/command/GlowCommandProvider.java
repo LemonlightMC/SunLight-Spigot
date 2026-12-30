@@ -1,54 +1,45 @@
 package su.nightexpress.sunlight.moduleImpl.glow.command;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
-
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.GreedyStringArgument;
-import dev.jorel.commandapi.arguments.IntegerArgument;
 import dev.jorel.commandapi.executors.CommandArguments;
 import net.kyori.adventure.text.format.NamedTextColor;
-
+import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import su.nightexpress.nightcore.core.config.CoreLang;
 import su.nightexpress.nightcore.util.placeholder.CommonPlaceholders;
 import su.nightexpress.sunlight.SLPlaceholders;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
-import su.nightexpress.sunlight.moduleImpl.glow.GlowEffect;
-import su.nightexpress.sunlight.moduleImpl.glow.GlowHandler;
 import su.nightexpress.sunlight.moduleImpl.glow.GlowModule;
-import su.nightexpress.sunlight.moduleImpl.glow.GlowPhase;
 import su.nightexpress.sunlight.moduleImpl.glow.config.GlowLang;
+import su.nightexpress.sunlight.moduleImpl.glow.impl.GlowEffect;
+import su.nightexpress.sunlight.moduleImpl.glow.impl.GlowHandler;
+import su.nightexpress.sunlight.moduleImpl.glow.impl.GlowPhase;
 import su.nightexpress.sunlight.utils.Utils;
 
-/**
- * Glow commands on top of CommandAPI.
- * <p>
- * The {@code enabled} / {@code aliases} / {@code cooldown} / {@code cost}
- * handling
- * lives in {@link su.nightexpress.sunlight.command.api.CommandApiRegistry}, so
- * this
- * class only declares the tree and implements the behaviour.
- */
+import java.util.*;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GRAY;
+
 public class GlowCommandProvider extends CommandProvider<GlowModule> {
 
     private static final String PERM_ROOT = "sunlight.glow.command.glow.root";
-    private static final String PERM_COLOR = "sunlight.glow.command.glow.color";
+    private static final String PERM_SET = "sunlight.glow.command.glow.set";
     private static final String PERM_CLEAR = "sunlight.glow.command.glow.clear";
     private static final String PERM_LIST = "sunlight.glow.command.glow.list";
-    private static final String PERM_PHASE = "sunlight.glow.command.glow.phase";
-    private static final String PERM_PRESET = "sunlight.glow.command.glow.preset";
     private static final String PERM_ON = "sunlight.glow.command.glow.on";
     private static final String PERM_OFF = "sunlight.glow.command.glow.off";
+    private static final String PERM_CREATE = "sunlight.glow.command.glow.create";
+    private static final String PERM_DELETE = "sunlight.glow.command.glow.delete";
+    private static final String PERM_RENAME = "sunlight.glow.command.glow.rename";
+    private static final String PERM_EXPORT = "sunlight.glow.command.glow.export";
+    private static final String PERM_IMPORT = "sunlight.glow.command.glow.import";
 
-    public GlowCommandProvider(final GlowModule module) {
+    public GlowCommandProvider(GlowModule module) {
         super(module, "glow");
     }
 
@@ -58,17 +49,20 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
                 .withFullDescription(GlowLang.COMMAND_GLOW_ROOT_DESC.text())
                 .withPermission(PERM_ROOT)
                 .withSubcommands(
-                        this.colorSubcommand(),
+                        this.setSubcommand(),
                         this.clearSubcommand(),
                         this.listSubcommand(),
                         this.onSubcommand(),
                         this.offSubcommand(),
-                        this.phaseSubcommand(),
-                        this.presetSubcommand())
+                        this.createSubcommand(),
+                        this.deleteSubcommand(),
+                        this.renameSubcommand(),
+                        this.exportSubcommand(),
+                        this.importSubcommand()
+                )
                 .executes((sender, arguments) -> {
-                    if (!(sender instanceof final Player player)) {
-                        this.module.sendPrefixed(
-                                CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+                    if (!(sender instanceof Player player)) {
+                        this.module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
                         return 1;
                     }
                     this.module.openGlowMenu(player);
@@ -93,12 +87,13 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
                 .executes(this::glowOff));
     }
 
-    private CommandAPICommand colorSubcommand() {
-        return new CommandAPICommand("color")
-                .withFullDescription(GlowLang.COMMAND_GLOW_COLOR_DESC.text())
-                .withPermission(PERM_COLOR)
+    private CommandAPICommand setSubcommand() {
+        return new CommandAPICommand("set")
+                .withAliases("color")
+                .withFullDescription(GlowLang.COMMAND_GLOW_SET_DESC.text())
+                .withPermission(PERM_SET)
                 .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
-                        info -> this.module.settings().getEffectsKeys()))
+                        info -> this.effectSuggestions(info.sender())))
                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
                 .executes(this::setGlow);
     }
@@ -135,542 +130,395 @@ public class GlowCommandProvider extends CommandProvider<GlowModule> {
                 .executes(this::glowOff);
     }
 
-    private CommandAPICommand phaseSubcommand() {
-        return new CommandAPICommand("phase")
-                .withFullDescription(GlowLang.COMMAND_GLOW_PHASE_DESC.text())
-                .withPermission(PERM_PHASE)
+    private CommandAPICommand createSubcommand() {
+        return new CommandAPICommand("create")
+                .withFullDescription(GlowLang.COMMAND_GLOW_CREATE_DESC.text())
+                .withPermission(PERM_CREATE)
                 .withRequirement(sender -> sender instanceof Player)
-                .withSubcommand(new CommandAPICommand("create")
-                        .executes(this::phaseCreate))
-                .withSubcommand(new CommandAPICommand("add")
-                        .withArguments(new GreedyStringArgument("tokens"))
-                        .executes(this::phaseAdd))
-                .withSubcommand(new CommandAPICommand("remove")
-                        .withArguments(new IntegerArgument("index"))
-                        .executes(this::phaseRemove))
-                .withSubcommand(new CommandAPICommand("duration")
-                        .executes(this::phaseDuration))
-                .withSubcommand(new CommandAPICommand("clear")
-                        .executes(this::phaseClear))
-                .withSubcommand(new CommandAPICommand("list").executes(this::phaseList))
-                .executes((executor, arguments) -> {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PHASE_USAGE, executor);
-                    return 1;
-                });
+                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME, info -> List.of()))
+                .withArguments(new GreedyStringArgument("phases"))
+                .executes(this::createEffect);
     }
 
-    private CommandAPICommand presetSubcommand() {
-        return new CommandAPICommand("preset")
-                .withFullDescription(GlowLang.COMMAND_GLOW_PRESET_DESC.text())
-                .withPermission(PERM_PRESET)
+    private CommandAPICommand deleteSubcommand() {
+        return new CommandAPICommand("delete")
+                .withFullDescription(GlowLang.COMMAND_GLOW_DELETE_DESC.text())
+                .withPermission(PERM_DELETE)
                 .withRequirement(sender -> sender instanceof Player)
-                .withSubcommand(new CommandAPICommand("load")
-                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
-                                info -> this.presetSuggestions((Player) info.sender())))
-                        .executes(this::presetLoad))
-                .withSubcommand(new CommandAPICommand("save")
-                        .withOptionalArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
-                                info -> this.presetSuggestions((Player) info.sender())))
-                        .executes(this::presetSave))
-                .withSubcommand(new CommandAPICommand("delete")
-                        .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.PRESET,
-                                info -> this.presetSuggestions((Player) info.sender())))
-                        .executes(this::presetDelete))
-                .withSubcommand(new CommandAPICommand("list").executes(this::presetList))
-                .executes((executor, arguments) -> {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_USAGE, executor);
-                    return 1;
-                });
+                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                        info -> this.customEffectSuggestions(info.sender())))
+                .executes(this::deleteEffect);
     }
 
-    private List<String> presetSuggestions(final Player player) {
-        return this.module.handler().getPresets(player).keySet().stream().sorted().toList();
+    private CommandAPICommand renameSubcommand() {
+        return new CommandAPICommand("rename")
+                .withFullDescription(GlowLang.COMMAND_GLOW_RENAME_DESC.text())
+                .withPermission(PERM_RENAME)
+                .withRequirement(sender -> sender instanceof Player)
+                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                        info -> this.customEffectSuggestions(info.sender())))
+                .withArguments(new GreedyStringArgument("newName"))
+                .executes(this::renameEffect);
     }
 
-    // --- set / color ---
+    private CommandAPICommand exportSubcommand() {
+        return new CommandAPICommand("export")
+                .withFullDescription(GlowLang.COMMAND_GLOW_EXPORT_DESC.text())
+                .withPermission(PERM_EXPORT)
+                .withRequirement(sender -> sender instanceof Player)
+                .withArguments(CommandArgumentConstants.string(CommandArgumentConstants.NAME,
+                        info -> this.customEffectSuggestions(info.sender())))
+                .executes(this::exportEffect);
+    }
 
-    private int setGlow(final CommandSender sender, final CommandArguments arguments) {
-        final String effectId = Utils.lowercase(arguments.getUnchecked(CommandArgumentConstants.NAME));
-        final GlowEffect effect = this.module.handler().getEffect(effectId);
-        final NamedTextColor singleColor = effect == null ? GlowEffect.parseColor(effectId) : null;
+    private CommandAPICommand importSubcommand() {
+        return new CommandAPICommand("import")
+                .withFullDescription(GlowLang.COMMAND_GLOW_IMPORT_DESC.text())
+                .withPermission(PERM_IMPORT)
+                .withRequirement(sender -> sender instanceof Player)
+                .withArguments(new GreedyStringArgument("data"))
+                .executes(this::importEffect);
+    }
 
-        if (effect == null && singleColor == null) {
+    private Collection<String> effectSuggestions(CommandSender sender) {
+        final LinkedHashSet<String> values = new LinkedHashSet<>(this.module.settings().getDefaultEffectsKeys());
+        if (sender instanceof Player player) {
+            values.addAll(this.module.handler().getCustomEffects(player).keySet());
+        }
+        return values.stream().sorted().toList();
+    }
+
+    private Collection<String> customEffectSuggestions(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            return List.of();
+        }
+        return this.module.handler().getCustomEffects(player).keySet().stream().sorted().toList();
+    }
+
+    private boolean hasEffectAccess(CommandSender sender, String effectId) {
+        if (sender.hasPermission("sunlight.glow.bypass.color")) {
+            return true;
+        }
+        final String id = Utils.lowercase(effectId);
+        return sender.hasPermission("sunlight.glow.color.*")
+                || sender.hasPermission("sunlight.glow.color." + id)
+                || sender.hasPermission("sunlight.glow.effect.*")
+                || sender.hasPermission("sunlight.glow.effect." + id);
+    }
+
+    private int setGlow(CommandSender sender, CommandArguments arguments) {
+        final String input = Utils.lowercase(arguments.getUnchecked(CommandArgumentConstants.NAME));
+        final Player source = sender instanceof Player p ? p : null;
+        GlowEffect effect = source != null ? this.module.handler().getEffect(source, input) : this.module.handler().getDefaultEffect(input);
+        if (effect == null) {
+            effect = this.resolveSingleColorEffect(input);
+        }
+        if (effect == null) {
             this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_INVALID, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> effectId));
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> input));
             return 0;
         }
 
-        final String accessId = effect == null ? Utils.lowercase(singleColor.toString()) : effect.getId();
-        final String accessName = effect == null ? singleColor.toString().toLowerCase() : effect.getName();
-        if (!this.hasColorAccess(sender, accessId)) {
+        final GlowEffect selected = effect;
+        if (!this.hasEffectAccess(sender, selected.id())) {
             this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_ACCESS, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> accessName));
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, selected::name));
             return 0;
         }
 
-        final GlowEffect effect2 = effect;
-        final NamedTextColor color = singleColor;
-        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_COLOR + ".others");
+        final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_SET + ".others");
         if (target == null) {
             return 0;
         }
 
         return target.runAs(this.module, sender, (user, targetPlayer) -> {
-            if (effect2 != null) {
-                this.module.handler().setEffect(targetPlayer, effect2);
-            } else {
-                this.module.handler().setSingleColorGlow(targetPlayer, color);
-            }
+            this.module.handler().selectEffect(targetPlayer, selected, true);
 
-            final String display = effect2 != null ? effect2.getName() : color.toString().toLowerCase();
             if (sender != targetPlayer) {
                 this.module.sendPrefixed(GlowLang.COMMAND_GLOW_SET_TARGET, sender, replacer -> replacer
-                        .with(SLPlaceholders.GENERIC_NAME, () -> display)
+                        .with(SLPlaceholders.GENERIC_NAME, selected::name)
                         .with(SLPlaceholders.PLAYER_NAME, user::getName));
             }
 
             if (!target.silent()) {
-                this.module.sendPrefixed(GlowLang.COMMAND_GLOW_SET_NOTIFY, targetPlayer,
-                        replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> display));
+                if (sender == targetPlayer) {
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_SET_DONE, targetPlayer,
+                            replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, selected::name));
+                } else {
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_SET_NOTIFY, targetPlayer,
+                            replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, selected::name));
+                }
             }
         });
     }
 
-    // --- clear ---
+    private GlowEffect resolveSingleColorEffect(String input) {
+        final NamedTextColor color = GlowEffect.parseColor(input);
+        if (color == null) {
+            return null;
+        }
+        final String id = color.toString().toLowerCase(Locale.ROOT);
+        return new GlowEffect(id, "<" + id + ">" + id, color);
+    }
 
-    private int clearGlow(final CommandSender sender, final CommandArguments arguments) {
+    private int clearGlow(CommandSender sender, CommandArguments arguments) {
         final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_CLEAR + ".others");
         if (target == null) {
             return 0;
         }
 
-        return target.runAs(this.module, sender, (user, targetUser) -> {
-            this.module.handler().setEffect(targetUser, null);
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
+            this.module.handler().clearSelection(targetPlayer);
 
-            if (sender != targetUser) {
+            if (sender != targetPlayer) {
                 this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CLEAR_TARGET, sender,
-                        replacer -> replacer.with(CommonPlaceholders.PLAYER.resolver(targetUser)));
+                        replacer -> replacer.with(CommonPlaceholders.PLAYER.resolver(targetPlayer)));
             }
 
             if (!target.silent()) {
-                if (sender == targetUser) {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CLEAR_DONE, targetUser);
+                if (sender == targetPlayer) {
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CLEAR_DONE, targetPlayer);
                 } else {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CLEAR_NOTIFY, targetUser);
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CLEAR_NOTIFY, targetPlayer);
                 }
             }
         });
     }
 
-    // --- list ---
-
-    private int listGlows(final CommandSender sender, final CommandArguments arguments) {
-        final List<GlowEffect> effects = this.module.handler().getEffects().values().stream()
-                .sorted(Comparator.comparing(GlowEffect::getId))
-                .toList();
-
+    private int listGlows(CommandSender sender, CommandArguments arguments) {
         this.module.sendPrefixed(GlowLang.COMMAND_GLOW_LIST_TITLE, sender);
-        effects.forEach(effect -> this.module.sendPrefixed(GlowLang.COMMAND_GLOW_LIST_ENTRY, sender,
-                replacer -> replacer
-                        .with(SLPlaceholders.GENERIC_NAME, effect::getName)
-                        .with(SLPlaceholders.GENERIC_VALUE, effect::getId)));
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_LIST_OPTIONS, sender);
+
+        final List<GlowEffect> defaults = this.module.settings().getDefaultEffects().values().stream()
+                .sorted(Comparator.comparing(GlowEffect::id))
+                .toList();
+        for (GlowEffect effect : defaults) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_LIST_ENTRY, sender, replacer -> replacer
+                    .with(SLPlaceholders.GENERIC_NAME, effect::name)
+                    .with(SLPlaceholders.GENERIC_VALUE, effect::id));
+        }
+
+        if (sender instanceof Player player) {
+            final List<GlowEffect> custom = this.module.handler().getCustomEffects(player).values().stream()
+                    .sorted(Comparator.comparing(GlowEffect::id))
+                    .toList();
+            for (GlowEffect effect : custom) {
+                this.module.sendPrefixed(GlowLang.COMMAND_GLOW_LIST_ENTRY, sender, replacer -> replacer
+                        .with(SLPlaceholders.GENERIC_NAME, () -> effect.name() + GRAY.wrap(" (custom)"))
+                        .with(SLPlaceholders.GENERIC_VALUE, effect::id));
+            }
+        }
         return 1;
     }
 
-    // --- on / off ---
-
-    private int glowOn(final CommandSender sender, final CommandArguments arguments) {
+    private int glowOn(CommandSender sender, CommandArguments arguments) {
         final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_ON + ".others");
         if (target == null) {
             return 0;
         }
 
-        return target.runAs(this.module, sender, (user, targetUser) -> {
-            if (!this.module.handler().setGlowEnabled(targetUser, true)) {
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
+            if (!this.module.handler().setEnabled(targetPlayer, true)) {
                 this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_SELECTION, sender);
                 return;
             }
 
-            if (sender != targetUser) {
+            if (sender != targetPlayer) {
                 this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ON_TARGET, sender,
                         replacer -> replacer.with(SLPlaceholders.PLAYER_NAME, user::getName));
             }
 
             if (!target.silent()) {
-                if (sender == targetUser) {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ON_DONE, targetUser);
+                if (sender == targetPlayer) {
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ON_DONE, targetPlayer);
                 } else {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ON_NOTIFY, targetUser);
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ON_NOTIFY, targetPlayer);
                 }
             }
         });
     }
 
-    private int glowOff(final CommandSender sender, final CommandArguments arguments) {
+    private int glowOff(CommandSender sender, CommandArguments arguments) {
         final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OFF + ".others");
         if (target == null) {
             return 0;
         }
 
-        return target.runAs(this.module, sender, (user, targetUser) -> {
-            this.module.handler().setGlowEnabled(targetUser, false);
+        return target.runAs(this.module, sender, (user, targetPlayer) -> {
+            this.module.handler().setEnabled(targetPlayer, false);
 
-            if (sender != targetUser) {
+            if (sender != targetPlayer) {
                 this.module.sendPrefixed(GlowLang.COMMAND_GLOW_OFF_TARGET, sender,
                         replacer -> replacer.with(SLPlaceholders.PLAYER_NAME, user::getName));
             }
 
             if (!target.silent()) {
-                if (sender == targetUser) {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_OFF_DONE, targetUser);
+                if (sender == targetPlayer) {
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_OFF_DONE, targetPlayer);
                 } else {
-                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_OFF_NOTIFY, targetUser);
+                    this.module.sendPrefixed(GlowLang.COMMAND_GLOW_OFF_NOTIFY, targetPlayer);
                 }
             }
         });
     }
 
-    // --- phase ---
+    private int createEffect(CommandSender sender, CommandArguments arguments) {
+        final Player player = (Player) sender;
+        final String idRaw = arguments.getUnchecked(CommandArgumentConstants.NAME);
+        final String id = Utils.lowercase(idRaw);
 
-    private int phaseClear(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+        if (!this.module.handler().isValidEffectId(id)) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_NAME, sender);
             return 0;
         }
-        this.module.handler().setEffect(player, null);
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CLEAR_DONE, player);
+        if (this.module.handler().getCustomEffect(player, id) != null) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_EXISTS, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> id));
+            return 0;
+        }
+        if (!this.module.handler().canCreateCustomEffect(player)) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_LIMIT, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(GlowHandler.MAX_CUSTOM_EFFECTS)));
+            return 0;
+        }
+
+        final String phasesRaw = arguments.getUnchecked("phases");
+        final List<GlowPhase> phases = this.parsePhases(phasesRaw);
+        if (phases == null || phases.isEmpty()) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_PHASE, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> phasesRaw));
+            return 0;
+        }
+        if (phases.size() > GlowHandler.MAX_PHASES) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_TOO_MANY_PHASES, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(GlowHandler.MAX_PHASES)));
+            return 0;
+        }
+
+        final GlowEffect effect = new GlowEffect(id, id, (Material) null, phases);
+        this.module.handler().saveCustomEffect(player, effect);
+        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_CREATED, sender,
+                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, effect::name));
         return 1;
     }
 
-    private int phaseCreate(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
+    private int deleteEffect(CommandSender sender, CommandArguments arguments) {
+        final Player player = (Player) sender;
+        final String id = Utils.lowercase(arguments.getUnchecked(CommandArgumentConstants.NAME));
+        final GlowEffect effect = this.module.handler().getCustomEffect(player, id);
+        if (effect == null) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NOT_CUSTOM, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> id));
             return 0;
         }
-        final Object tokensArg = arguments.get("tokens");
-        if (tokensArg == null || !(tokensArg instanceof final String tokensStr)) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_CREATE_USAGE, sender);
+
+        this.module.handler().deleteCustomEffect(player, id);
+        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_DELETED, sender,
+                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, effect::name));
+        return 1;
+    }
+
+    private int renameEffect(CommandSender sender, CommandArguments arguments) {
+        final Player player = (Player) sender;
+        final String id = Utils.lowercase(arguments.getUnchecked(CommandArgumentConstants.NAME));
+        final GlowEffect effect = this.module.handler().getCustomEffect(player, id);
+        if (effect == null) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NOT_CUSTOM, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> id));
             return 0;
         }
+
+        final String newName = arguments.getUnchecked("newName");
+        if (!this.module.handler().isValidName(newName)) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_NAME, sender);
+            return 0;
+        }
+
+        final String oldName = effect.name();
+        effect.setName(newName);
+        this.module.handler().saveCustomEffect(player, effect);
+        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_RENAMED, sender, replacer -> replacer
+                .with(SLPlaceholders.GENERIC_NAME, effect::name)
+                .with(SLPlaceholders.GENERIC_VALUE, () -> oldName));
+        return 1;
+    }
+
+    private int exportEffect(CommandSender sender, CommandArguments arguments) {
+        final Player player = (Player) sender;
+        final String id = Utils.lowercase(arguments.getUnchecked(CommandArgumentConstants.NAME));
+        final GlowEffect effect = this.module.handler().getCustomEffect(player, id);
+        if (effect == null) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NOT_CUSTOM, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> id));
+            return 0;
+        }
+
+        final String payload = effect.id() + ":" + effect.name() + ":" + (effect.material() == null ? "" : effect.material().name()) + ":" + effect.encodePhases();
+        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_EXPORTED, sender, replacer -> replacer
+                .with(SLPlaceholders.GENERIC_NAME, effect::name)
+                .with(SLPlaceholders.GENERIC_VALUE, () -> payload));
+        return 1;
+    }
+
+    private int importEffect(CommandSender sender, CommandArguments arguments) {
+        final Player player = (Player) sender;
+        final String data = arguments.getUnchecked("data");
+        final String[] parts = data.trim().split(":", 4);
+        if (parts.length < 4) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_IMPORT, sender);
+            return 0;
+        }
+
+        final String id = Utils.lowercase(parts[0]);
+        final String name = parts[1];
+        final String materialName = parts[2];
+        final String phasesRaw = parts[3];
+
+        if (!this.module.handler().isValidEffectId(id) || !this.module.handler().isValidName(name)) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_NAME, sender);
+            return 0;
+        }
+        if (this.module.handler().getCustomEffect(player, id) != null) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_EXISTS, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> id));
+            return 0;
+        }
+        if (!this.module.handler().canCreateCustomEffect(player)) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_LIMIT, sender,
+                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(GlowHandler.MAX_CUSTOM_EFFECTS)));
+            return 0;
+        }
+
+        final List<GlowPhase> phases = this.parsePhases(phasesRaw);
+        if (phases == null || phases.isEmpty() || phases.size() > GlowHandler.MAX_PHASES) {
+            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_IMPORT, sender);
+            return 0;
+        }
+
+        final Material material = materialName == null || materialName.isBlank() ? null : Material.matchMaterial(materialName.trim());
+        final GlowEffect effect = new GlowEffect(id, name, material, phases);
+        this.module.handler().saveCustomEffect(player, effect);
+        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_IMPORTED, sender,
+                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, effect::name));
+        return 1;
+    }
+
+    private List<GlowPhase> parsePhases(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        final String normalized = raw.trim().replace(';', ',');
         final List<GlowPhase> phases = new ArrayList<>();
-        for (final String token : splitData(tokensStr)) {
-            final GlowPhase phase = GlowPhase.parse(token);
+        for (String token : normalized.split(",")) {
+            final String t = token.trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            final GlowPhase phase = GlowPhase.parse(t);
             if (phase == null) {
-                this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_PHASE, sender);
+                return null;
             }
             phases.add(phase);
         }
-
-        if (phases.size() > GlowHandler.MAX_PHASES) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_TOO_MANY_PHASES, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE,
-                            () -> String.valueOf(GlowHandler.MAX_PHASES)));
-            return 0;
-        }
-
-        final GlowEffect effect = new GlowEffect("", "", phases);
-        if (!this.checkEffectAccess(sender, effect)) {
-            return 0;
-        }
-
-        this.module.handler().setEffect(player, effect);
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PHASE_CREATED, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> describePhases(phases)));
-        return 1;
-    }
-
-    private int phaseAdd(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Object tokensArg = arguments.get("tokens");
-        if (tokensArg == null || !(tokensArg instanceof final String tokensStr)) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_CREATE_USAGE, sender);
-            return 0;
-        }
-        final GlowPhase phase = GlowPhase.parse(tokensStr);
-        if (phase == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_PHASE, sender);
-        }
-        if (!this.checkPhaseAccess(sender, phase)) {
-            return 0;
-        }
-
-        final GlowHandler handler = this.module.handler();
-        final GlowEffect current = handler.getEffectiveEffect(player);
-        if (current == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_PHASES, sender);
-            return 0;
-        }
-
-        // Work on a copy: the effective effect may be a shared configured effect.
-        final List<GlowPhase> phases = new ArrayList<>(Arrays.asList(current.getPhases()));
-        if (phases.size() >= GlowHandler.MAX_PHASES) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_TOO_MANY_PHASES, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE,
-                            () -> String.valueOf(GlowHandler.MAX_PHASES)));
-            return 0;
-        }
-        phases.add(phase);
-
-        handler.setEffect(player, new GlowEffect(current.getId(), current.getName(), phases));
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PHASE_ADDED, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> phase.toString().toLowerCase())
-                        .with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(phase.durationTicks())));
-        return 1;
-    }
-
-    private int phaseRemove(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Object indexObj = arguments.get("index");
-        if (indexObj == null || !(indexObj instanceof final Integer index) || index == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_INDEX, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(indexObj)));
-            return 0;
-        }
-
-        final GlowHandler handler = this.module.handler();
-        final GlowEffect current = handler.getEffectiveEffect(player);
-        if (current == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_PHASES, sender);
-            return 0;
-        }
-
-        final List<GlowPhase> phases = new ArrayList<>(Arrays.asList(current.getPhases()));
-        if (index < 0 || index >= phases.size()) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_INDEX, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(index)));
-            return 0;
-        }
-
-        phases.remove(phases.get(index));
-        handler.setEffect(player, new GlowEffect(current.getId(), current.getName(), phases));
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PHASE_REMOVED, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(index)));
-        return 1;
-    }
-
-    private int phaseDuration(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Object indexObj = arguments.get("index");
-        if (indexObj == null || !(indexObj instanceof final Integer index) || index == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_INDEX, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(indexObj)));
-            return 0;
-        }
-        final Object durationObj = arguments.get("duration");
-        if (durationObj == null || !(durationObj instanceof final Long duration) || duration == null
-                || duration < GlowPhase.MIN_DURATION
-                || duration > GlowPhase.MAX_DURATION) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_DURATION, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(durationObj)));
-            return 0;
-        }
-
-        final GlowHandler handler = this.module.handler();
-        final GlowEffect current = handler.getEffectiveEffect(player);
-        if (current == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_PHASES, sender);
-            return 0;
-        }
-
-        final List<GlowPhase> phases = new ArrayList<>(Arrays.asList(current.getPhases()));
-        if (index < 0 || index >= phases.size()) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_BAD_INDEX, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(duration)));
-            return 0;
-        }
-
-        final GlowPhase phase = phases.get(index);
-        phases.set(index, new GlowPhase(phase.color(), duration));
-        handler.setEffect(player, new GlowEffect(current.getId(), current.getName(), phases));
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PHASE_DURATION, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> String.valueOf(duration))
-                        .with(SLPlaceholders.GENERIC_VALUE, () -> String.valueOf(duration)));
-        return 1;
-    }
-
-    private int phaseList(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final GlowEffect effect = this.module.handler().getEffectiveEffect(player);
-        if (effect == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_SELECTION, player);
-            return 0;
-        }
-
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PHASE_LIST_TITLE, player);
-        for (int index = 0; index < effect.phaseCount(); index++) {
-            final GlowPhase phase = effect.getPhase(index);
-            final String number = String.valueOf(index + 1);
-            final String detail = phase.color().toString().toLowerCase() + " (" + phase.durationTicks() + "t)";
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PHASE_LIST_ENTRY, player,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE, () -> number)
-                            .with(SLPlaceholders.GENERIC_NAME, () -> detail));
-        }
-        return 1;
-    }
-
-    // --- preset ---
-
-    private int presetSave(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Object nameArg = arguments.get(CommandArgumentConstants.PRESET);
-        if (nameArg == null || !(nameArg instanceof final String name) || name.isBlank()) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_USAGE, sender);
-            return 0;
-        }
-        if (GlowHandler.normalizePresetName(name) == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_NAME, sender);
-            return 0;
-        }
-
-        final GlowHandler handler = this.module.handler();
-        final GlowEffect effect = handler.getEffectiveEffect(player);
-        if (effect == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_SELECTION, sender);
-            return 0;
-        }
-        if (!this.checkEffectAccess(sender, effect)) {
-            return 0;
-        }
-        if (!handler.savePreset(player, name, effect)) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_LIMIT, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_VALUE,
-                            () -> String.valueOf(GlowHandler.MAX_PRESETS)));
-            return 0;
-        }
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PRESET_SAVED, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME,
-                        () -> GlowHandler.normalizePresetName(name)));
-        return 1;
-    }
-
-    private int presetLoad(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Object nameArg = arguments.get(CommandArgumentConstants.PRESET);
-        if (nameArg == null || !(nameArg instanceof final String name) || name.isBlank()) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_USAGE, sender);
-            return 0;
-        }
-
-        final GlowHandler handler = this.module.handler();
-        final GlowEffect effect = handler.loadPreset(player, name);
-        if (effect == null) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_UNKNOWN, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> name));
-            return 0;
-        }
-        if (!this.checkEffectAccess(sender, effect)) {
-            return 0;
-        }
-        handler.setEffect(player, effect);
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PRESET_LOADED, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME,
-                        () -> GlowHandler.normalizePresetName(name)));
-        return 1;
-    }
-
-    private int presetDelete(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Object nameArg = arguments.get(CommandArgumentConstants.PRESET);
-        if (nameArg == null || !(nameArg instanceof final String name) || name.isBlank()) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_USAGE, sender);
-            return 0;
-        }
-
-        if (!this.module.handler().deletePreset(player, name)) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_PRESET_UNKNOWN, sender,
-                    replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> name));
-            return 0;
-        }
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PRESET_DELETED, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME,
-                        () -> GlowHandler.normalizePresetName(name)));
-        return 1;
-    }
-
-    private int presetList(final CommandSender sender, final CommandArguments arguments) {
-        if (!(sender instanceof final Player player)) {
-            module.sendPrefixed(CoreLang.COMMAND_EXECUTION_PLAYER_ONLY, sender);
-            return 0;
-        }
-        final Map<String, GlowEffect> presets = this.module.handler().getPresets(player);
-        if (presets.isEmpty()) {
-            this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PRESET_LIST_EMPTY, sender);
-            return 1;
-        }
-
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_PRESET_LIST_TITLE, sender);
-        presets.forEach((presetName, presetEffect) -> this.module.sendPrefixed(
-                GlowLang.COMMAND_GLOW_PRESET_LIST_ENTRY, sender, replacer -> replacer
-                        .with(SLPlaceholders.GENERIC_NAME, () -> presetName)
-                        .with(SLPlaceholders.GENERIC_VALUE,
-                                () -> describePhases(List.of(presetEffect.getPhases())))));
-        return 1;
-    }
-
-    // --- Helpers ---
-
-    private boolean hasColorAccess(final CommandSender sender, final String accessId) {
-        return sender.hasPermission("sunlight.glow.bypass.color")
-                || sender.hasPermission("sunlight.glow.color.*")
-                || sender.hasPermission("sunlight.glow.color." + Utils.lowercase(accessId));
-    }
-
-    private boolean checkEffectAccess(final CommandSender sender, final GlowEffect effect) {
-        for (int index = 0; index < effect.phaseCount(); index++) {
-            final String id = effect.getPhase(index).color().toString();
-            if (!this.hasColorAccess(sender, id)) {
-                this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_ACCESS, sender,
-                        replacer -> replacer.with(SLPlaceholders.GENERIC_NAME, () -> Utils.lowercase(id)));
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private boolean checkPhaseAccess(final CommandSender sender, final GlowPhase phase) {
-        if (this.hasColorAccess(sender, phase.color().toString())) {
-            return true;
-        }
-        this.module.sendPrefixed(GlowLang.COMMAND_GLOW_ERROR_NO_ACCESS, sender,
-                replacer -> replacer.with(SLPlaceholders.GENERIC_NAME,
-                        () -> Utils.lowercase(phase.color().toString())));
-        return false;
-    }
-
-    private static List<String> splitData(final String data) {
-        if (data == null || data.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(data.replace(",", " ").split("\\s+"))
-                .filter(token -> !token.isBlank())
-                .toList();
-    }
-
-    private static String describePhases(final List<GlowPhase> phases) {
-        return phases.stream()
-                .map(phase -> phase.color().toString().toLowerCase() + " " + phase.durationTicks() + "t")
-                .collect(Collectors.joining(" → "));
+        return phases;
     }
 }
