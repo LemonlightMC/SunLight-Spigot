@@ -138,7 +138,7 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             command.setSubcommands(builtSubs);
         }
 
-        CommandPermission permission = command.getPermission();
+        final CommandPermission permission = command.getPermission();
         if (permission != null || permission == CommandPermission.NONE) {
             command.withPermission(CommandPermission.NONE);
         }
@@ -359,23 +359,17 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             if (this.permission != null) {
                 final Optional<String> node = this.permission.getPermission();
                 if (node.isPresent()) {
-                    final boolean has = sender.hasPermission(node.get());
-                    final boolean allowed = this.permission.isNegated() ? !has : has;
-                    if (!allowed) {
+                    final boolean allowed = sender.hasPermission(node.get());
+                    if (this.permission.isNegated() ? allowed : !allowed) {
                         CoreLang.ERROR_NO_PERMISSION.message().send(sender);
                         return false;
                     }
-                } else {
-                    if (this.permission.toString().contains("OP")) {
-                        final boolean allowed = this.permission.isNegated() ? !sender.isOp() : sender.isOp();
-                        if (!allowed) {
-                            CoreLang.ERROR_NO_PERMISSION.message().send(sender);
-                            return false;
-                        }
-                    }
+                } else if (this.permission.toString().contains("OP") && this.permission.isNegated() ? sender.isOp()
+                        : !sender.isOp()) {
+                    CoreLang.ERROR_NO_PERMISSION.message().send(sender);
+                    return false;
                 }
             }
-
             if (player == null) {
                 return true;
             }
@@ -425,8 +419,8 @@ public class CommandRegistry extends SimpleManager<SunLightPlugin> {
             }
 
             if (this.settings.isCooldownsEnabled() && this.cooldown != 0) {
-                this.provider.userManager().getOrFetch(player).thenAccept(user ->
-                        user.setCommandCooldown(this.key, TimeUtil.createFutureTimestamp(this.cooldown)));
+                this.provider.userManager().getOrFetch(player).thenAccept(
+                        user -> user.setCommandCooldown(this.key, TimeUtil.createFutureTimestamp(this.cooldown)));
             }
         }
 

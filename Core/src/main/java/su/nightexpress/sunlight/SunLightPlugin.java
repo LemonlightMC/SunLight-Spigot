@@ -55,6 +55,7 @@ import su.nightexpress.sunlight.nms.SunNMS;
 import su.nightexpress.sunlight.nms.SunNMSFactory;
 import su.nightexpress.sunlight.teleport.TeleportManager;
 import su.nightexpress.sunlight.user.UserManager;
+import su.nightexpress.sunlight.utils.PermissionUtils;
 import su.nightexpress.sunlight.utils.Utils;
 
 public class SunLightPlugin extends NightPlugin implements SunlightAPI {
@@ -191,6 +192,13 @@ public class SunLightPlugin extends NightPlugin implements SunlightAPI {
         } catch (Exception exception) {
             this.error("Command registration failed: " + exception.getMessage());
             exception.printStackTrace();
+        }
+
+        try {
+            PermissionUtils.registerAll(this);
+        }
+        catch (Exception exception) {
+            this.error("Permission registration failed: " + exception.getMessage());
         }
 
         if (Utils.hasPlaceholderAPI()) {
