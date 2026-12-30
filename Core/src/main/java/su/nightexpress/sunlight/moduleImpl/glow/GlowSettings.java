@@ -33,7 +33,7 @@ public class GlowSettings extends AbstractConfig {
             "Available glow effects players can choose from. Global presets.",
             "",
             "[ SETTINGS DESCRIPTION ]",
-            "├── Name: Display name shown in '/glow list'.",
+            "├── Name: Display name shown in '/glowlist'.",
             "├── Type: STATIC or PHASED.",
             "│     -> STATIC: single color, first entry of 'Phases' is used.",
             "│     -> PHASED: loops through 'Phases' in order, each with its own duration.",

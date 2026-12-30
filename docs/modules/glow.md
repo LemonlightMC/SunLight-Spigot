@@ -20,11 +20,14 @@ Gives players a glowing outline with static or phased (animated) color effects, 
 | `/glow` (root)                        | `sunlight.glow.command.glow.root`   | Open the glow menu.                                                             |                                                   |
 | `/glow color <color/effect> [target]` | `sunlight.glow.command.glow.color`  | Set glow color/effect.                                                          | `.others` variant available for targeting others. |
 | `/glow clear [target]` (unglow)       | `sunlight.glow.command.glow.clear`  | Remove glow.                                                                    | `.others` variant available.                      |
+| `/glow list`                          | `sunlight.glow.command.glow.list`   | List available glow colors/effects.                                             | Shortcut: `/glowlist`.                            |
+| `/glow on [target]`                   | `sunlight.glow.command.glow.on`     | Enable glow state.                                                              | Shortcut: `/glow-on`. `.others` variant available.|
+| `/glow off [target]`                  | `sunlight.glow.command.glow.off`    | Disable glow state.                                                             | Shortcut: `/glow-off`. `.others` variant available.|
 | `/glow phase ...`                     | `sunlight.glow.command.glow.phase`  | Manage phased effects (`create`, `add`, `remove`, `duration`, `clear`, `list`). | Admin/management command group.                   |
 | `/glow preset ...`                    | `sunlight.glow.command.glow.preset` | Manage presets (`load`, `save`, `delete`, `list`).                              | Admin/management command group.                   |
-| `/glowlist`                           | `sunlight.glow.command.glow.list`   | List available glow colors/effects.                                             | Standalone command.                               |
-| `/glow-on [target]`                   | `sunlight.glow.command.glow.on`     | Enable glow state.                                                              | Standalone command. `.others` variant available.  |
-| `/glow-off [target]`                  | `sunlight.glow.command.glow.off`    | Disable glow state.                                                             | Standalone command. `.others` variant available.  |
+| `/glowlist`                           | `sunlight.glow.command.glow.list`   | List available glow colors/effects.                                             | Shortcut for `/glow list`.                        |
+| `/glow-on [target]`                   | `sunlight.glow.command.glow.on`     | Enable glow state.                                                              | Shortcut for `/glow on`. `.others` variant available. |
+| `/glow-off [target]`                  | `sunlight.glow.command.glow.off`    | Disable glow state.                                                             | Shortcut for `/glow off`. `.others` variant available. |
 
 > Exact subcommand arguments for phase/preset operations are defined in `GlowCommandProvider`.
 

@@ -66,39 +66,55 @@ public record GlowPhase(NamedTextColor color, long durationTicks) {
     }
 
     public Material material() {
-        if (color.equals(NamedTextColor.WHITE))
+        if (color.equals(NamedTextColor.WHITE)) {
             return Material.WHITE_WOOL;
-        if (color.equals(NamedTextColor.GRAY))
+        }
+        if (color.equals(NamedTextColor.GRAY)) {
+            return Material.LIGHT_GRAY_WOOL;
+        }
+        if (color.equals(NamedTextColor.DARK_GRAY)) {
             return Material.GRAY_WOOL;
-        if (color.equals(NamedTextColor.DARK_GRAY))
-            return Material.GRAY_CONCRETE;
-        if (color.equals(NamedTextColor.BLACK))
+        }
+        if (color.equals(NamedTextColor.BLACK)) {
             return Material.BLACK_WOOL;
-        if (color.equals(NamedTextColor.RED))
+        }
+        if (color.equals(NamedTextColor.RED)) {
             return Material.RED_WOOL;
-        if (color.equals(NamedTextColor.DARK_RED))
-            return Material.RED_CONCRETE;
-        if (color.equals(NamedTextColor.GOLD))
+        }
+        if (color.equals(NamedTextColor.DARK_RED)) {
+            return Material.RED_WOOL;
+        }
+        if (color.equals(NamedTextColor.GOLD)) {
             return Material.ORANGE_WOOL;
-        if (color.equals(NamedTextColor.YELLOW))
+        }
+        if (color.equals(NamedTextColor.YELLOW)) {
             return Material.YELLOW_WOOL;
-        if (color.equals(NamedTextColor.GREEN))
+        }
+        if (color.equals(NamedTextColor.GREEN)) {
             return Material.LIME_WOOL;
-        if (color.equals(NamedTextColor.DARK_GREEN))
+        }
+        if (color.equals(NamedTextColor.DARK_GREEN)) {
             return Material.GREEN_WOOL;
-        if (color.equals(NamedTextColor.AQUA))
+        }
+        if (color.equals(NamedTextColor.AQUA)) {
             return Material.LIGHT_BLUE_WOOL;
-        if (color.equals(NamedTextColor.DARK_AQUA))
+        }
+        if (color.equals(NamedTextColor.DARK_AQUA)) {
             return Material.CYAN_WOOL;
-        if (color.equals(NamedTextColor.BLUE))
+        }
+        if (color.equals(NamedTextColor.BLUE)) {
             return Material.BLUE_WOOL;
-        if (color.equals(NamedTextColor.DARK_BLUE))
-            return Material.BLUE_CONCRETE;
-        if (color.equals(NamedTextColor.LIGHT_PURPLE))
-            return Material.PINK_WOOL;
-        if (color.equals(NamedTextColor.DARK_PURPLE))
+        }
+        if (color.equals(NamedTextColor.DARK_BLUE)) {
+            return Material.BLUE_WOOL;
+        }
+        if (color.equals(NamedTextColor.LIGHT_PURPLE)) {
+            return Material.MAGENTA_WOOL;
+        }
+        if (color.equals(NamedTextColor.DARK_PURPLE)) {
             return Material.PURPLE_WOOL;
-        return null;
+        }
+        return Material.WHITE_WOOL;
     }
 
     @Override

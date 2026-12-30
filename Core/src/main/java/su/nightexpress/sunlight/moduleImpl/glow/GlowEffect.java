@@ -201,11 +201,8 @@ public class GlowEffect implements Writeable {
     }
 
     public Material material() {
-        if (type == GlowType.STATIC) {
-            final Material material = phases[0].material();
-            return material == null ? Material.WHITE_WOOL : material;
-        }
-        return Material.PRISMARINE_SHARD;
+        final Material material = this.phases[0].material();
+        return material == null ? Material.WHITE_WOOL : material;
     }
 
     public int phaseCount() {

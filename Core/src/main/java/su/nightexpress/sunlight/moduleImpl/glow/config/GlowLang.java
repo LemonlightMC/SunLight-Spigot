@@ -126,13 +126,13 @@ public class GlowLang implements LangContainer {
                         .chatMessage(
                                         SOFT_RED.wrap("Unknown color or duration: " + SOFT_YELLOW.wrap(GENERIC_NAME)
                                                         + ". Use "
-                                                        + SOFT_YELLOW.wrap("/glow list") + " to see all colors."));
+                                                        + SOFT_YELLOW.wrap("/glowlist") + " to see all colors."));
 
         public static final MessageLocale COMMAND_GLOW_ERROR_BAD_COLOR = LangEntry
                         .builder("Command.Glow.Error.BadColor")
                         .chatMessage(
                                         SOFT_RED.wrap("Unknown color: " + SOFT_YELLOW.wrap(GENERIC_NAME) + ". Use "
-                                                        + SOFT_YELLOW.wrap("/glow list") + " to see all colors."));
+                                                        + SOFT_YELLOW.wrap("/glowlist") + " to see all colors."));
 
         public static final MessageLocale COMMAND_GLOW_ERROR_BAD_DURATION = LangEntry
                         .builder("Command.Glow.Error.BadDuration")
@@ -276,8 +276,9 @@ public class GlowLang implements LangContainer {
                                                         + ", "
                                                         + SOFT_YELLOW.wrap("/glow preset <save|load|delete|list>")
                                                         + ", "
-                                                        + SOFT_YELLOW.wrap("/glow on") + ", "
-                                                        + SOFT_YELLOW.wrap("/glow off") + "."));
+                                                        + SOFT_YELLOW.wrap("/glowlist") + ", "
+                                                        + SOFT_YELLOW.wrap("/glow-on") + ", "
+                                                        + SOFT_YELLOW.wrap("/glow-off") + "."));
 
         public static final MessageLocale COMMAND_GLOW_MENU_OPENED = LangEntry.builder("Command.Glow.Menu.Opened")
                         .chatMessage(
