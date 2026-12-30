@@ -31,7 +31,7 @@ import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.RED;
 
 public class PlayerInfoCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String PERMISSION = EssentialPerms.COMMAND + ".playerinfo";
+        private static final String PERMISSION = EssentialPerms.COMMAND_PLAYERINFO;
 
         private static final TextLocale DESCRIPTION = LangEntry.builder("Command.PlayerInfo.Desc").text(
                         "Show player info.");

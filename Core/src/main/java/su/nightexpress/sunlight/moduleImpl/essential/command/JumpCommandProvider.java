@@ -27,8 +27,8 @@ public class JumpCommandProvider extends CommandProvider<EssentialModule> {
     private static final float MAX_STRENGTH = 2.0F;
     private static final int STRENGTHS_AMOUNT = 10;
 
-    private static final String PERMISSION = EssentialPerms.COMMAND + ".jump";
-    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND + ".jump.others";
+    private static final String PERMISSION = EssentialPerms.COMMAND_JUMP;
+    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND_JUMP_OTHERS;
 
     private static final TextLocale DESCRIPTION = LangEntry.builder("Command.Jump.Desc")
             .text("Change jump strength.");

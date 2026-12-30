@@ -17,14 +17,14 @@ Gives players a glowing outline with static or phased (animated) color effects, 
 
 | Command                               | Permission                          | Description                                                                     | Usage / notes                                     |
 | ------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `/glow` (root)                        | `sunlight.glow.command.glow.root`   | Glow command root.                                                              |                                                   |
+| `/glow` (root)                        | `sunlight.glow.command.glow.root`   | Open the glow menu.                                                             |                                                   |
 | `/glow color <color/effect> [target]` | `sunlight.glow.command.glow.color`  | Set glow color/effect.                                                          | `.others` variant available for targeting others. |
 | `/glow clear [target]` (unglow)       | `sunlight.glow.command.glow.clear`  | Remove glow.                                                                    | `.others` variant available.                      |
-| `/glow list` (glowlist)               | `sunlight.glow.command.glow.list`   | List available glow colors/effects.                                             |                                                   |
-| `/glow on [target]`                   | `sunlight.glow.command.glow.on`     | Enable glow state.                                                              | `.others` variant available.                      |
-| `/glow off [target]`                  | `sunlight.glow.command.glow.off`    | Disable glow state.                                                             | `.others` variant available.                      |
 | `/glow phase ...`                     | `sunlight.glow.command.glow.phase`  | Manage phased effects (`create`, `add`, `remove`, `duration`, `clear`, `list`). | Admin/management command group.                   |
 | `/glow preset ...`                    | `sunlight.glow.command.glow.preset` | Manage presets (`load`, `save`, `delete`, `list`).                              | Admin/management command group.                   |
+| `/glowlist`                           | `sunlight.glow.command.glow.list`   | List available glow colors/effects.                                             | Standalone command.                               |
+| `/glow-on [target]`                   | `sunlight.glow.command.glow.on`     | Enable glow state.                                                              | Standalone command. `.others` variant available.  |
+| `/glow-off [target]`                  | `sunlight.glow.command.glow.off`    | Disable glow state.                                                             | Standalone command. `.others` variant available.  |
 
 > Exact subcommand arguments for phase/preset operations are defined in `GlowCommandProvider`.
 

@@ -36,11 +36,11 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
     public void setup() {
         register(new CommandAPICommand("afk")
                 .withFullDescription(AfkLang.COMMAND_AFK_TOGGLE_DESC.text())
-                .withPermission(AfkPerms.COMMAND)
+                .withPermission(AfkPerms.COMMAND_AFK)
                 .withSubcommands(
                         new CommandAPICommand("menu")
                                 .withFullDescription(AfkLang.COMMAND_AFK_GUI_DESC.text())
-                                .withPermission(AfkPerms.COMMAND_GUI)
+                                .withPermission(AfkPerms.COMMAND_AFK_GUI)
                                 .executesPlayer((player, arguments) -> {
                                     if (!this.module.openAdminGui(player)) {
                                         this.module.sendPrefixed(AfkLang.AFK_GUI_UNAVAILABLE, player);
@@ -49,7 +49,7 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
                                 }),
                         new CommandAPICommand("kick")
                                 .withFullDescription(AfkLang.COMMAND_AFK_KICK_DESC.text())
-                                .withPermission(AfkPerms.COMMAND_KICK)
+                                .withPermission(AfkPerms.COMMAND_AFK_KICK)
                                 .withArguments(new StringArgument("player").replaceSuggestions(
                                         ArgumentSuggestions.stringCollection(
                                                 info -> CommandArgumentConstants.onlinePlayerNames())))
@@ -59,58 +59,58 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
                                 }),
                         new CommandAPICommand("info")
                                 .withFullDescription(AfkLang.COMMAND_AFK_INFO_DESC.text())
-                                .withPermission(AfkPerms.COMMAND_INFO)
+                                .withPermission(AfkPerms.COMMAND_AFK_INFO)
                                 .withOptionalArguments(
                                         CommandArgumentConstants.targetArgument()
-                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
                                 .executes((sender, arguments) -> {
                                     showStatus(sender, arguments, true);
                                     return 1;
                                 }),
                         new CommandAPICommand("status")
                                 .withFullDescription(AfkLang.COMMAND_AFK_STATUS_DESC.text())
-                                .withPermission(AfkPerms.COMMAND_STATUS)
+                                .withPermission(AfkPerms.COMMAND_AFK_STATUS)
                                 .withOptionalArguments(
                                         CommandArgumentConstants.targetArgument()
-                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
                                 .executes((sender, arguments) -> {
                                     showStatus(sender, arguments, false);
                                     return 1;
                                 }),
                         new CommandAPICommand("list")
                                 .withFullDescription(AfkLang.COMMAND_AFK_LIST_DESC.text())
-                                .withPermission(AfkPerms.COMMAND_LIST)
+                                .withPermission(AfkPerms.COMMAND_AFK_LIST)
                                 .executes((sender, arguments) -> {
                                     showList(sender);
                                     return 1;
                                 }),
                         new CommandAPICommand("toggle")
                                 .withFullDescription(AfkLang.COMMAND_AFK_TOGGLE_DESC.text())
-                                .withPermission(AfkPerms.COMMAND)
+                                .withPermission(AfkPerms.COMMAND_AFK)
                                 .withOptionalArguments(
                                         CommandArgumentConstants.targetArgument()
-                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
                                 .executes((sender, arguments) -> {
                                     toggleAfkMode(sender, arguments, ToggleMode.TOGGLE);
                                     return 1;
                                 }),
                         new CommandAPICommand("off")
                                 .withFullDescription(AfkLang.COMMAND_AFK_OFF_DESC.text())
-                                .withPermission(AfkPerms.COMMAND)
+                                .withPermission(AfkPerms.COMMAND_AFK)
                                 .withOptionalArguments(
                                         CommandArgumentConstants.targetArgument()
-                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
                                 .executes((sender, arguments) -> {
                                     toggleAfkMode(sender, arguments, ToggleMode.OFF);
                                     return 1;
                                 }),
                         new CommandAPICommand("on")
                                 .withFullDescription(AfkLang.COMMAND_AFK_ON_DESC.text())
-                                .withPermission(AfkPerms.COMMAND)
+                                .withPermission(AfkPerms.COMMAND_AFK)
                                 .withAliases("afk-on")
                                 .withOptionalArguments(
                                         CommandArgumentConstants.targetArgument()
-                                                .withPermission(AfkPerms.COMMAND_OTHERS))
+                                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
                                 .executes((sender, arguments) -> {
                                     toggleAfkMode(sender, arguments, ToggleMode.ON);
                                     return 1;
@@ -122,7 +122,7 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
 
     private int toggleAfkMode(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
         final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
-                AfkPerms.COMMAND_OTHERS);
+                AfkPerms.COMMAND_AFK_OTHERS);
         if (target == null) {
             return 0;
         }
@@ -144,7 +144,7 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
 
     private void showStatus(final CommandSender sender, final CommandArguments arguments, final boolean detailed) {
         final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments,
-                AfkPerms.COMMAND_OTHERS);
+                AfkPerms.COMMAND_AFK_OTHERS);
         if (target == null) {
             return;
         }

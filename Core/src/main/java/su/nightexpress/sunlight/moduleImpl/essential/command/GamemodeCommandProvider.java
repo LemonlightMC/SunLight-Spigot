@@ -23,12 +23,12 @@ import static su.nightexpress.sunlight.SLPlaceholders.GENERIC_TYPE;
 
 public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String PERM_SURVIVAL = EssentialPerms.COMMAND + ".gamemode.survival";
-        private static final String PERM_SPECTATOR = EssentialPerms.COMMAND + ".gamemode.spectator";
-        private static final String PERM_ADVENTURE = EssentialPerms.COMMAND + ".gamemode.adventure";
-        private static final String PERM_CREATIVE = EssentialPerms.COMMAND + ".gamemode.creative";
-        private static final String PERM_OTEHRS = EssentialPerms.COMMAND + ".gamemode.others";
-        private static final String PERM_ROOT = EssentialPerms.COMMAND + ".gamemode.root";
+        private static final String PERM_SURVIVAL = EssentialPerms.COMMAND_GAMEMODE_SURVIVAL;
+        private static final String PERM_SPECTATOR = EssentialPerms.COMMAND_GAMEMODE_SPECTATOR;
+        private static final String PERM_ADVENTURE = EssentialPerms.COMMAND_GAMEMODE_ADVENTURE;
+        private static final String PERM_CREATIVE = EssentialPerms.COMMAND_GAMEMODE_CREATIVE;
+        private static final String PERM_OTHERS = EssentialPerms.COMMAND_GAMEMODE_OTHERS;
+        private static final String PERM_ROOT = EssentialPerms.COMMAND_GAMEMODE_ROOT;
 
         private static final TextLocale DESCRIPTION_ROOT = LangEntry.builder("Command.GameMode.Root.Desc")
                         .text("Game Mode commands.");
@@ -72,7 +72,7 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int toggleGameMode(final CommandSender sender, final CommandArguments arguments) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTEHRS);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTHERS);
                 if (target == null) {
                         return 0;
                 }
@@ -124,7 +124,7 @@ public class GamemodeCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int changeGameMode(final CommandSender sender, final CommandArguments arguments, final GameMode mode) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTEHRS);
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, PERM_OTHERS);
                 if (target == null) {
                         return 0;
                 }

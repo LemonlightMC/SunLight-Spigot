@@ -27,8 +27,8 @@ import static su.nightexpress.sunlight.SLPlaceholders.PLAYER_DISPLAY_NAME;
 
 public class DimensionCommandProvider extends CommandProvider<EssentialModule> {
 
-    private static final String PERMISSION = EssentialPerms.COMMAND + ".dimension";
-    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND + ".dimension.others";
+    private static final String PERMISSION = EssentialPerms.COMMAND_DIMENSION;
+    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND_DIMENSION_OTHERS;
 
     private static final TextLocale DESCRIPTION = LangEntry.builder("Command.Dimension.Desc")
             .text("Teleport to a world.");

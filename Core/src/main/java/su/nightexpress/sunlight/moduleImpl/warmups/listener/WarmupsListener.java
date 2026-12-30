@@ -30,23 +30,30 @@ public class WarmupsListener extends AbstractListener<SunLightPlugin> {
         this.module = module;
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTeleport(final SunlightPlayerTeleportEvent event) {
         final TeleportContext context = event.getContext();
 
-        if (event.isCancelled() || event.isIntercepted() || context.hasSender()) {
+        if (event.isIntercepted() || context.hasSender()) {
             return;
         }
         if (context.hasFlag(TeleportFlag.BYPASS_WARMUP)) {
             return;
         }
 
-        if (!this.module.shouldHandleTeleport(context.getTarget(), event.getType())) {
+        final Player player = context.getTarget();
+        if (!this.module.shouldHandleTeleport(player, event.getType())) {
             return;
         }
 
-        event.setIntercepted(true);
-        this.module.handleTeleport(context, event.getType());
+        try {
+            this.module.handleTeleport(context, event.getType());
+            event.setIntercepted(true);
+        }
+        catch (Throwable exception) {
+            // Do not swallow the original teleport if warmup start fails.
+            this.module.error("Failed to start warmup for " + player.getName() + ", teleporting immediately.", exception);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

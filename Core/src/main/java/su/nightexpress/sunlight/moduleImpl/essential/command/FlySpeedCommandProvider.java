@@ -30,8 +30,8 @@ public class FlySpeedCommandProvider extends CommandProvider<EssentialModule> {
 
     // TODO: Per speed permission
 
-    private static final String PERMISSION = EssentialPerms.COMMAND + ".flyspeed";
-    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND + ".flyspeed.others";
+    private static final String PERMISSION = EssentialPerms.COMMAND_FLYSPEED;
+    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND_FLYSPEED_OTHERS;
 
     private static final TextLocale DESCRIPTION = LangEntry.builder("Command.FlySpeed.Desc")
             .text("Change fly speed.");

@@ -26,12 +26,12 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class FoodLevelCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String PERM_ADD = EssentialPerms.COMMAND + ".foodlevel.add";
-        private static final String PERM_SET = EssentialPerms.COMMAND + ".foodlevel.set";
-        private static final String PERM_REMOVE = EssentialPerms.COMMAND + ".foodlevel.remove";
-        private static final String PERM_RESTORE = EssentialPerms.COMMAND + ".foodlevel.restore";
-        private static final String PERM_ROOT = EssentialPerms.COMMAND + ".foodlevel.root";
-        private static final String PERM_OTHERS = EssentialPerms.COMMAND + ".foodlevel.others";
+        private static final String PERM_ADD = EssentialPerms.COMMAND_FOODLEVEL_ADD;
+        private static final String PERM_SET = EssentialPerms.COMMAND_FOODLEVEL_SET;
+        private static final String PERM_REMOVE = EssentialPerms.COMMAND_FOODLEVEL_REMOVE;
+        private static final String PERM_RESTORE = EssentialPerms.COMMAND_FOODLEVEL_RESTORE;
+        private static final String PERM_ROOT = EssentialPerms.COMMAND_FOODLEVEL_ROOT;
+        private static final String PERM_OTHERS = EssentialPerms.COMMAND_FOODLEVEL_OTHERS;
 
         private static final TextLocale DESCRIPTION_ROOT = LangEntry.builder("Command.Food.Root.Desc")
                         .text("Food level commands.");

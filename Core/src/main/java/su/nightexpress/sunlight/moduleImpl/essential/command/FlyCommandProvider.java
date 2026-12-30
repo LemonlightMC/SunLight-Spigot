@@ -15,6 +15,7 @@ import su.nightexpress.sunlight.api.provider.mode.ToggleMode;
 import su.nightexpress.sunlight.command.CommandArgumentConstants;
 import su.nightexpress.sunlight.command.CommandProvider;
 import su.nightexpress.sunlight.moduleImpl.essential.EssentialModule;
+import su.nightexpress.sunlight.moduleImpl.essential.EssentialPerms;
 
 import static su.nightexpress.nightcore.util.Placeholders.PLAYER_DISPLAY_NAME;
 import static su.nightexpress.nightcore.util.text.night.wrapper.TagWrappers.GRAY;
@@ -52,7 +53,7 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
         public void setup() {
                 register(new CommandAPICommand("fly")
                                 .withFullDescription(DESCRIPTION_ROOT.text())
-                                .withPermission("sunlight.command.fly")
+                                .withPermission(EssentialPerms.COMMAND_FLY)
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
                                 .executes((sender, arguments) -> {
                                         return this.toggleFly(sender, arguments, ToggleMode.TOGGLE);
@@ -66,7 +67,7 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
         private CommandAPICommand buildCommand(final String name, final TextLocale description, final ToggleMode mode) {
                 return new CommandAPICommand(name)
                                 .withFullDescription(description.text())
-                                .withPermission("sunlight.command.fly")
+                                .withPermission(EssentialPerms.COMMAND_FLY)
                                 .withOptionalArguments(CommandArgumentConstants.targetArgument())
                                 .executes((sender, arguments) -> {
                                         return this.toggleFly(sender, arguments, mode);
@@ -74,7 +75,7 @@ public class FlyCommandProvider extends CommandProvider<EssentialModule> {
         }
 
         private int toggleFly(final CommandSender sender, final CommandArguments arguments, final ToggleMode mode) {
-                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, "sunlight.command.fly.others");
+                final CommandArgumentConstants.Target target = CommandArgumentConstants.target(this.module, sender, arguments, EssentialPerms.COMMAND_FLY_OTHERS);
                 if (target == null) {
                         return 0;
                 }

@@ -41,10 +41,10 @@ public class EnchantCommandsProvider extends CommandProvider<EssentialModule> {
         private static final String ARG_ENCHANT = "enchant";
         private static final String ARG_LEVEL = "level";
 
-        private static final String PERMISSION_ENCHANT = EssentialPerms.COMMAND + ".enchant";
-        private static final String PERMISSION_ENCHANT_OTHERS = EssentialPerms.COMMAND + ".enchant.others";
-        private static final String PERMISSION_DISENCHANT = EssentialPerms.COMMAND + ".disenchant";
-        private static final String PERMISSION_DISENCHANT_OTHERS = EssentialPerms.COMMAND + ".disenchant.others";
+        private static final String PERMISSION_ENCHANT = EssentialPerms.COMMAND_ENCHANT;
+        private static final String PERMISSION_ENCHANT_OTHERS = EssentialPerms.COMMAND_ENCHANT_OTHERS;
+        private static final String PERMISSION_DISENCHANT = EssentialPerms.COMMAND_DISENCHANT;
+        private static final String PERMISSION_DISENCHANT_OTHERS = EssentialPerms.COMMAND_DISENCHANT_OTHERS;
 
         private static final TextLocale DESCRIPTION_ENCHANT = LangEntry.builder("Command.Enchant.Desc").text(
                         "Enchant item in a slot.");

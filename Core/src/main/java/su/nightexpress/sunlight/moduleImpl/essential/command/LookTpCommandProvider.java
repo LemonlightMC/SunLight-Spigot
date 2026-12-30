@@ -19,7 +19,7 @@ import su.nightexpress.sunlight.teleport.TeleportType;
 
 public class LookTpCommandProvider extends CommandProvider<EssentialModule> {
 
-    private static final String PERMISSION = EssentialPerms.COMMAND + ".looktp";
+    private static final String PERMISSION = EssentialPerms.COMMAND_LOOKTP;
 
     private static final TextLocale DESCRIPTION = LangEntry.builder("Command.LookTp.Desc").text(
             "Teleport to the block you are looking at.");

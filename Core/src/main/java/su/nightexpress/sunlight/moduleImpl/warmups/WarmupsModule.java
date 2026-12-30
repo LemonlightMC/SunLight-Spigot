@@ -105,7 +105,14 @@ public class WarmupsModule extends Module implements WarmupsProvider {
             }
             catch (final Exception exception) {
                 exception.printStackTrace();
-                this.warmupByIdMap.remove(playerId, warmup);
+                if (this.warmupByIdMap.remove(playerId, warmup)) {
+                    try {
+                        warmup.cancel(true);
+                    }
+                    catch (Exception cancelException) {
+                        cancelException.printStackTrace();
+                    }
+                }
             }
         }
     }
@@ -146,7 +153,7 @@ public class WarmupsModule extends Module implements WarmupsProvider {
     }
 
     public boolean shouldHandleTeleport(final Player player, final TeleportType type) {
-        return !player.hasPermission(WarmupsPerms.BYPASS_TELEPORT) && handledTypes.contains(type);
+        return this.handledTypes != null && !player.hasPermission(WarmupsPerms.BYPASS_TELEPORT) && this.handledTypes.contains(type);
     }
 
     @Override

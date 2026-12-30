@@ -34,9 +34,9 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class NearCommandProvider extends CommandProvider<EssentialModule> {
 
-    private static final String PERMISSION_COMMAND = EssentialPerms.COMMAND + ".near";
-    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND + ".near.others";
-    private static final String PERMISSION_EXCLUDE = EssentialPerms.COMMAND + ".near.exclude";
+    private static final String PERMISSION_COMMAND = EssentialPerms.COMMAND_NEAR;
+    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND_NEAR_OTHERS;
+    private static final String PERMISSION_EXCLUDE = EssentialPerms.COMMAND_NEAR_EXCLUDE;
 
     private static final TextLocale DESCRIPTION = LangEntry.builder("Command.Near.Desc").text("Show nearest players.");
 

@@ -28,12 +28,12 @@ import static su.nightexpress.sunlight.SLPlaceholders.*;
 
 public class HealthCommandProvider extends CommandProvider<EssentialModule> {
 
-        private static final String PERM_ADD = EssentialPerms.COMMAND + ".health.add";
-        private static final String PERM_SET = EssentialPerms.COMMAND + ".health.set";
-        private static final String PERM_REMOVE = EssentialPerms.COMMAND + ".health.remove";
-        private static final String PERM_RESTORE = EssentialPerms.COMMAND + ".health.restore";
-        private static final String PERM_ROOT = EssentialPerms.COMMAND + ".health.root";
-        private static final String PERM_OTHERS = EssentialPerms.COMMAND + ".health.others";
+        private static final String PERM_ADD = EssentialPerms.COMMAND_HEALTH_ADD;
+        private static final String PERM_SET = EssentialPerms.COMMAND_HEALTH_SET;
+        private static final String PERM_REMOVE = EssentialPerms.COMMAND_HEALTH_REMOVE;
+        private static final String PERM_RESTORE = EssentialPerms.COMMAND_HEALTH_RESTORE;
+        private static final String PERM_ROOT = EssentialPerms.COMMAND_HEALTH_ROOT;
+        private static final String PERM_OTHERS = EssentialPerms.COMMAND_HEALTH_OTHERS;
 
         private static final TextLocale DESCRIPTION_ROOT = LangEntry.builder("Command.Health.Root.Desc")
                         .text("Health commands.");

@@ -26,8 +26,8 @@ public class SpeedCommandProvider extends CommandProvider<EssentialModule> {
 
     // TODO: Per speed permission
 
-    private static final String PERMISSION = EssentialPerms.COMMAND + ".speed";
-    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND + ".speed.others";
+    private static final String PERMISSION = EssentialPerms.COMMAND_SPEED;
+    private static final String PERMISSION_OTHERS = EssentialPerms.COMMAND_SPEED_OTHERS;
 
     private static final TextLocale DESCRIPTION = LangEntry.builder("Command.Speed.Desc")
             .text("Change walk speed.");

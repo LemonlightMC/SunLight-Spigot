@@ -113,10 +113,23 @@ public abstract class Warmup {
         if (this.isMovementCancelled()) {
             return false;
         }
-        if (WarmupsConfig.WARMUP_PARTICLES_ENABLED.get()) {
-            this.playParticles();
+
+        try {
+            if (WarmupsConfig.WARMUP_PARTICLES_ENABLED.get()) {
+                this.playParticles();
+            }
         }
-        this.updateIndicator();
+        catch (Exception ignored) {
+            // Visual only.
+        }
+
+        try {
+            this.updateIndicator();
+        }
+        catch (Exception ignored) {
+            // Visual only.
+        }
+
         return true;
     }
 
@@ -125,15 +138,21 @@ public abstract class Warmup {
             return false;
         }
 
-        final Location current = this.player.getLocation();
-        if (this.originLocation.getWorld() == null || current.getWorld() == null) {
-            return true;
-        }
-        if (!this.originLocation.getWorld().equals(current.getWorld())) {
-            return true;
-        }
+        try {
+            final Location current = this.player.getLocation();
+            if (this.originLocation.getWorld() == null || current.getWorld() == null) {
+                return true;
+            }
+            if (!this.originLocation.getWorld().equals(current.getWorld())) {
+                return true;
+            }
 
-        return current.distance(this.originLocation) > WarmupsConfig.WARMUP_MOVEMENT_THRESHOLD.get();
+            return current.distance(this.originLocation) > WarmupsConfig.WARMUP_MOVEMENT_THRESHOLD.get();
+        }
+        catch (Exception exception) {
+            // Be lenient: a failed movement check should not cancel/kill an active warmup.
+            return false;
+        }
     }
 
     private void playParticles() {
