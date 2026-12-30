@@ -258,9 +258,17 @@ public class AfkHandler {
 
             if (this.isExempt(player)) {
                 if (tracker.isAfk()) {
-                    this.exitAfk(player, true);
+                    // Exempt players must not be auto-kicked/auto-managed, but a manually entered AFK
+                    // state should not be force-exited on the next tick. Still allow activity-based wake-up.
+                    if (tracker.isEnoughActivity()) {
+                        this.handleAfkExit(player, tracker, false);
+                        continue;
+                    }
+                    this.sendStatusBar(player, tracker);
                 }
-                tracker.resetCounters();
+                else {
+                    tracker.resetCounters();
+                }
                 continue;
             }
 

@@ -247,8 +247,16 @@ public class AfkListener extends AbstractListener<SunLightPlugin> {
     public void onActivityCommand(final PlayerCommandPreprocessEvent event) {
         if (this.settings.isCommandIgnored(event.getMessage()))
             return;
+        if (this.isAfkCommand(event.getMessage()))
+            return;
 
         this.module.handler().trackActivity(event.getPlayer(), ActivityType.COMMAND);
+    }
+
+    private boolean isAfkCommand(final String message) {
+        final String input = message.startsWith("/") ? message.substring(1) : message;
+        final String root = input.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+")[0];
+        return root.equals("afk") || root.equals("afk-on") || root.equals("afk-off") || root.equals("afk-toggle");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

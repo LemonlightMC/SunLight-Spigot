@@ -33,7 +33,7 @@ public class AfkLang implements LangContainer {
     public static final MessageLocale AFK_LIST_EMPTY = LangEntry.builder("Afk.Command.Afk.List.Empty").chatMessage(
         GRAY.wrap("There are no AFK players."));
 
-    public static final MessageLocale AFK_LIST = LangEntry.builder("Afk.Command.Afk.List").chatMessage(
+    public static final MessageLocale AFK_LIST = LangEntry.builder("Afk.Command.Afk.List.Message").chatMessage(
         DARK_GRAY.wrap("[" + ORANGE.wrap("AFK") + "]") + " " + GRAY.wrap("Online AFK players: ") + WHITE.wrap(GENERIC_LIST));
 
     public static final MessageLocale KICK_WARNING = LangEntry.builder("Afk.Kick.Warning").chatMessage(
@@ -50,10 +50,10 @@ public class AfkLang implements LangContainer {
     public static final TextLocale COMMAND_AFK_KICK_DESC = LangEntry.builder("Afk.Command.Afk.Kick.Desc").text("Kick a player for being idle/AFK.");
     public static final TextLocale COMMAND_AFK_GUI_DESC = LangEntry.builder("Afk.Command.Afk.Gui.Desc").text("Open the AFK admin GUI.");
 
-    public static final MessageLocale AFK_STATUS = LangEntry.builder("Afk.Command.Afk.Status").chatMessage(
+    public static final MessageLocale AFK_STATUS = LangEntry.builder("Afk.Command.Afk.Status.Message").chatMessage(
         GRAY.wrap("AFK status for " + ORANGE.wrap(PLAYER_DISPLAY_NAME) + ": " + WHITE.wrap(GENERIC_STATE) + GRAY.wrap(", idle ") + WHITE.wrap("%idle%") + GRAY.wrap(", AFK ") + WHITE.wrap("%afk_time%") + GRAY.wrap(", total ") + WHITE.wrap("%total%") + GRAY.wrap(", sessions ") + WHITE.wrap("%count%") + GRAY.wrap(".")));
 
-    public static final MessageLocale AFK_INFO = LangEntry.builder("Afk.Command.Afk.Info").chatMessage(
+    public static final MessageLocale AFK_INFO = LangEntry.builder("Afk.Command.Afk.Info.Message").chatMessage(
         GRAY.wrap("AFK info for " + ORANGE.wrap(PLAYER_DISPLAY_NAME) + ": state " + WHITE.wrap(GENERIC_STATE)
             + GRAY.wrap(", idle ") + WHITE.wrap("%idle%")
             + GRAY.wrap(", AFK duration ") + WHITE.wrap("%afk_time%")

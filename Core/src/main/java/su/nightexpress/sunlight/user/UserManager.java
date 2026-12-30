@@ -132,6 +132,10 @@ public class UserManager {
         return this.usersTable;
     }
 
+    public Optional<SunUser> getCached(final Player player) {
+        return this.repository.getById(player.getUniqueId());
+    }
+
     public Optional<SunUser> getCached(final UUID uuid) {
         return this.repository.getById(uuid);
     }
@@ -158,7 +162,8 @@ public class UserManager {
     private void loadOnline() {
         for (final Player player : Players.getOnline()) {
             this.getOrFetch(player).thenAccept(this::cachePermanent).exceptionally(throwable -> {
-                this.plugin.error("[Users] Failed to load online user '" + player.getName() + "': " + throwable.getMessage());
+                this.plugin.error(
+                        "[Users] Failed to load online user '" + player.getName() + "': " + throwable.getMessage());
                 throwable.printStackTrace();
                 return null;
             });

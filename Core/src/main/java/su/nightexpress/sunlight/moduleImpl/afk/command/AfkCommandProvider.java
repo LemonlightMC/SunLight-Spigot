@@ -107,7 +107,6 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
                         new CommandAPICommand("on")
                                 .withFullDescription(AfkLang.COMMAND_AFK_ON_DESC.text())
                                 .withPermission(AfkPerms.COMMAND_AFK)
-                                .withAliases("afk-on")
                                 .withOptionalArguments(
                                         CommandArgumentConstants.targetArgument()
                                                 .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
@@ -117,6 +116,36 @@ public class AfkCommandProvider extends CommandProvider<AfkModule> {
                                 }))
                 .executes((sender, args) -> {
                     return this.toggleAfkMode(sender, args, ToggleMode.TOGGLE);
+                }));
+
+        register(new CommandAPICommand("afk-on")
+                .withFullDescription(AfkLang.COMMAND_AFK_ON_DESC.text())
+                .withPermission(AfkPerms.COMMAND_AFK)
+                .withOptionalArguments(
+                        CommandArgumentConstants.targetArgument()
+                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
+                .executes((sender, arguments) -> {
+                    return this.toggleAfkMode(sender, arguments, ToggleMode.ON);
+                }));
+
+        register(new CommandAPICommand("afk-off")
+                .withFullDescription(AfkLang.COMMAND_AFK_OFF_DESC.text())
+                .withPermission(AfkPerms.COMMAND_AFK)
+                .withOptionalArguments(
+                        CommandArgumentConstants.targetArgument()
+                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
+                .executes((sender, arguments) -> {
+                    return this.toggleAfkMode(sender, arguments, ToggleMode.OFF);
+                }));
+
+        register(new CommandAPICommand("afk-toggle")
+                .withFullDescription(AfkLang.COMMAND_AFK_TOGGLE_DESC.text())
+                .withPermission(AfkPerms.COMMAND_AFK)
+                .withOptionalArguments(
+                        CommandArgumentConstants.targetArgument()
+                                .withPermission(AfkPerms.COMMAND_AFK_OTHERS))
+                .executes((sender, arguments) -> {
+                    return this.toggleAfkMode(sender, arguments, ToggleMode.TOGGLE);
                 }));
     }
 

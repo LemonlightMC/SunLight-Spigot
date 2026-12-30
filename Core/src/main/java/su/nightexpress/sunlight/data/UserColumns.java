@@ -36,7 +36,8 @@ public class UserColumns {
         } catch (Exception exception) {
             return properties;
         }
-        if (jsonString == null || jsonString.isBlank()) return properties;
+        if (jsonString == null || jsonString.isBlank())
+            return properties;
 
         JsonElement root;
         try {
@@ -44,7 +45,8 @@ public class UserColumns {
         } catch (Exception exception) {
             return properties;
         }
-        if (!root.isJsonObject()) return properties;
+        if (!root.isJsonObject())
+            return properties;
 
         JsonObject json = root.getAsJsonObject();
         json.asMap().forEach((key, element) -> {
@@ -54,8 +56,10 @@ public class UserColumns {
             } catch (Exception exception) {
                 return;
             }
-            if (property == null) return;
-            if (element == null || element.isJsonNull()) return;
+            if (property == null)
+                return;
+            if (element == null || element.isJsonNull())
+                return;
 
             try {
                 Object value = DataHandler.GSON.fromJson(element, property.getGenericType());

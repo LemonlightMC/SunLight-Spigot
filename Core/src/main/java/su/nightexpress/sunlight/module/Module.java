@@ -92,6 +92,10 @@ public abstract class Module extends AbstractManager<SunLightPlugin> {
         return this.userManager;
     }
 
+    public final DataHandler dataHandler() {
+        return this.dataHandler;
+    }
+
     public final SunLightPlugin plugin() {
         return this.plugin;
     }
